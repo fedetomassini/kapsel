@@ -1,85 +1,49 @@
 name: Quality
-
 on:
   pull_request:
   push:
-    branches:
-      - main
-
+    branches: [main]
 permissions:
   contents: read
-
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  tests:
-    name: PowerShell tests
+  checks:
+    name: Native source and linking
     runs-on: windows-latest
-    timeout-minutes: 10
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      # Pester is the slowest setup step. Cache the exact module version and skip
-      # the gallery round-trip when the runner restores it.
-      - name: Cache Pester 4.10.1
-        id: pester-cache
-        uses: actions/cache@v6
-        with:
-          path: ~\Documents\WindowsPowerShell\Modules\Pester
-          key: pester-4.10.1-windows-v2
-
-      - name: Install Pester 4.10.1
-        if: steps.pester-cache.outputs.cache-hit != 'true'
-        shell: powershell
-        run: |
-          $moduleRoot = Join-Path $env:USERPROFILE 'Documents\WindowsPowerShell\Modules\Pester\4.10.1'
-          if (Test-Path -LiteralPath $moduleRoot) { Remove-Item -LiteralPath $moduleRoot -Recurse -Force }
-          New-Item -ItemType Directory -Path $moduleRoot -Force | Out-Null
-          $package = Join-Path $env:TEMP 'pester-4.10.1.zip'
-          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-          Invoke-WebRequest -Uri 'https://www.powershellgallery.com/api/v2/package/Pester/4.10.1' -OutFile $package -UseBasicParsing
-          Expand-Archive -LiteralPath $package -DestinationPath $moduleRoot -Force
-          Import-Module (Join-Path $moduleRoot 'Pester.psd1') -Force
-
-      - name: Validate syntax and run tests
-        shell: powershell
-        run: |
-          npm run check:source
-          exit $LASTEXITCODE
-
-  static:
-    name: Tooling, documentation, and package
-    runs-on: windows-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
-
-      # windows-latest ships PSScriptAnalyzer 1.25.0. Only install when the image drops it.
-      - name: Ensure PSScriptAnalyzer
-        shell: powershell
+      - name: Prepare tooling
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - name: Locate Windows SDK tools
+        shell: node {0}
         run: |
-          if (Get-Module -ListAvailable PSScriptAnalyzer) {
-            Write-Host 'Using the preinstalled PSScriptAnalyzer.'
-            exit 0
-          }
-          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
-            Register-PSRepository -Default -InstallationPolicy Trusted -ErrorAction Stop
-          }
-          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -SkipPublisherCheck -ErrorAction Stop
-
-      - name: Validate tooling and documentation
-        run: npm run check:docs
-
-      - name: Run PSScriptAnalyzer baseline gate
-        run: npm run analyze:ci
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const bin = path.join(process.env['ProgramFiles(x86)'], 'Windows Kits', '10', 'bin');
+          const sdk = fs.readdirSync(bin).filter(v => /^\d+\.\d+\.\d+\.\d+$/.test(v))
+            .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+            .map(v => path.join(bin, v, 'x64'))
+            .find(p => ['rc.exe', 'fxc.exe'].every(tool => fs.existsSync(path.join(p, tool))));
+          if (!sdk) throw new Error('Windows SDK rc.exe and fxc.exe are required.');
+          fs.appendFileSync(process.env.GITHUB_PATH, sdk + '\n');
+      - run: npm run check:source
+      - name: Verify desktop linking
+        run: cargo build --locked --bin kapsel --example package-ui
+  documentation:
+    name: Documentation and catalog
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+      - name: Prepare headless tooling
+        run: rustup toolchain install stable --profile minimal
+      - run: npm run check:docs

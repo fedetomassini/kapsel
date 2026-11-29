@@ -8,6 +8,8 @@ TestResults/
 node_modules/
 dist/
 build/
+/target/
+/.local/
 *.exe
 *.zip
 

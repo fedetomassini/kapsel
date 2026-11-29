@@ -20,6 +20,8 @@ catalog-only or documentation-only pull request.
 
 ## Validation
 
+- [ ] `npm run check`
+- [ ] `cargo build --locked --bin kapsel --example package-ui`
 - [ ] `npm run validate`
 - [ ] `npm test`
 - [ ] `npm run test:tooling`
@@ -39,7 +41,8 @@ Complete for catalog changes:
 
 ## Screenshots
 
-Include before/after screenshots for interface changes.
+Include before/after screenshots for interface changes only when explicitly approved for publication.
+Otherwise describe the local visual checks and remaining limitations.
 
 ## Documentation
 

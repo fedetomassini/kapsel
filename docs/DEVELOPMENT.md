@@ -1,106 +1,44 @@
 # Development
 
-## Supported Environment
+## Prerequisites
 
-Kapsel targets Windows 10/11 with **Windows PowerShell 5.1**. Repository npm aliases explicitly use
-`powershell.exe`; the app requires STA for Windows Forms. PowerShell 7 is not currently a tested
-replacement. CI uses a Windows runner; it does not prove the full Windows 10/11 desktop matrix.
+- Windows 10/11 with a recent stable native compiler toolchain and Cargo.
+- Recommended Windows target: MSVC, Visual Studio Build Tools with Desktop development with C++,
+  and a Windows SDK.
+- Node.js 24+ for repository tooling only. No npm dependencies or install step.
+- winget or Chocolatey for deliberate manual package testing, not automated tests.
 
-Use Node.js **24 LTS** for repository tooling. `.node-version` records the recommended major, CI
-reads it, and `package.json` permits newer versions (`>=24`). Node is not part of the desktop runtime.
-There are no npm dependencies or lockfile; `npm install`/`npm ci` are not setup steps for this repo.
+No prerequisite or provider is installed automatically. Source-only compilation creates local
+ignored output; it does not build a distributable installer.
 
-Install Pester 4.10.1 from a Windows PowerShell session if missing:
+## Commands
 
-```powershell
-Install-Module Pester -RequiredVersion 4.10.1 -Scope CurrentUser -Force -SkipPublisherCheck
-Import-Module Pester -RequiredVersion 4.10.1 -ErrorAction Stop
-```
+| Command | Purpose |
+| --- | --- |
+| `npm start`, `npm run dev`, `npm run app` | Open the native desktop app |
+| `npm run help`, `npm run version` | CLI information without opening a window |
+| `npm test` | Headless deterministic tests |
+| `npm run validate` | Check all native targets |
+| `npm run analyze` | Clippy, denying warnings in application code |
+| `npm run test:tooling` | Documentation tooling regressions |
+| `npm run catalog:lint` | Validate catalog authoring fields |
+| `npm run docs:catalog` | Generate .github/CATALOG.md |
+| `npm run docs:catalog:check` | Check generated catalog drift |
+| `npm run docs:check` | Check local links and version agreement |
+| `npm run check` | Source and documentation gates |
 
-The install flag allows replacing the inbox Pester publisher version; tests still explicitly
-require 4.10.1. If prompted for the NuGet provider or gallery trust, review and follow the PowerShell
-Gallery setup instructions. Kapsel never installs test modules on app startup.
+Compile/link the desktop app with `cargo build --locked --bin kapsel`.
+Windows desktop builds embed `assets/kapsel.ico` using `windres` on GNU or Windows SDK `rc.exe`
+on MSVC. Put the matching resource compiler on PATH, or set `RC` to its executable path.
+No resource compiler is needed for headless tests.
+Formatting is checked with `cargo fmt --all -- --check`.
+`scripts/Validate-Documentation.mjs` checks local Markdown links, anchors, canonical document
+locations and product-version agreement using Node built-ins.
 
-Static analysis is optional locally but required in CI:
+## Workflow
 
-```powershell
-Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force -SkipPublisherCheck
-npm run analyze
-```
-
-## First Run
-
-```powershell
-git clone https://github.com/fedetomassini/kapsel.git
-Set-Location kapsel
-node --version
-$PSVersionTable.PSVersion
-npm run check
-npm run dev
-```
-
-winget/Chocolatey are needed for real inventory and manual package operations, not deterministic
-Pester tests. UI checks need an unlocked interactive Windows desktop.
-
-## Command Matrix
-
-| Command | Purpose | Side effects / prerequisites |
-| --- | --- | --- |
-| `npm start`, `npm run dev`, `npm run app` | Open the same STA app launcher | Reads catalog/preferences and queries installed providers |
-| `npm run help`, `npm run version` | CLI information | No GUI or package operation |
-| `npm run validate` | Parse PowerShell syntax | Does not execute app code |
-| `npm test` | Pester 4.10.1 suites | Fakes package execution; no software installation |
-| `npm run test:tooling` | Documentation validator regression tests | Node built-in test runner; temporary fixtures |
-| `npm run docs:catalog` | Regenerate root CATALOG.md | Writes generated Markdown from validated catalog |
-| `npm run docs:catalog:check` | Check generated catalog drift | Read-only |
-| `npm run catalog:lint` | Validate catalog fields, categories, links and duplicate identifiers | Read-only; duplicate provider IDs are reported as alias warnings |
-| `npm run catalog:health` | Probe official links and winget/Chocolatey IDs | Live network; bounded concurrency/timeouts; writes a JSON report; never edits the catalog |
-| `npm run docs:check` | Check local documentation links and versions | Node built-ins; no network |
-| `npm run analyze` | PSScriptAnalyzer with the repository settings and baseline | Skips with a notice when the module is unavailable |
-| `npm run analyze:ci` | PSScriptAnalyzer gate for CI | Fails when PSScriptAnalyzer is missing or finds new findings |
-| `npm run check:source` | Syntax and Pester suites | CI test job |
-| `npm run check:docs` | Tooling, catalog lint, catalog drift and documentation checks | CI static job |
-| `npm run check` | All source and static checks | No build or packaging step |
-| `npm run test:ui` | Exercise real window and inventory | Interactive desktop; installed provider/source may be queried |
-| `npm run test:ui:packages` | Exercise confirmations and background outcomes | Interactive desktop; fixture replaces real package execution |
-| `npm run bench:catalog` | Measure catalog load, search, filters, inventory mapping and grid binding | STA; real and synthetic 1k/5k catalogs; writes dist/catalog-performance.json |
-
-## Change Workflow
-
-1. Read [CONTRIBUTING.md](../CONTRIBUTING.md) and choose an owning layer.
-2. For feature work, agree on observable acceptance criteria in the issue.
-3. Preserve the existing module patterns (`Set-StrictMode`, explicit exports, injected I/O at use cases).
-4. Make the smallest coherent change; update the relevant guide and `Unreleased` changelog.
-5. Run targeted tests while iterating, then `npm run check`.
-6. For UI/worker changes, run the relevant smoke test and inspect the real window.
-7. Review `git diff --check` and the actual diff; keep generated dist files out of commits.
-
-Use Windows PowerShell-compatible syntax, not PowerShell 7-only operators. Keep identifiers,
-domain statuses and persistent keys independent of presentation text. Comments should explain a
-non-obvious invariant or provider quirk rather than narrating a function body.
-
-## Repository Tooling
-
-- `.editorconfig` specifies new-file whitespace; it does not reformat existing sources automatically.
-- `.gitattributes` keeps text diffs stable and CMD launchers CRLF; binary assets are marked explicitly.
-- `.github/workflows/quality.yml` runs read-only source, documentation and analysis checks for PRs/main.
-- There is no executable or release workflow; see [Distribution](DISTRIBUTION.md).
-- Dependabot checks GitHub Actions; there are no npm dependencies to upgrade today.
-
-See [Testing](TESTING.md), [Architecture](ARCHITECTURE.md), and [Distribution](DISTRIBUTION.md) for
-boundary contracts and distribution details.
-
-## Performance Measurement
-
-`npm run bench:catalog` uses the same catalog service/grid functions as the app. Its JSON report
-records runtime, OS, processor, dataset size and warmed repetition counts. It covers catalog load,
-literal search, category filtering, inventory mapping, grid binding and bulk selection. Synthetic
-entries repeat real metadata with unique provider IDs. Compare runs on the same machine and with the
-same parameters. The timings exclude painting, composition-root event handlers, process start and
-provider/network queries; they must not be presented as full-app latency. UI smoke output separately
-records time to the window. [Performance](PERFORMANCE.md) keeps the recorded baseline and comparison
-method.
-
-```powershell
-.\scripts\Measure-CatalogPerformance.ps1 -Sizes 1000,5000 -Iterations 5 -OutputPath .\dist\catalog-performance.json
-```
+Preserve data compatibility and stable catalog keys. Add tests for critical rules and parsing.
+Commit `Cargo.lock` with dependency changes; desktop and headless commands use `--locked`.
+Keep generated `target` output and private `.local` notes/captures out of Git.
+Never upload unsigned artifacts.
+See [Testing](TESTING.md) for desktop limitations and simulated-provider checks.

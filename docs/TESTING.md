@@ -1,108 +1,39 @@
 # Testing
 
-## Baseline Gates
+`npm run check` runs format checking, headless tests, native target checking, Clippy, documentation
+tooling tests, catalog lint, generated catalog checks and local documentation validation.
+Compilation does not establish interactive UI correctness.
 
-Run `npm run check` for the local/CI baseline: syntax, Pester, generated catalog, documentation
-links/version consistency, catalog lint and PSScriptAnalyzer. Node.js 24+,
-Pester 4.10.1 and (for the full gate) PSScriptAnalyzer are required. `npm run analyze` skips static
-analysis with a notice when PSScriptAnalyzer is missing; CI uses `npm run analyze:ci`, which fails
-instead. See [Development](DEVELOPMENT.md) for setup.
+## Safety
 
-`npm run test:tooling` runs Node's built-in tests for documentation link validation, including
-broken targets, duplicate heading anchors, encoded paths, fenced examples and paths escaping the
-documentation root.
+Never install, update or remove real software in automated tests. Process-adapter tests execute
+the test binary's read-only listing command; GUI fixtures inject simulated results.
+Temporary preference fixtures are isolated and must remain byte-for-byte unchanged.
 
-`npm run validate` uses PowerShell's parser. It checks syntax, not style, provider behavior or
-runtime correctness. PSScriptAnalyzer runs with `.psscriptanalyzer.settings.psd1`; findings are
-compared against `.psscriptanalyzer-baseline.json`, so only new findings fail the gate.
+## Critical Checks
 
-## Test Ownership
+- Catalog validation, literal matching, stable keys and combined filters.
+- Legacy/current preferences, malformed/future data and read-only behavior.
+- Separate safe command arguments and numeric provider outcomes.
+- Process output redirection without executing a real provider.
+- Confirmation cancellation, duplicate-operation prevention and blocked close while busy.
 
-| Location | Responsibilities |
-| --- | --- |
-| `tests/Domain` | Literal search, normalization, command flags, outcomes, inventory parsing, favorites, diagnostics redaction |
-| `tests/Application` | Use cases, injected adapters, batch summaries, diagnostics report and runspace orchestration |
-| `tests/Infrastructure` | Catalog/preferences I/O, catalog-health classification, package process result contracts, diagnostics export and log retention |
-| `tests/Architecture.Tests.ps1` | Required module organization and dependency guardrails |
-| `tests/Presentation` | Grid focus/sort/scroll, bulk selection, details, accessible names/tab order and minimum-layout scale regressions |
-| `tests/Fixtures/PackageUi.ps1` | Real WinForms shell with simulated package/inventory adapters |
+The versioned `tests/Fixtures/package_ui.rs` example injects a simulated provider instead of real
+execution. Build it with `cargo build --locked --example package-ui`. On an unlocked Windows desktop,
+run `target/debug/examples/package-ui.exe --check-shortcuts` to check Ctrl+F/Ctrl+K query and focus
+isolation with GPUI events. This is not a physical-keyboard or accessibility certification.
+Without that flag, set `KAPSEL_DATA_DIRECTORY` to an isolated writable fixture directory before
+manually exercising simulated confirmation and Activity. Never use real preferences as test data.
 
-Tests must not install/update/remove software or depend on a provider being installed. Use
-temporary storage and injected scriptblocks. A worker recreates a scriptblock in its own runspace,
-so make fixtures self-contained rather than closure-dependent.
+CI requires **Native source and linking** and **Documentation and catalog**. It builds the
+simulator but does not run interactive windows or real package operations on hosted runners.
 
-To run an owning suite from **Windows PowerShell**:
+## Desktop Matrix
 
-```powershell
-Import-Module Pester -RequiredVersion 4.10.1 -ErrorAction Stop
-Invoke-Pester .\tests\Domain -EnableExit
-```
+On an unlocked Windows desktop, check minimum 1180 x 700 sizing, resize edges, maximize/restore,
+caption controls, focus visibility, keyboard search/navigation, empty states, favorites, details,
+toolbar/context-menu targeting and Activity visibility.
 
-The repository `npm test` command fails if Pester 4.10.1 is unavailable or any test fails. Keep
-regressions at the boundary where the behavior can be observed; avoid tests that only restate code.
-
-## Interactive Smoke Tests
-
-```powershell
-npm run test:ui
-npm run test:ui:packages
-```
-
-Both need an unlocked Windows desktop with UI Automation. Do not run them concurrently: each
-creates and exercises an actual window. The ordinary smoke test also queries real inventory when
-a provider is present, and can fail because a configured provider/source is unavailable.
-
-`test:ui:packages` forcibly chooses the fixture launcher. It tests install/update confirmations,
-background progress, responsive search, unchanged results and failure details without installing
-anything. Inventory is also simulated. It checks hidden selections, empty states, focused details,
-keyboard selection/search/refresh, the Diagnostics action, favorite persistence and schema 2
-preferences in a temporary isolated profile that is removed after the run. The user's favorites are
-not modified.
-The fixture shortens the package-delay and recovery-guidance thresholds to one second (production
-defaults: 120 and 600 seconds). It checks both warnings, stop-pending results, retry-only-failed
-confirmation and previous inventory during refresh. Worker tests cover cancellation both before
-scheduling and during an active fake call.
-
-Capture a screenshot or exercise another launcher:
-
-```powershell
-.\scripts\Test-UiSmoke.ps1 -ScreenshotPath .\dist\ui-smoke.png
-.\scripts\Test-UiSmoke.ps1 -LauncherPath .\tests\Fixtures\PackageUi.ps1
-.\scripts\Test-UiSmoke.ps1 -ExercisePackageActions -WindowWidth 1180 -WindowHeight 700
-```
-
-Do not combine a custom `-LauncherPath` with `-ExercisePackageActions`, which always uses the fixture.
-
-`npm run catalog:health` performs live read-only network probes and is not part of `npm run check`.
-Pester covers its pure outcome classification and report aggregation; the probes themselves require
-network access. Timeouts, authentication prompts, rate limits and server errors are inconclusive, not
-broken. The scheduled workflow records the report and opens one issue for definite 404/410 results
-without editing the catalog.
-
-## Manual UI Matrix
-
-For relevant presentation changes, record:
-
-- Search via `Ctrl+F`, clearing via `Escape`, tab order and focused control visibility.
-- Categories, FOSS, favorites, inventory filters and preserved hidden selections.
-- Missing provider, scanning, empty result, inventory failure and partial update-check failure.
-- Confirmation cancellation, simulated success/unchanged/failure, disabled actions and blocked close.
-- Minimum 1180 x 700 layout, maximize/restore, resize edges and multi-monitor movement.
-- 100/125/150/200% display scale and font fallback when text metrics change.
-
-Presentation tests simulate 100/125/150/200% layout scaling and verify primary actions remain inside
-their container. Smoke tests exercise actual keyboard input and visible states. Physical display/DPI
-changes, screen-reader behavior and multi-monitor moves still require manual evidence; these tests
-do not establish a full accessibility or Windows-version certification.
-
-## Documentation Gates
-
-`scripts/Validate-Documentation.mjs` checks repository Markdown inline links/images, HTML asset
-links, relative target files, Markdown heading anchors, product-version agreement and Node-version
-configuration. It intentionally skips external URL availability and links inside fenced code.
-Use ordinary inline relative links for local documentation; reference-style links and complex HTML
-are not a general Markdown-parser contract. The same validator can check a staged copy with
-`--root`, which the documentation tooling tests cover without creating a release archive.
-
-Process/inventory fixture coverage can be extended as behavior changes. Interactive desktop smoke
-tests are not currently run in CI.
+Real hardware checks are still needed for IME, screen readers, high contrast and 125/150/200% DPI.
+Real-provider execution/elevation requires a separately scoped manual test and explicit confirmation.
+No complete Windows-version or accessibility certification is claimed.

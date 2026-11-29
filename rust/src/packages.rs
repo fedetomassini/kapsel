@@ -1,0 +1,271 @@
+use std::{
+    fs::File,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Provider {
+    Winget,
+    Chocolatey,
+}
+impl Provider {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Winget => "winget",
+            Self::Chocolatey => "choco",
+        }
+    }
+    pub fn resolve(self) -> Option<PathBuf> {
+        std::env::split_paths(&std::env::var_os("PATH")?)
+            .filter(|path| path.is_absolute())
+            .map(|path| path.join(format!("{}.exe", self.name())))
+            .find(|path| path.is_file())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Install,
+    Upgrade,
+}
+impl Action {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Install => "Install",
+            Self::Upgrade => "Update",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PackageCommand {
+    pub provider: Provider,
+    pub action: Action,
+    arguments: Vec<String>,
+}
+impl PackageCommand {
+    pub fn new(provider: Provider, action: Action, id: &str) -> Result<Self, String> {
+        if id.is_empty()
+            || !id.as_bytes()[0].is_ascii_alphanumeric()
+            || !id
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._+-".contains(&c))
+        {
+            return Err("Invalid package identifier.".into());
+        }
+        let verb = match action {
+            Action::Install => "install",
+            Action::Upgrade => "upgrade",
+        };
+        let args = match provider {
+            Provider::Winget => vec![
+                verb,
+                "--id",
+                id,
+                "--exact",
+                "--silent",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+            ],
+            Provider::Chocolatey => vec![verb, id, "-y"],
+        };
+        Ok(Self {
+            provider,
+            action,
+            arguments: args.into_iter().map(str::to_owned).collect(),
+        })
+    }
+    pub fn display(&self) -> String {
+        format!("{} {}", self.provider.name(), self.arguments.join(" "))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Completed,
+    Unchanged,
+    AlreadyInstalled,
+    RestartRequired,
+    Failed,
+}
+pub fn classify(provider: Provider, action: Action, code: i32) -> Outcome {
+    match (provider, action, code) {
+        (Provider::Winget, _, -1978335189 | -1978335153)
+        | (Provider::Chocolatey, Action::Upgrade, 2) => Outcome::Unchanged,
+        (Provider::Winget, Action::Install, -1978335135) => Outcome::AlreadyInstalled,
+        (Provider::Chocolatey, _, 1641 | 3010) => Outcome::RestartRequired,
+        (_, _, 0) => Outcome::Completed,
+        _ => Outcome::Failed,
+    }
+}
+
+pub struct ProcessResult {
+    pub outcome: Outcome,
+    pub exit_code: i32,
+    pub stdout: PathBuf,
+    pub stderr: PathBuf,
+}
+
+/// Direct executable invocation: no PowerShell, command shell, automatic elevation or forced timeout.
+pub fn execute(command: &PackageCommand) -> Result<ProcessResult, String> {
+    let executable = command
+        .provider
+        .resolve()
+        .ok_or_else(|| format!("{} is not available on PATH.", command.provider.name()))?;
+    let root = std::env::var_os("LOCALAPPDATA")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .ok_or("LOCALAPPDATA is unavailable; logs cannot be stored safely.")?
+        .join("Kapsel")
+        .join("Logs");
+    std::fs::create_dir_all(&root).map_err(|e| format!("Cannot create log directory: {e}"))?;
+    let stem = format!(
+        "rust-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos()
+    );
+    let stdout = root.join(format!("{stem}.stdout.log"));
+    let stderr = root.join(format!("{stem}.stderr.log"));
+    let out = File::options()
+        .write(true)
+        .create_new(true)
+        .open(&stdout)
+        .map_err(|e| format!("Cannot create stdout log: {e}"))?;
+    let err = File::options()
+        .write(true)
+        .create_new(true)
+        .open(&stderr)
+        .map_err(|e| format!("Cannot create stderr log: {e}"))?;
+    let exit_code = run_process(&executable, &command.arguments, out, err)?;
+    Ok(ProcessResult {
+        outcome: classify(command.provider, command.action, exit_code),
+        exit_code,
+        stdout,
+        stderr,
+    })
+}
+
+fn run_process(
+    executable: &Path,
+    arguments: &[String],
+    stdout: File,
+    stderr: File,
+) -> Result<i32, String> {
+    let mut command = Command::new(executable);
+    command
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(stdout)
+        .stderr(stderr);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW; installer/elevation prompts remain provider-owned.
+    }
+    let status = command
+        .status()
+        .map_err(|e| format!("Provider process failed: {e}"))?;
+    status
+        .code()
+        .ok_or("Provider exited without an exit code.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn commands_keep_identifiers_separate_and_reject_shell_syntax() {
+        let command = PackageCommand::new(Provider::Winget, Action::Upgrade, "7zip.7zip").unwrap();
+        assert_eq!(
+            command.arguments,
+            [
+                "upgrade",
+                "--id",
+                "7zip.7zip",
+                "--exact",
+                "--silent",
+                "--accept-package-agreements",
+                "--accept-source-agreements"
+            ]
+        );
+        assert_eq!(
+            PackageCommand::new(Provider::Chocolatey, Action::Install, "7zip")
+                .unwrap()
+                .arguments,
+            ["install", "7zip", "-y"]
+        );
+        for id in ["", "--all", "foo bar", "a;shutdown", "a\"b", "../foo"] {
+            assert!(PackageCommand::new(Provider::Winget, Action::Install, id).is_err());
+        }
+    }
+    #[test]
+    fn outcomes_use_numeric_contracts_not_console_language() {
+        for (provider, action, code, expected) in [
+            (Provider::Winget, Action::Install, 0, Outcome::Completed),
+            (
+                Provider::Winget,
+                Action::Upgrade,
+                -1978335189,
+                Outcome::Unchanged,
+            ),
+            (
+                Provider::Winget,
+                Action::Install,
+                -1978335153,
+                Outcome::Unchanged,
+            ),
+            (
+                Provider::Winget,
+                Action::Install,
+                -1978335135,
+                Outcome::AlreadyInstalled,
+            ),
+            (Provider::Chocolatey, Action::Upgrade, 2, Outcome::Unchanged),
+            (Provider::Chocolatey, Action::Install, 2, Outcome::Failed),
+            (
+                Provider::Chocolatey,
+                Action::Install,
+                3010,
+                Outcome::RestartRequired,
+            ),
+            (
+                Provider::Chocolatey,
+                Action::Install,
+                1641,
+                Outcome::RestartRequired,
+            ),
+            (Provider::Winget, Action::Install, 3010, Outcome::Failed),
+        ] {
+            assert_eq!(classify(provider, action, code), expected);
+        }
+    }
+    #[test]
+    fn adapter_executes_only_a_read_only_test_binary_and_redirects_output() {
+        let root = std::env::temp_dir()
+            .join("opencode")
+            .join(format!("kapsel-process-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let stdout = root.join("out.log");
+        let stderr = root.join("err.log");
+        let code = run_process(
+            &std::env::current_exe().unwrap(),
+            &["--list".into()],
+            File::create(&stdout).unwrap(),
+            File::create(&stderr).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(code, 0);
+        assert!(
+            std::fs::read_to_string(&stdout)
+                .unwrap()
+                .contains("outcomes_use_numeric_contracts")
+        );
+        std::fs::remove_file(stdout).unwrap();
+        std::fs::remove_file(stderr).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+}

@@ -1,0 +1,51 @@
+# Kapsel
+
+<img src="../assets/logo.png" alt="Kapsel logo" width="96">
+
+Kapsel is a native Windows application for browsing a curated software catalog and explicitly
+installing or updating an application through winget or Chocolatey.
+
+## Run
+
+From a source checkout with the native compiler toolchain installed:
+
+```sh
+npm start
+```
+
+`kapsel.cmd` opens the same application. `npm run help` and `npm run version` provide CLI information.
+See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm dependencies to install.
+
+## Current Features
+
+- Literal catalog search, category/FOSS filters, and read-only existing favorites.
+- Floating search with `Ctrl+K`, keyboard navigation, and collapsible application details.
+- Visible Install, Update and Activity controls; right-click an application for its action menu.
+- Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
+- Separate provider stdout/stderr logs, including unchanged and restart-required results.
+- Closing and overlapping operations are blocked while a provider is running.
+
+The provider manages downloads and installer/elevation prompts. Kapsel does not elevate itself,
+kill installers, retry automatically, or claim that a package is installed without inventory evidence.
+
+**Not currently available:** installed/update inventory, multi-app batches, standalone installer
+downloads, favorite editing, diagnostics export, log retention and live console output.
+
+## Verify
+
+```sh
+npm run check
+```
+
+Checks do not install or update software. Interactive checks use a simulated provider; real-provider
+testing requires a deliberate manual confirmation.
+
+## Documentation
+
+[User guide](../docs/USER_GUIDE.md) · [Development](../docs/DEVELOPMENT.md) ·
+[Architecture](../docs/ARCHITECTURE.md) · [Testing](../docs/TESTING.md) ·
+[Catalog](CATALOG.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) ·
+[Security](SECURITY.md) · [Distribution](../docs/DISTRIBUTION.md) · [Changelog](CHANGELOG.md)
+
+Kapsel remains source-only. No installer, executable release package or automatic self-update is
+provided. Preserve bundled third-party notices when using assets.

@@ -1,87 +1,30 @@
 # Configuration and User Data
 
-## Runtime and Launchers
+The application invokes winget/Chocolatey directly. Provider sources, credentials, proxy settings,
+agreements and elevation belong to the provider; Kapsel has no separate provider configuration file.
+Only absolute PATH directories are searched for provider executables.
 
-Kapsel uses Windows PowerShell 5.1 and Windows Forms on Windows 10/11. Root CMD and npm launchers
-request STA and a **process-scoped** execution-policy bypass. They do not change the machine's
-execution policy or override enterprise controls. Kapsel runs from a source checkout, so keep `src`
-and `assets` beside the launchers.
+## Preferences
 
-Provider executables are discovered through `Get-Command` on the app process's PATH. Provider
-configuration, sources, credentials, proxy settings and elevation behavior belong to winget or
-Chocolatey; Kapsel does not offer a separate source-management configuration file.
+Favorites are read from `%LOCALAPPDATA%\Kapsel\preferences.json`.
+A nonblank `KAPSEL_DATA_DIRECTORY` overrides the preference directory only, not logs.
+Prefer an absolute local directory when isolating test data.
 
-## User Files
+Legacy favorites-only files and schemas 1/2 are accepted. `FavoriteKeys` must be an array of strings.
+Unknown keys are ignored in the current view but preserved on disk. Missing files produce an empty
+view; malformed/future files disable favorites and show an error. No preference writes or window/
+provider restoration are currently performed.
 
-| Data | Default location | Lifecycle |
-| --- | --- | --- |
-| Favorites and UI state | `%LOCALAPPDATA%\Kapsel\preferences.json` | Read on startup, written on favorite, provider or window changes |
-| Provider output | `%LOCALAPPDATA%\Kapsel\Logs\*.stdout.log` and `*.stderr.log` | Written per package process; `*.log` files older than 30 days are removed on startup |
-| Diagnostics export | User-selected path | Written only when **Diagnostics** is used; redacted and never uploaded |
-| Inventory export | System temporary directory, `kapsel-inventory-<guid>.json` | Removed after a winget scan |
-| Activity and inventory | App memory | Reset on restart |
-
-Closing Kapsel before copying user files avoids capturing a write in progress. To back up favorites,
-copy `preferences.json`; to restore, close the app and restore that file. Stable catalog keys map
-favorites; keys absent from a non-empty catalog are ignored during normalization.
-
-Current preference shape:
+Example:
 
 ```json
-{
-  "SchemaVersion": 2,
-  "FavoriteKeys": ["sevenzip"],
-  "Provider": "winget",
-  "Window": { "Left": 120, "Top": 80, "Width": 1280, "Height": 800, "Maximized": false }
-}
+{"SchemaVersion":2,"FavoriteKeys":["7zip","firefox"],"Provider":"winget"}
 ```
 
-The writer emits schema version 2. Schema 1 and legacy favorites-only files are accepted and gain
-the newer shape when next saved. Provider is limited to `winget` or `choco`; an unavailable saved
-provider falls back to the first available one. Saved window bounds are used only when they intersect
-a connected display. Explicit unsupported versions, missing favorites arrays and non-string entries
-are rejected. Failed reads disable favorite editing and show recovery guidance in Activity.
+## Logs
 
-Before writing, the existing file is validated again. A damaged or future-format document is left
-untouched. Valid files are replaced atomically using a sibling temporary file; failed writes retain
-the original and clean up the temporary file. Close Kapsel and back up/move an unreadable file before
-resetting favorites; the app does not erase it on your behalf.
+Each confirmed operation writes unique stdout/stderr files to `%LOCALAPPDATA%\Kapsel\Logs`.
+Activity displays the paths. Logs are not uploaded or automatically pruned; review them for personal
+information before sharing. Keep adequate disk space and remove only logs you have identified.
 
-## Environment Variables
-
-| Variable | Scope | Meaning |
-| --- | --- | --- |
-| `KAPSEL_DATA_DIRECTORY` | Preference repository | Non-empty value replaces the preference directory only |
-| `PATH` | Provider discovery and launchers | Must contain the executable selected by Kapsel |
-| `LOCALAPPDATA` / Windows special folder | Default user storage | Resolved through .NET's LocalApplicationData special folder |
-
-Use an absolute writable local directory for an isolated development profile:
-
-```powershell
-$env:KAPSEL_DATA_DIRECTORY = Join-Path $env:TEMP 'kapsel-dev-profile'
-npm run dev
-Remove-Item Env:\KAPSEL_DATA_DIRECTORY
-```
-
-This does not isolate provider logs, actual installed software or provider settings. There are no
-hidden flags enabling planned profiles, automatic updates, remote catalogs or cancellation.
-
-## Installing PATH Wrappers
-
-```powershell
-.\install.ps1 -InstallDirectory "$env:USERPROFILE\Tools\Kapsel" -AddToUserPath
-```
-
-The wrappers point to the absolute `src/Kapsel.ps1` in the folder from which the installer was run.
-Keep that source folder available. After moving or updating it, rerun installation from the new
-location. Start a new terminal to pick up the modified user PATH.
-
-There is no dedicated uninstall script. To remove PATH wrappers, identify the directory you used,
-remove only its `kapsel.ps1`/`kapsel.cmd` wrappers, and remove its user PATH entry if no other tools
-need it. Keep or remove the source folder separately. User favorites/logs are not removed
-automatically. Do not remove a shared tools directory or modify the machine PATH unnecessarily.
-
-## Fonts and Assets
-
-JetBrains Mono is preferred when installed; Segoe UI is the fallback. No font download occurs on
-startup. See [Troubleshooting](TROUBLESHOOTING.md).
+No current command edits PATH, registers a launcher, changes execution policy or installs a provider.
