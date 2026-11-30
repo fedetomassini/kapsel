@@ -3,6 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 mod log_cleanup;
 #[path = "ui/operations.rs"]
 mod operations;
+#[path = "ui/preferences.rs"]
+mod preferences;
 #[path = "ui/quick_search.rs"]
 mod quick_search;
 
@@ -80,6 +82,8 @@ pub struct CatalogView {
     favorites: BTreeSet<String>,
     favorites_only: bool,
     favorites_error: Option<String>,
+    preferences: preferences::Persistence,
+    _bounds_subscription: Subscription,
     provider: kapsel::packages::Provider,
     pending_operation: Option<operations::PendingOperation>,
     operation_focus: FocusHandle,
@@ -96,7 +100,7 @@ pub struct CatalogView {
 impl CatalogView {
     pub fn new(
         applications: Vec<Application>,
-        favorites: Result<BTreeSet<String>, String>,
+        preferences: Result<Option<kapsel::preferences::Preferences>, String>,
         log_directory: Result<std::path::PathBuf, String>,
         package_runner: fn(
             &kapsel::packages::PackageCommand,
@@ -146,10 +150,24 @@ impl CatalogView {
                 let _ = owner.update(cx, |this, cx| this.quick_keys(&event.keystroke, window, cx));
             }
         });
-        let (favorites, favorites_error) = match favorites {
-            Ok(keys) => (keys, None),
-            Err(error) => (BTreeSet::new(), Some(error)),
+        let (session, preferences_error) = match preferences {
+            Ok(session) => (session, None),
+            Err(error) => (None, Some(error)),
         };
+        let favorites = session
+            .as_ref()
+            .map(|session| session.favorites.clone())
+            .unwrap_or_default();
+        let provider = session
+            .as_ref()
+            .and_then(|session| session.provider)
+            .unwrap_or(kapsel::packages::Provider::Winget);
+        let saved_window = preferences::capture_window(window);
+        let bounds_subscription = cx.observe_window_bounds(window, |this, window, _| {
+            if let Some(state) = preferences::capture_window(window) {
+                this.preferences.window = Some(state);
+            }
+        });
         Self {
             applications,
             categories: categories.into_iter().collect(),
@@ -172,8 +190,15 @@ impl CatalogView {
             _shortcut_subscription: shortcut_subscription,
             favorites,
             favorites_only: false,
-            favorites_error,
-            provider: kapsel::packages::Provider::Winget,
+            favorites_error: preferences_error.clone(),
+            preferences: preferences::Persistence {
+                session,
+                error: preferences_error,
+                window: saved_window,
+                ..Default::default()
+            },
+            _bounds_subscription: bounds_subscription,
+            provider,
             pending_operation: None,
             operation_focus: cx.focus_handle(),
             operation_running: false,
@@ -740,7 +765,10 @@ impl CatalogView {
                     (
                         app.name.clone(),
                         this.provider.name(),
-                        supported && !this.operation_running && !this.cleanup.busy,
+                        supported
+                            && !this.operation_running
+                            && !this.cleanup.busy
+                            && !this.preferences.saving,
                     )
                 });
                 let Ok((name, provider, enabled)) = state else {
@@ -1017,6 +1045,10 @@ impl Render for CatalogView {
             .bg(rgb(BACKGROUND))
             .text_color(rgb(TEXT))
             .child(self.title_bar(window, cx))
+            .when(
+                self.preferences.error.is_some() || self.preferences.saving,
+                |view| view.child(self.preferences_banner(cx)),
+            )
             .child(
                 div()
                     .flex()

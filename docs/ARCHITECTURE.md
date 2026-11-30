@@ -40,6 +40,14 @@ inspect plans but cannot execute cleanup. Fixtures inject an isolated log direct
 
 Existing favorites-only, schema 1 and schema 2 documents are accepted. Favorite keys match
 case-insensitively. Missing files yield an empty view; malformed or future files show an error.
-Reads never repair, upgrade or rewrite files. Unknown keys remain untouched on disk.
+Reads never repair, upgrade or rewrite files. Only provider/window state is updated on normal close;
+favorites and unknown JSON fields remain intact. Window-bound observation keeps an in-memory snapshot;
+no filesystem writes run on resize or provider selection.
 
-Inventory, batch orchestration and preference writes are not currently implemented.
+The save adapter bounds input size, rejects linked/ambiguous files, holds an exclusive sidecar lock
+and rechecks the original source before replacing it. A synced temporary file is atomically installed
+with Windows replacement (preserving existing target permissions) or no-replace rename for a new file.
+The UI awaits the background save before removing the window, and exposes retry/unsaved-exit on
+failure. Package operations and log cleanup cannot start while saving.
+
+Inventory, batch orchestration and favorite editing are not currently implemented.

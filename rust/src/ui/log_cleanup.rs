@@ -15,6 +15,7 @@ impl CatalogView {
             || self.pending_operation.is_some()
             || self.cleanup.plan.is_some()
             || self.quick_open
+            || self.preferences.saving
         {
             return;
         }
@@ -62,7 +63,7 @@ impl CatalogView {
     }
 
     pub(super) fn confirm_log_cleanup(&mut self, cx: &mut Context<Self>) {
-        if self.operation_running || self.cleanup.busy {
+        if self.operation_running || self.cleanup.busy || self.preferences.saving {
             return;
         }
         let Some(plan) = self.cleanup.plan.take() else {
@@ -107,6 +108,7 @@ impl CatalogView {
                     .child(control("cancel-log-cleanup", "Cancel · Esc", false)
                         .on_click(cx.listener(|this, _, _, cx| this.cancel_log_cleanup(cx))))
                     .child(control("confirm-log-cleanup", "Delete reviewed logs · Ctrl+Enter", true)
+                        .disabled(self.preferences.saving)
                         .on_click(cx.listener(|this, _, _, cx| this.confirm_log_cleanup(cx))))))
     }
 }

@@ -6,19 +6,41 @@ Only absolute PATH directories are searched for provider executables.
 
 ## Preferences
 
-Favorites are read from `%LOCALAPPDATA%\Kapsel\preferences.json`.
+Preferences are read from `%LOCALAPPDATA%\Kapsel\preferences.json`.
 A nonblank `KAPSEL_DATA_DIRECTORY` overrides the preference directory only, not logs.
-Prefer an absolute local directory when isolating test data.
+An absolute directory is required. Keep it private, especially when using the override; temporary
+save files inherit the directory's permissions.
 
 Legacy favorites-only files and schemas 1/2 are accepted. `FavoriteKeys` must be an array of strings.
-Unknown keys are ignored in the current view but preserved on disk. Missing files produce an empty
-view; malformed/future files disable favorites and show an error. No preference writes or window/
-provider restoration are currently performed.
+Unknown favorite keys are ignored in the current view but preserved on disk. Favorites remain
+read-only; editing them is not implemented.
+
+The selected provider and normal window bounds/maximized state are saved on **normal close** and
+restored at startup. Invalid or disconnected/off-screen bounds fall back to a visible placement;
+partially visible bounds are clamped to a current display and the native minimum size. Minimized
+coordinates are not saved. Saved providers remain selected even when not installed; package
+execution reports a missing provider rather than silently switching providers.
+
+Missing files use defaults and are created on normal close. Existing schemas are not upgraded;
+favorite arrays, unknown root properties and unknown window properties are preserved as JSON values.
+JSON formatting/BOM may change when saving. Invalid optional geometry is ignored.
+
+Malformed, duplicate/ambiguous, unreadable, linked or future-schema files remain unchanged and show a
+read-only warning. Files larger than 1 MiB are refused. On save, the app rechecks the file against the
+startup snapshot; a detected external change causes an error instead of overwriting it.
+Kapsel instances serialize writes with `.preferences.lock` (an empty sidecar, retained after exit).
+Writes use a synced same-directory temporary file and atomic Windows replacement; existing target
+permissions are preserved. No settings are written by CLI help/version commands.
+
+If saving fails, the window stays open with **Retry save and close** and **Close without saving**.
+Closing during package/log work remains blocked; forced process termination can lose unsaved UI
+settings. Non-Windows hosts can read preferences, but persistence is supported only on Windows.
 
 Example:
 
 ```json
-{"SchemaVersion":2,"FavoriteKeys":["7zip","firefox"],"Provider":"winget"}
+{"SchemaVersion":2,"FavoriteKeys":["7zip","firefox"],"Provider":"winget",
+ "Window":{"Left":100,"Top":80,"Width":1280,"Height":800,"Maximized":false}}
 ```
 
 ## Logs

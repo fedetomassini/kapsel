@@ -26,6 +26,8 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - On-demand stdout/stderr previews in Activity after completion, limited to the first 64 KiB.
 - Explicitly reviewed cleanup of native logs older than 30 days; no automatic deletion.
 - Closing and overlapping operations are blocked while a provider is running.
+- Restore the selected provider and safe window position/size; save them on normal close while
+  preserving favorites and unknown preference fields.
 
 The provider manages downloads and installer/elevation prompts. Kapsel does not elevate itself,
 kill installers, retry automatically, or claim that a package is installed without inventory evidence.
