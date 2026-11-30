@@ -11,7 +11,78 @@ pub(super) struct PendingOperation {
     command: PackageCommand,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum ActivityTab {
+    #[default]
+    Summary,
+    Stdout,
+    Stderr,
+}
+
+#[derive(Default)]
+pub(super) struct ActivityState {
+    pub(super) result: Option<kapsel::packages::ProcessResult>,
+    pub(super) tab: ActivityTab,
+    pub(super) preview: String,
+    pub(super) loading: bool,
+    request: u64,
+}
+
 impl CatalogView {
+    pub(super) fn select_activity_tab(&mut self, tab: ActivityTab, cx: &mut Context<Self>) {
+        self.activity.request += 1;
+        self.activity.tab = tab;
+        self.activity.loading = false;
+        self.activity.preview.clear();
+        if tab == ActivityTab::Summary {
+            cx.notify();
+            return;
+        }
+        let Some(result) = &self.activity.result else {
+            return;
+        };
+        let path = match tab {
+            ActivityTab::Stdout => result.stdout.clone(),
+            ActivityTab::Stderr => result.stderr.clone(),
+            ActivityTab::Summary => unreachable!(),
+        };
+        self.activity.loading = true;
+        let request = self.activity.request;
+        let task = cx
+            .background_executor()
+            .spawn(async move { kapsel::logs::read_preview(&path) });
+        cx.spawn(async move |this, cx| {
+            let preview = task.await;
+            let _ = this.update(cx, |this, cx| {
+                // A new operation or tab selection makes an older read irrelevant.
+                if this.activity.request != request {
+                    return;
+                }
+                this.activity.loading = false;
+                this.activity.preview = match preview {
+                    Ok(preview) => {
+                        let text = if preview.text.is_empty() {
+                            "This log is empty.".into()
+                        } else {
+                            preview.text
+                        };
+                        if preview.truncated {
+                            format!(
+                                "Showing the first 64 KiB; log truncated for preview.\n\n{text}"
+                            )
+                        } else {
+                            text
+                        }
+                    }
+                    Err(error) => error,
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.operation_running {
             return true;
@@ -65,6 +136,11 @@ impl CatalogView {
             return;
         };
         self.operation_running = true;
+        self.activity.request += 1;
+        self.activity.result = None;
+        self.activity.tab = ActivityTab::Summary;
+        self.activity.preview.clear();
+        self.activity.loading = false;
         self.feedback = None;
         self.activity_open = true;
         self.operation_status = format!(
@@ -104,9 +180,13 @@ impl CatalogView {
                         this.operation_running = false;
                         this.feedback = None;
                         this.operation_status = match result {
-                            Ok(result) => format!("{:?} · Exit code {} · {}s\n{}\nstdout: {}\nstderr: {}\nOpen these log files to review provider output.",
-                                result.outcome, result.exit_code, started.elapsed().as_secs(), command_text,
-                                result.stdout.display(), result.stderr.display()),
+                            Ok(result) => {
+                                let status = format!("{:?} · Exit code {} · {}s\n{}\nstdout: {}\nstderr: {}\nSelect stdout or stderr to preview output. Logs may contain private information.",
+                                    result.outcome, result.exit_code, started.elapsed().as_secs(), command_text,
+                                    result.stdout.display(), result.stderr.display());
+                                this.activity.result = Some(result);
+                                status
+                            },
                             Err(error) => format!("Failed: {error}\n{command_text}"),
                         };
                     } else {
@@ -206,6 +286,26 @@ impl CatalogView {
                     .items_center()
                     .child(section_label("Package activity"))
                     .child(
+                        div().flex().gap_2().children(
+                            [
+                                (ActivityTab::Summary, "Summary"),
+                                (ActivityTab::Stdout, "stdout"),
+                                (ActivityTab::Stderr, "stderr"),
+                            ]
+                            .into_iter()
+                            .map(|(tab, label)| {
+                                control(label, label, self.activity.tab == tab)
+                                    .disabled(
+                                        tab != ActivityTab::Summary
+                                            && self.activity.result.is_none(),
+                                    )
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.select_activity_tab(tab, cx)
+                                    }))
+                            }),
+                        ),
+                    )
+                    .child(
                         control("close-activity", "Hide", false).on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.activity_open = false;
@@ -221,7 +321,13 @@ impl CatalogView {
                     .min_h_0()
                     .overflow_y_scroll()
                     .text_size(px(12.))
-                    .child(self.operation_status.clone()),
+                    .child(if self.activity.tab == ActivityTab::Summary {
+                        self.operation_status.clone()
+                    } else if self.activity.loading {
+                        "Reading log…".into()
+                    } else {
+                        self.activity.preview.clone()
+                    }),
             )
     }
 

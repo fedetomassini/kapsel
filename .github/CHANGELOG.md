@@ -5,6 +5,8 @@ published; unreleased work is identified explicitly.
 
 ## Unreleased
 
+- Preview completed operations' stdout/stderr inside Activity with bounded background reads, Unicode
+  decoding and explicit empty/missing/truncated log states; no live streaming or automatic cleanup.
 - Apply the approved white geometric logo inside the app and embed a multiresolution Windows icon.
 - Keep Ctrl+F on the active search surface and resolve conflicting input shortcuts with Ctrl+K.
 - Show version, selected provider and operation state in the sidebar footer.

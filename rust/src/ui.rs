@@ -84,6 +84,7 @@ pub struct CatalogView {
     operation_running: bool,
     operation_status: String,
     activity_open: bool,
+    activity: operations::ActivityState,
     package_runner:
         fn(&kapsel::packages::PackageCommand) -> Result<kapsel::packages::ProcessResult, String>,
 }
@@ -173,6 +174,7 @@ impl CatalogView {
             operation_running: false,
             operation_status: "No package operations in this session.".into(),
             activity_open: false,
+            activity: operations::ActivityState::default(),
             package_runner,
         }
     }

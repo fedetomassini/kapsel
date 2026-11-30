@@ -30,6 +30,10 @@ Kapsel does not elevate itself, bypass enterprise controls or automatically retr
 
 Activity is available from the toolbar or context menu. It opens automatically when an operation
 starts, reports elapsed time and the result, and shows stdout/stderr log paths.
+After completion, select **stdout** or **stderr** to preview that file inside Activity; **Summary**
+returns to the result. Preview reads the first 64 KiB on demand, never edits the log, and reports
+empty, missing or unreadable files. UTF-8 and BOM-marked UTF-16 are supported; invalid/other encoded
+bytes may appear as replacement characters. Logs may contain private information; nothing is uploaded.
 There is no live output stream or download percentage yet.
 Do not close Kapsel during an operation; closing is blocked until the provider exits.
 Check hidden installer/UAC windows if an operation takes a long time. The app never kills installers.
