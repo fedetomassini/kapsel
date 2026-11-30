@@ -25,7 +25,7 @@ Use exact provider IDs, official HTTPS links, boolean FOSS values and existing c
 Use `na` for an unavailable provider. Check aliases before adding duplicate package identifiers.
 See [Catalog maintenance](../docs/CATALOG.md).
 
-Update the owning guide and Unreleased notes when commands or behavior change. Do not describe
+Update the owning guide and the relevant dated version entry when commands or behavior change. Do not describe
 planned behavior as available. Project documents, including README, changelog and generated catalog,
 are canonical in `.github`; do not keep duplicate copies in the repository root.
 Product guides live in `docs`.

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validateDocumentationLinks } from '../../scripts/Validate-Documentation.mjs';
+import { validateDocumentationLinks, validateChangelog } from '../../scripts/Validate-Documentation.mjs';
 
 function fixture(t, source, target = '# Target\n') {
   const root = mkdtempSync(join(tmpdir(), 'kapsel-docs-'));
@@ -60,6 +60,7 @@ test('checks native version drift and skips private/generated documents', (t) =>
     '.github/SECURITY.md', '.github/CODE_OF_CONDUCT.md', 'LICENSE', 'docs/README.md']) {
     writeFileSync(join(root, path), '# Fixture\n');
   }
+  writeFileSync(join(root, '.github/CHANGELOG.md'), '# Changelog\n\n## 1.4.0 - 2026-11-30\n');
   mkdirSync(join(root, 'assets/fonts'), { recursive: true });
   writeFileSync(join(root, 'assets/fonts/LICENSE-Font-Awesome.txt'), 'Fixture');
   writeFileSync(join(root, 'package.json'), JSON.stringify({
@@ -86,4 +87,18 @@ test('checks native version drift and skips private/generated documents', (t) =>
   writeFileSync(join(root, '.github/SECURITY.md'), '# Fixture\n');
   writeFileSync(join(root, 'Cargo.toml'), cargo.replace('1.4.0', '1.4.1'));
   assert.match(validate().stderr, /Version mismatch/);
+});
+
+test('checks changelog version, real calendar dates, ordering and duplicate entries', () => {
+  const current = '# Changelog\n\n## 1.4.0 - 2026-11-30\n';
+  assert.deepEqual(validateChangelog(current + '\n### 1.3.0 - 2026-09-17\n', '1.4.0'), []);
+  for (const [source, pattern] of [
+    [current + '\n## Unreleased\n', /dated version entries/],
+    [current.replace('1.4.0', '1.3.0'), /current version/],
+    [current.replace('2026-11-30', '2026-02-30'), /invalid calendar date/],
+    [current + '\n### 1.4.0 - 2026-10-31\n', /duplicate version/],
+    [current + '\n### 1.3.0 - 2026-12-01\n', /newest first/],
+  ]) {
+    assert.match(validateChangelog(source, '1.4.0').join('\n'), pattern);
+  }
 });
