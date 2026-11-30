@@ -23,6 +23,7 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Visible Install, Update and Activity controls; right-click an application for its action menu.
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
 - Separate provider stdout/stderr logs, including unchanged and restart-required results.
+- On-demand stdout/stderr previews in Activity after completion, limited to the first 64 KiB.
 - Closing and overlapping operations are blocked while a provider is running.
 
 The provider manages downloads and installer/elevation prompts. Kapsel does not elevate itself,

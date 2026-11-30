@@ -24,7 +24,10 @@ Install and Update share the same guard and confirmation path from toolbar and c
 Unknown nonzero codes fail; documented unchanged/already-installed/restart codes stay distinct.
 
 stdout and stderr redirect to separate unique local files. UI Activity displays result metadata and
-paths, not a live output stream. Logs may contain private provider output; never upload automatically.
+paths, not a live output stream. On-demand preview reads at most 64 KiB plus one detection byte on a
+background executor. A request generation guards against stale reads after a tab/new operation change;
+only the UI thread applies the text. Preview never changes logs. Logs may contain private provider
+output; never upload automatically.
 
 ## Preferences
 

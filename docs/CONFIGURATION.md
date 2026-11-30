@@ -24,7 +24,8 @@ Example:
 ## Logs
 
 Each confirmed operation writes unique stdout/stderr files to `%LOCALAPPDATA%\Kapsel\Logs`.
-Activity displays the paths. Logs are not uploaded or automatically pruned; review them for personal
+Activity displays the paths and offers bounded on-demand previews after completion.
+Logs are not uploaded or automatically pruned; review them for personal
 information before sharing. Keep adequate disk space and remove only logs you have identified.
 
 No current command edits PATH, registers a launcher, changes execution policy or installs a provider.

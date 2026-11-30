@@ -6,6 +6,53 @@ mod brand;
 mod theme;
 mod ui {
     include!("../../rust/src/ui.rs");
+    pub fn log_check_step(
+        view: &gpui::Entity<CatalogView>,
+        step: usize,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> bool {
+        view.update(cx, |view, cx| {
+            match step {
+                0 => {
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    view.start_operation(window, cx);
+                    assert!(view.operation_running);
+                    true
+                }
+                1 => !view.operation_running && view.activity.result.is_some(),
+                2 => {
+                    view.select_activity_tab(operations::ActivityTab::Stdout, cx);
+                    true
+                }
+                3 => {
+                    !view.activity.loading
+                        && view
+                            .activity
+                            .preview
+                            .contains("Simulated package operation")
+                }
+                4 => {
+                    view.select_activity_tab(operations::ActivityTab::Stderr, cx);
+                    true
+                }
+                5 => !view.activity.loading && view.activity.preview == "This log is empty.",
+                6 => {
+                    // Invalidate an outstanding stdout read by returning to Summary immediately.
+                    view.select_activity_tab(operations::ActivityTab::Stdout, cx);
+                    view.select_activity_tab(operations::ActivityTab::Summary, cx);
+                    true
+                }
+                7 => {
+                    view.activity.tab == operations::ActivityTab::Summary
+                        && !view.activity.loading
+                        && view.activity.preview.is_empty()
+                }
+                _ => unreachable!(),
+            }
+        })
+    }
+
     pub fn verify_search(
         view: &gpui::Entity<CatalogView>,
         window: &gpui::Window,
@@ -185,6 +232,34 @@ fn main() {
                     .unwrap();
                 }
                 println!("SHORTCUT_CHECKS_PASSED");
+                cx.update(|cx| cx.quit()).unwrap();
+            })
+            .detach();
+        } else if std::env::args().any(|arg| arg == "--check-logs") {
+            let view = test_view.unwrap();
+            cx.spawn(async move |cx| {
+                wait_for_frame(test_window, cx).await;
+                for step in 0..8 {
+                    let started = std::time::Instant::now();
+                    loop {
+                        let ready = cx
+                            .update_window(test_window.into(), |_, window, cx| {
+                                ui::log_check_step(&view, step, window, cx)
+                            })
+                            .unwrap();
+                        if ready {
+                            break;
+                        }
+                        if started.elapsed().as_secs() >= 10 {
+                            eprintln!("Log preview check timed out at step {step}");
+                            std::process::exit(1);
+                        }
+                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
+                    }
+                    wait_for_frame(test_window, cx).await;
+                    gpui::Timer::after(std::time::Duration::from_millis(100)).await;
+                }
+                println!("LOG_PREVIEW_CHECKS_PASSED");
                 cx.update(|cx| cx.quit()).unwrap();
             })
             .detach();

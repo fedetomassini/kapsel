@@ -16,6 +16,7 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 - Legacy/current preferences, malformed/future data and read-only behavior.
 - Separate safe command arguments and numeric provider outcomes.
 - Process output redirection without executing a real provider.
+- Bounded read-only log previews, empty/missing logs and Unicode decoding.
 - Confirmation cancellation, duplicate-operation prevention and blocked close while busy.
 
 The versioned `tests/Fixtures/package_ui.rs` example injects a simulated provider instead of real
@@ -24,6 +25,8 @@ run `target/debug/examples/package-ui.exe --check-shortcuts` to check Ctrl+F/Ctr
 isolation with GPUI events. This is not a physical-keyboard or accessibility certification.
 Without that flag, set `KAPSEL_DATA_DIRECTORY` to an isolated writable fixture directory before
 manually exercising simulated confirmation and Activity. Never use real preferences as test data.
+With an isolated writable directory set, `--check-logs` runs one simulated operation and checks
+stdout/empty-stderr preview and returning to Summary during a read. It never invokes a real provider.
 
 CI requires **Native source and linking** and **Documentation and catalog**. It builds the
 simulator but does not run interactive windows or real package operations on hosted runners.
