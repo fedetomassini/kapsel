@@ -1,42 +1,27 @@
 {
-	"name": "kapsel",
-	"version": "1.4.0",
-	"private": true,
-	"license": "MIT",
-	"description": "Windows application installer and updater built with PowerShell Windows Forms.",
-	"scripts": {
-		"start": "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File ./scripts/Start-Kapsel.ps1",
-		"dev": "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File ./scripts/Start-Kapsel.ps1",
-		"app": "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File ./scripts/Start-Kapsel.ps1",
-		"help": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Start-Kapsel.ps1 -Command help",
-		"version": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Start-Kapsel.ps1 -Command version",
-		"validate": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Validate-PowerShell.ps1",
-		"test": "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"Import-Module Pester -RequiredVersion 4.10.1 -ErrorAction Stop; Invoke-Pester ./tests -EnableExit\"",
-		"test:tooling": "node --test tests/Tooling/*.test.mjs",
-		"bench:catalog": "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File ./scripts/Measure-CatalogPerformance.ps1 -OutputPath ./dist/catalog-performance.json",
-		"test:ui": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-UiSmoke.ps1",
-		"test:ui:packages": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-UiSmoke.ps1 -ExercisePackageActions",
-		"docs:catalog": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Generate-CatalogMarkdown.ps1",
-		"docs:catalog:check": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Generate-CatalogMarkdown.ps1 -Check",
-		"catalog:lint": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-Catalog.ps1",
-		"catalog:health": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-CatalogHealth.ps1",
-		"analyze": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-ScriptAnalyzer.ps1",
-		"analyze:ci": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-ScriptAnalyzer.ps1 -RequireModule",
-		"docs:check": "node ./scripts/Validate-Documentation.mjs",
-		"check:source": "npm run validate && npm test",
-		"check:docs": "npm run test:tooling && npm run catalog:lint && npm run docs:catalog:check && npm run docs:check",
-		"check:static": "npm run check:docs && npm run analyze",
-		"check": "npm run check:source && npm run check:static"
-	},
-	"keywords": [
-		"windows",
-		"powershell",
-		"winget",
-		"chocolatey",
-		"installer"
-	],
-	"author": "Federico Tomassini",
-	"engines": {
-		"node": ">=24"
-	}
+  "name": "kapsel",
+  "version": "1.4.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Native Windows application catalog and package manager.",
+  "scripts": {
+    "start": "cargo run --locked --bin kapsel",
+    "dev": "cargo run --locked --bin kapsel",
+    "app": "cargo run --locked --bin kapsel",
+    "help": "cargo run --locked --bin kapsel -- --help",
+    "version": "cargo run --locked --bin kapsel -- --version",
+    "test": "cargo test --locked --no-default-features",
+    "validate": "cargo check --locked --all-targets",
+    "analyze": "cargo clippy --locked --all-targets -- -D warnings",
+    "test:tooling": "node --test tests/Tooling/*.test.mjs",
+    "docs:catalog": "cargo run --locked --no-default-features --bin catalog -- --write",
+    "docs:catalog:check": "cargo run --locked --no-default-features --bin catalog -- --check",
+    "catalog:lint": "cargo run --locked --no-default-features --bin catalog -- --lint",
+    "docs:check": "node scripts/Validate-Documentation.mjs",
+    "check:source": "cargo fmt --all -- --check && npm test && npm run validate && npm run analyze",
+    "check:docs": "npm run test:tooling && npm run catalog:lint && npm run docs:catalog:check && npm run docs:check",
+    "check": "npm run check:source && npm run check:docs"
+  },
+  "author": "Federico Tomassini",
+  "engines": { "node": ">=24" }
 }

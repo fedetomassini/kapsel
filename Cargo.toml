@@ -1,0 +1,41 @@
+[package]
+name = "kapsel"
+version = "1.4.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "MIT"
+description = "Native Windows application catalog and package manager"
+default-run = "kapsel"
+build = "rust/build.rs"
+
+[lib]
+path = "rust/src/lib.rs"
+
+[[bin]]
+name = "kapsel"
+path = "rust/src/main.rs"
+required-features = ["desktop"]
+
+[[example]]
+name = "package-ui"
+path = "tests/Fixtures/package_ui.rs"
+required-features = ["desktop"]
+
+[[bin]]
+name = "catalog"
+path = "rust/src/bin/catalog.rs"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:gpui", "dep:gpui-component"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+url = "2.5"
+gpui = { version = "=0.2.2", optional = true }
+gpui-component = { version = "=0.5.1", optional = true }
+
+[profile.dev]
+debug = 1

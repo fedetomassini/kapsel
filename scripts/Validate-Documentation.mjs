@@ -1,4 +1,4 @@
-// Offline documentation checks shared by source and staged release packages.
+// Offline source documentation, layout and version checks.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +63,7 @@ function main() {
     throw new Error('Usage: node scripts/Validate-Documentation.mjs [--root <directory>]');
   }
   const root = resolve(args[1] ?? fileURLToPath(new URL('../', import.meta.url)));
-  // Honor exact root-file ignore rules; staged releases do not need a Git checkout.
+  // Honor exact root-file ignore rules without requiring Git.
   const ignorePath = resolve(root, '.gitignore');
   const ignoredRootFiles = new Set(existsSync(ignorePath)
     ? readFileSync(ignorePath, 'utf8').split(/\r?\n/).map((line) => line.trim())
@@ -72,7 +72,7 @@ function main() {
   const documents = [];
   function visit(directory) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (['.git', 'dist', 'build', 'node_modules', 'TestResults'].includes(entry.name)) continue;
+      if (['.git', '.local', 'target', 'dist', 'build', 'node_modules', 'TestResults'].includes(entry.name)) continue;
       const path = resolve(directory, entry.name);
       if (ignoredRootFiles.has(relative(root, path))) continue;
       if (entry.isDirectory()) visit(path);
@@ -81,8 +81,15 @@ function main() {
   }
   visit(root);
   const failures = validateDocumentationLinks(root, documents);
-  for (const required of ['README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'CATALOG.md',
-    'SUPPORT.md', 'CODE_OF_CONDUCT.md', 'LICENSE', 'docs/README.md',
+  const projectDocuments = ['README.md', 'CHANGELOG.md', 'CATALOG.md',
+    'CONTRIBUTING.md', 'SUPPORT.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md'];
+  for (const document of projectDocuments) {
+    if (existsSync(resolve(root, document))) {
+      failures.push(`Project document must live only in .github: ${document}`);
+    }
+  }
+  for (const required of [
+    ...projectDocuments.map((document) => `.github/${document}`), 'LICENSE', 'docs/README.md',
     'assets/fonts/LICENSE-Font-Awesome.txt']) {
     try {
       if (!statSync(resolve(root, required)).isFile()) throw new Error('not a file');
@@ -91,10 +98,10 @@ function main() {
     }
   }
   const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
-  const metadata = readFileSync(resolve(root, 'src/modules/Shared/ProductMetadata.psm1'), 'utf8');
-  const appVersion = metadata.match(/\bVersion\s*=\s*'([^']+)'/)?.[1];
+  const metadata = readFileSync(resolve(root, 'Cargo.toml'), 'utf8').split(/^\[package\][ \t]*\r?$/m)[1]?.split(/^\[/m)[0];
+  const appVersion = metadata?.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
   if (!/^\d+\.\d+\.\d+$/.test(pkg.version) || pkg.version !== appVersion) {
-    failures.push(`Version mismatch: package.json=${pkg.version}, ProductMetadata=${appVersion}`);
+    failures.push(`Version mismatch: package.json=${pkg.version}, Cargo.toml=${appVersion}`);
   }
   const nodeMajor = readFileSync(resolve(root, '.node-version'), 'utf8').trim();
   if (!/^\d+$/.test(nodeMajor) || pkg.engines?.node !== `>=${nodeMajor}`) {

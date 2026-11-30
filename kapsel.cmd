@@ -1,6 +1,6 @@
 :: Command Prompt and Explorer launcher for Kapsel.
 @echo off
-powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0kapsel.ps1" %*
+cargo run --locked --manifest-path "%~dp0Cargo.toml" --bin kapsel -- %*
 set "kapselExitCode=%errorlevel%"
 if errorlevel 1 pause
 exit /b %kapselExitCode%

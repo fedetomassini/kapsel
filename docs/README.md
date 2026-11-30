@@ -1,41 +1,19 @@
 # Documentation
 
-Kapsel's docs describe shipping behavior. Start at the root [README](../README.md) for launch instructions.
+- [User guide](USER_GUIDE.md): browse, search, confirm operations and review Activity.
+- [Configuration](CONFIGURATION.md): preferences, provider ownership and local logs.
+- [Troubleshooting](TROUBLESHOOTING.md): startup, provider failures and safe recovery.
+- [Development](DEVELOPMENT.md): prerequisites and commands.
+- [Architecture](ARCHITECTURE.md): ownership, background work and package safety.
+- [Testing](TESTING.md): deterministic gates and manual desktop checks.
+- [Catalog maintenance](CATALOG.md): source schema and generated documentation.
+- [Performance](PERFORMANCE.md): measurement scope and current limitations.
+- [Distribution](DISTRIBUTION.md): source-only execution and signing requirements.
+- [Contributing](../.github/CONTRIBUTING.md), [Support](../.github/SUPPORT.md),
+  [Security](../.github/SECURITY.md), [Code of Conduct](../.github/CODE_OF_CONDUCT.md),
+  [Changelog](../.github/CHANGELOG.md).
 
-## Users
-
-| Guide | Use it for |
-| --- | --- |
-| [User guide](USER_GUIDE.md) | Discovery, selection, favorites, inventory and confirmed package actions |
-| [Configuration and data](CONFIGURATION.md) | Runtime, launchers, user files and environment variables |
-| [Troubleshooting](TROUBLESHOOTING.md) | Startup, providers, inventory, preferences and package failures |
-| [Application catalog](../CATALOG.md) | Generated application list |
-| [Support](../SUPPORT.md) | Reporting a reproducible problem |
-
-## Contributors and Maintainers
-
-| Guide | Use it for |
-| --- | --- |
-| [Contributing](../CONTRIBUTING.md) | Branches, reviews, catalog/UI expectations and contribution terms |
-| [Development](DEVELOPMENT.md) | Local setup, commands and change workflow |
-| [Architecture](ARCHITECTURE.md) | Layer ownership, worker lifecycle and adapter contracts |
-| [Testing](TESTING.md) | Pester boundaries, fixtures and UI smoke tests |
-| [Performance](PERFORMANCE.md) | Deterministic catalog benchmark, baseline and comparison method |
-| [Catalog maintenance](CATALOG.md) | Source schema, normalization and provider-ID verification |
-| [Distribution](DISTRIBUTION.md) | Source-only distribution, launcher setup and future signed builds |
-| [Changelog](../CHANGELOG.md) | Released history and unreleased repository changes |
-
-## Documentation Rules
-
-- Root documents are canonical; `.github` contains workflows, issue forms, the PR template and assets.
-- Use relative links to tracked files and Markdown headings so the guides work offline in a checkout.
-- Keep descriptions in English, following the existing documentation and UI convention.
-- Update a guide with the command, behavior, persistent-format or public-contract change it describes.
-- Generate `CATALOG.md` with `npm run docs:catalog`; do not hand-edit it.
-- Run `npm run docs:check` for local links/anchors and version consistency, and
-  `npm run docs:catalog:check` for generated catalog drift. External website availability is not
-  checked by the offline documentation gate.
-- Add new guide entry points here and keep relative assets beside the documents that use them.
-
-There is no separate documentation-site generator or dependency install. Markdown ships with the
-repository. Directory-level READMEs provide navigation, not duplicate API specifications.
+Project documents are canonical in `.github`, without root copies.
+Product guides live here; the README, changelog and generated catalog live in `.github`.
+Preserve relative links and third-party notices.
+Describe current behavior honestly; do not present planned functionality as implemented.
