@@ -51,5 +51,6 @@ testing requires a deliberate manual confirmation.
 [Catalog](CATALOG.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) ·
 [Security](SECURITY.md) · [Distribution](../docs/DISTRIBUTION.md) · [Changelog](CHANGELOG.md)
 
-Kapsel remains source-only. No installer, executable release package or automatic self-update is
-provided. Preserve bundled third-party notices when using assets.
+Unsigned production executables can be built locally; see [Distribution](../docs/DISTRIBUTION.md).
+No installer, automated portable release package or automatic self-update is currently provided.
+Product metadata does not replace a code signature. Preserve required third-party notices.

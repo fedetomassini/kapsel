@@ -1,125 +1,113 @@
 # Kapsel Changelog
 
-This file records user-visible and architectural changes. Release dates are added when a version is
-published; unreleased work is identified explicitly.
+Changes are grouped by product version, not by implementation task or pull request.
+Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
-## Unreleased
+## 1.4.0 - 2026-11-30
 
-- Persist provider choice and window bounds/maximized state on normal close, preserving existing
-  favorite/schema compatibility and unknown fields; protect damaged/future or concurrently changed
-  files and show retry/close-without-saving controls on failure.
-- Review native logs older than 30 days and explicitly confirm cleanup from Activity; revalidate
-  files before deletion and preserve recent, changed, linked, unrelated or actively written files.
-- Preview completed operations' stdout/stderr inside Activity with bounded background reads, Unicode
-  decoding and explicit empty/missing/truncated log states; no live streaming or automatic cleanup.
-- Apply the approved white geometric logo inside the app and embed a multiresolution Windows icon.
-- Keep Ctrl+F on the active search surface and resolve conflicting input shortcuts with Ctrl+K.
-- Show version, selected provider and operation state in the sidebar footer.
-- Retire the superseded desktop implementation, launchers and tooling; use one native application entry point and a headless catalog command.
-- Promote Install, Update and Activity to a persistent toolbar and add per-application context menus, preserving confirmation and busy guards.
-- Installed/update inventory, batches, preference editing, full diagnostics and scheduled catalog health checks are not currently available.
-- Remove the executable builder, ZIP packaging, release workflow and package verification scripts; Kapsel now runs from source while there is no code-signing certificate.
-- Drop the packaging steps from `npm run check` and CI, keeping validation focused on source, catalog, documentation and static analysis.
-- Add virtualized catalog browsing, combined category/FOSS filters, read-only favorites import and floating catalog search.
-- Preserve catalog keys and legacy/schema 1/schema 2 favorite compatibility without rewriting preferences.
-- Add native format/test/check/Clippy gates, headless catalog tooling, documentation regressions and an injected desktop simulator.
-- Make `.github` the canonical home for the README, changelog, generated catalog and community policies.
-- Publish a security policy and private vulnerability reporting entry point.
-- Refresh stale catalog links and provider IDs for BlurAutoClicker, Visual C++, TeamViewer, WhatsApp, Insomnia, DBeaver, Rider, RustDesk, Open Hardware Monitor, LosslessCut, FileZilla and VMware Workstation Pro.
+**Native Rust + GPUI application.** Replaces the PowerShell/WinForms implementation.
+The Rust port was integrated through [PR #5](https://github.com/fedetomassini/kapsel/pull/5).
 
-## 1.4.0 - Operational Visibility (2026-10-31)
+### Desktop and Catalog
 
-- Add a **Diagnostics** action that exports a redacted, local support report with provider, inventory, batch and log metadata.
-- Retain provider log files for 30 days and remove only expired `*.log` files on startup.
-- Report restart-required results separately from successes while preserving the provider exit code and affected app names.
-- Remember the active package provider and window size/position, ignoring saved bounds that fall outside connected displays.
-- Add a catalog lint gate for required fields, categories, https links and duplicate provider identifiers.
-- Add an incremental PSScriptAnalyzer gate with an empty baseline and documented exclusions.
-- Run Pester and static checks as parallel CI jobs and cache the pinned Pester module.
-- Publish a SHA-256 checksum beside each release archive and verify it before publication.
-- Add Stop pending and confirmed Retry failed actions; active installers are never killed by cancellation.
-- Warn after two minutes per package, retaining elapsed times and results while waiting safely.
-- Keep previous inventory during refresh/failure and label its provider, timestamp and freshness.
+- One native application with virtualized catalog rows, dark styling, integrated window controls,
+  category counts, visible focus, scrollbars and collapsible application details.
+- Literal search over names, descriptions, stable keys and provider identifiers, combined with
+  category, FOSS and existing-favorites filters.
+- Whole-catalog floating search with Ctrl+K, arrow navigation, Enter selection and Escape dismissal.
+  Ctrl+F focuses the active search surface without mixing workspace and floating queries.
+- Persistent Install, Update and Activity controls, plus right-click actions targeting the clicked app.
+- Approved geometric branding inside the app and a multiresolution Windows executable icon.
+- Preserve the canonical catalog, its 254 stable application keys and existing provider IDs.
 
-- Speed up literal catalog search with a single-pass filter and coalesce rapid search edits.
-- Batch select/clear updates, preserve focused rows, sort order and scroll position, and show visible/hidden/provider-supported selection counts.
-- Add focused-app details with full descriptions, exact provider IDs, detected versions and update-check confidence.
-- Explain empty search, favorites, inventory-loading and unavailable-update states.
-- Keep selection feedback and all primary actions visible at the minimum window size; enable DPI layout scaling.
-- Add keyboard catalog selection, region navigation and refresh, with accessible names and regression coverage.
-- Validate preference schemas and contents, protect damaged/future files from overwrite, and replace valid files atomically.
-- Diagnose provider paths, versions and inventory capabilities in the background; retain exit codes and distinguish source, permission and parsing failures.
-- Expand deterministic inventory/process tests and simulated desktop checks, including isolated favorite persistence.
-- Add a repeatable catalog performance measurement command.
-- Move canonical product, contribution, catalog, and release-history documents to the repository root.
-- Add user, development, architecture, testing, catalog, configuration, troubleshooting, and release guides.
-- Add MIT licensing, support, and community guidance.
-- Align local tooling and CI on the recorded Node.js major version and add documentation checks.
-- Include linked documentation and license notices in release archives and validate packaged contents.
+### Package Operations and Logs
 
-## 1.3.0 - Persistent Favorites (2026-09-17)
+- Explicitly confirmed single-application install/update through winget or Chocolatey.
+- Direct executable invocation with validated identifiers and separate arguments, without a
+  PowerShell backend, automatic elevation, forced installer termination or automatic retry.
+- Background execution with elapsed time, numeric exit outcomes and separate stdout/stderr logs.
+  Overlapping operations and closing during execution are blocked.
+- On-demand, bounded stdout/stderr previews in Activity
+  ([PR #7](https://github.com/fedetomassini/kapsel/pull/7)).
+- Reviewed cleanup of native logs older than 30 days, requiring confirmation and preserving recent,
+  changed, linked, unrelated or actively written files. No automatic cleanup
+  ([PR #8](https://github.com/fedetomassini/kapsel/pull/8)).
 
-- Add persistent application favorites with a dedicated catalog filter.
-- Store user preferences outside the installation directory under the current Windows profile.
+### Preferences
 
-## 1.2.6 - Package Operations and Readability (2026-09-12)
+- Read existing favorites-only files and schemas 1/2 without editing favorite keys.
+- Remember provider choice and normal/maximized window placement on normal close; recover
+  disconnected or off-screen positions safely
+  ([PR #9](https://github.com/fedetomassini/kapsel/pull/9)).
+- Preserve existing schema versions, favorite arrays and unknown JSON fields when saving.
+- Atomic Windows saves with locking and external-change checks. Invalid, ambiguous, linked and
+  future-schema files are protected; failed saves offer retry or an explicit unsaved exit.
 
-- Fixed the install/update confirmation error that closed the application.
-- Run package operations in the background with per-application progress and elapsed time.
-- Detect installed applications and available updates in the background for winget and Chocolatey.
-- Add provider-specific inventory states, installed/update filters, and refresh after package actions.
-- Add locally bundled icons to actions, filters, and context tabs.
-- Prevent overlapping batches and closing the window during package execution.
-- Explain no-update and already-installed results in Activity without marking them as failures.
-- Show provider error details and batch summaries directly in Activity, retaining backup logs.
-- Wrap context-panel text with automatic heights, larger type, and clearer section headings.
-- Preserve the Activity reading position when new messages arrive.
-- Default release archives to the PowerShell and CMD launchers; keep executable builds opt-in.
-- Use STA launchers and preserve startup errors for inspection.
-- Add background-operation, provider-result, and simulated package UI regression coverage.
-- Make the test command fail when the required Pester version is missing or tests fail.
+### Builds and Repository
 
-## 1.2.0 - Clean Architecture and Desktop Shell
+- Native startup through Cargo, npm aliases and `kapsel.cmd`; headless CLI help/version.
+- Native catalog lint/generation and Rust format/test/check/Clippy gates, with documentation checks
+  and an injected desktop simulator. Retire the old production scripts and Pester/analyzer tooling.
+- Consolidate project documents in `.github` and retain focused operating/development guides.
+- Permit unsigned production executable builds without requiring a signing certificate.
+- Embed Windows description, author, copyright and file/product version metadata. This information
+  does not provide a verified publisher or replace an Authenticode signature.
 
-- Reorganized production code into Domain, Application, Infrastructure, Presentation, and Shared
-  layers.
-- Added architecture tests that prevent Domain and Application dependency regressions.
-- Separated package command construction from provider process execution.
-- Added injected package execution for deterministic tests.
-- Added catalog key, package identifier, URL, and FOSS validation.
-- Made catalog search literal and case-insensitive.
-- Preserved selections while searching and changing categories.
-- Rebuilt the interface as a compact three-pane desktop shell.
-- Replaced remaining light system tabs, filters, and catalog scrolling surfaces with neutral dark
-  application-owned controls.
-- Replaced native Windows chrome with a borderless application-owned title bar, window controls,
-  drag handling, and edge resizing.
-- Added compact metrics, focused provider controls, and a right context panel.
-- Added process-level UI smoke testing for source and packaged executable launchers.
-- Replaced the single issue template with bug, feature, and catalog issue forms.
-- Consolidated public documentation into the README, catalog, changelog, contribution guide, and
-  repository templates.
-- Added a category-grouped public application catalog generated from `applications.json` and
-  enforced by GitHub Actions.
-- Corrected the GitHub Desktop Chocolatey identifier to `github-desktop`.
-- Added a stable STA development launcher shared by `start`, `dev`, and `app`.
-- Added `clean:releases` for scoped removal of generated release artifacts.
+### Replacement Scope
 
-## 1.1.x - Catalog and Distribution
+This version is not feature-equivalent to the retired application. Installed/update inventory,
+batches, favorite editing, full diagnostics, live output, standalone downloads and the scheduled
+catalog-health audit are not implemented in the native app. Portable packaging/release automation
+and clean-machine distribution validation remain pending.
 
-- Expanded the curated application catalog.
-- Added winget and Chocolatey provider selection and compatibility handling.
-- Added dark Windows Forms styling with JetBrains font preference.
-- Added optional application image and window icon loading.
-- Added Activity, Features, and Changelog views.
-- Added executable and ZIP release packaging with `ps2exe`.
-- Added semantic-version GitHub Release automation.
-- Added initial contribution and pull-request documentation.
+**Tag compatibility:** the existing `v1.4.0` tag points to the earlier PowerShell source at
+[`f316e57`](https://github.com/fedetomassini/kapsel/commit/f316e57a71f4521de2f07ca75a07d9673ef39159),
+not this native version. That historical tag has not been moved or replaced. Use the Rust migration
+and follow-up PRs above to identify the native source; this entry does not create a new GitHub release.
 
-## 1.0.0 - Initial Catalog Installer
+## Legacy PowerShell/WinForms History
 
-- Added the native Windows Forms application.
-- Added local JSON catalog loading.
-- Added category navigation, search, FOSS filtering, and multi-selection.
-- Added winget and Chocolatey install/update commands.
-- Added PowerShell and Command Prompt launchers.
+The milestones below describe the retired implementation, not features promised by the Rust app.
+Dates are supported by source tags; earlier undated entries are not assigned invented release dates.
+
+### Maintenance after 1.3.0
+
+- Added legacy batch recovery, inventory freshness, diagnostics export, automatic log retention,
+  preference/window persistence and expanded desktop validation.
+- Added repository/security policies, catalog maintenance, performance tooling and release checks.
+- These source changes belonged to PowerShell, including the historical tag discussed above.
+  Their presence in Git history does not establish native feature parity.
+
+### 1.3.0 - 2026-09-17
+
+- Added persistent favorites and a dedicated favorites filter.
+- Stored preferences under the user's Windows profile.
+- Source reference: [v1.3.0](https://github.com/fedetomassini/kapsel/tree/v1.3.0).
+
+### 1.2.6 - 2026-09-12
+
+- Improved background package operations, provider inventory/update views and Activity feedback.
+- Added operation/close guards, simulated package checks and readability fixes.
+- Source reference: [v1.2.6](https://github.com/fedetomassini/kapsel/tree/v1.2.6).
+
+### 1.2.1 - 2026-08-27
+
+- Updated legacy release/CI preparation and pinned Pester installation.
+- Source reference: [v1.2.1](https://github.com/fedetomassini/kapsel/tree/v1.2.1).
+
+### 1.2.0 - 2026-08-27
+
+- Reorganized the PowerShell layers, rebuilt the desktop shell and added deterministic validation,
+  package-execution injection, catalog documentation and repository tooling.
+- Source reference: [v1.2.0](https://github.com/fedetomassini/kapsel/tree/v1.2.0).
+
+### 1.1.5 - 2026-08-04
+
+- Expanded the curated catalog and the early Windows Forms application.
+- Source reference: [v1.1.5](https://github.com/fedetomassini/kapsel/tree/v1.1.5).
+
+### Earlier Work
+
+- Introduced the local JSON catalog, Windows Forms browsing/filtering and provider install/update
+  commands, followed by legacy PowerShell executable/ZIP tooling.
+- See [Git history](https://github.com/fedetomassini/kapsel/commits/main/) for source records.

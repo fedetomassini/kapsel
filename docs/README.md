@@ -7,8 +7,7 @@
 - [Architecture](ARCHITECTURE.md): ownership, background work and package safety.
 - [Testing](TESTING.md): deterministic gates and manual desktop checks.
 - [Catalog maintenance](CATALOG.md): source schema and generated documentation.
-- [Performance](PERFORMANCE.md): measurement scope and current limitations.
-- [Distribution](DISTRIBUTION.md): source-only execution and signing requirements.
+- [Distribution](DISTRIBUTION.md): unsigned executable builds, verification and distribution limits.
 - [Contributing](../.github/CONTRIBUTING.md), [Support](../.github/SUPPORT.md),
   [Security](../.github/SECURITY.md), [Code of Conduct](../.github/CODE_OF_CONDUCT.md),
   [Changelog](../.github/CHANGELOG.md).

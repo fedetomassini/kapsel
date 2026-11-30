@@ -57,6 +57,31 @@ export function validateDocumentationLinks(root, documents) {
   return failures;
 }
 
+export function validateChangelog(source, version) {
+  const failures = [];
+  const text = withoutCode(source);
+  if (/^#{2,6}\s+\[?Unreleased\]?\s*$/mi.test(text)) {
+    failures.push('Changelog must use dated version entries, not an undated pending section.');
+  }
+  const entries = [...text.matchAll(/^#{2,3} (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})\s*$/gm)];
+  if (entries[0]?.[1] !== version) {
+    failures.push(`Changelog current version must match package.json: ${version}`);
+  }
+  const seen = new Set();
+  let previousDate;
+  for (const [, entryVersion, date] of entries) {
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      failures.push(`Changelog has an invalid calendar date: ${date}`);
+    }
+    if (seen.has(entryVersion)) failures.push(`Changelog has a duplicate version: ${entryVersion}`);
+    if (previousDate && date > previousDate) failures.push('Changelog dates must be newest first.');
+    seen.add(entryVersion);
+    previousDate = date;
+  }
+  return failures;
+}
+
 function main() {
   const args = process.argv.slice(2);
   if (args.length && (args.length !== 2 || args[0] !== '--root')) {
@@ -98,6 +123,8 @@ function main() {
     }
   }
   const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  const changelog = resolve(root, '.github/CHANGELOG.md');
+  if (existsSync(changelog)) failures.push(...validateChangelog(readFileSync(changelog, 'utf8'), pkg.version));
   const metadata = readFileSync(resolve(root, 'Cargo.toml'), 'utf8').split(/^\[package\][ \t]*\r?$/m)[1]?.split(/^\[/m)[0];
   const appVersion = metadata?.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
   if (!/^\d+\.\d+\.\d+$/.test(pkg.version) || pkg.version !== appVersion) {
