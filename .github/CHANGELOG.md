@@ -3,6 +3,32 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.4.1 - 2026-11-30
+
+### Branding and Rendering
+
+- Embed 61 full-color SVG logos from SVGL for 67 catalog applications, displayed in catalog rows,
+  application details and Ctrl+K search. Unmatched products use neutral initials.
+- Rasterize application logos at their actual display size and current Windows DPI, with cached
+  variants instead of downscaling a fixed large texture that can introduce jagged edges.
+- Resize Kapsel's approved white mark for the title bar/sidebar using filtered alpha coverage,
+  preserving the original design and avoiding dark fringes at transparent edges.
+- Keep logo rendering offline, with explicit catalog-key mappings, pinned upstream revisions,
+  checksums, license notices and source/brand-guideline references.
+
+### Executable and Verification
+
+- Embed Windows product/description/author/copyright metadata, product version **1.4.1** and numeric
+  file version **1.4.1.0**. These fields do not sign the executable or establish a verified publisher.
+- Add offline logo validation, explicit pinned re-fetching, desktop rendering regressions and CI
+  checks for DPI-aware asset requests. Verify 1,295 native-loader size/scale cases, including cache
+  reuse and white antialiased Kapsel edges.
+- Remove unused provider-output fixtures; retain reproducible tests and the provider-free desktop
+  simulator. Keep private QA scripts, captures and results excluded from Git and binary packages.
+
+No catalog keys, provider identifiers, favorites or preference schemas change in this version.
+Portable packaging and clean-machine validation remain pending; no binary release is announced here.
+
 ## 1.4.0 - 2026-11-30
 
 **Native Rust + GPUI application.** Replaces the PowerShell/WinForms implementation.
@@ -50,8 +76,6 @@ The Rust port was integrated through [PR #5](https://github.com/fedetomassini/ka
   and an injected desktop simulator. Retire the old production scripts and Pester/analyzer tooling.
 - Consolidate project documents in `.github` and retain focused operating/development guides.
 - Permit unsigned production executable builds without requiring a signing certificate.
-- Embed Windows description, author, copyright and file/product version metadata. This information
-  does not provide a verified publisher or replace an Authenticode signature.
 
 ### Replacement Scope
 

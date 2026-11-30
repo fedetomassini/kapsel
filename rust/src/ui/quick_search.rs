@@ -110,7 +110,11 @@ impl CatalogView {
         cx.stop_propagation();
     }
 
-    pub(super) fn quick_search_overlay(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn quick_search_overlay(
+        &self,
+        scale: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let start = self.quick_row.saturating_sub(7);
         let end = (start + 8).min(self.quick_results.len());
         div()
@@ -191,6 +195,7 @@ impl CatalogView {
                             .flex()
                             .items_center()
                             .justify_between()
+                            .gap_3()
                             .bg(rgb(if row == self.quick_row {
                                 SELECTION
                             } else {
@@ -198,10 +203,14 @@ impl CatalogView {
                             }))
                             .hover(|style| style.bg(rgb(HOVER)))
                             .cursor_pointer()
+                            .child(crate::brand::application_icon(
+                                &app.key, &app.name, 28., scale,
+                            ))
                             .child(
                                 div()
                                     .flex()
                                     .flex_col()
+                                    .flex_1()
                                     .min_w_0()
                                     .child(
                                         div().truncate().text_size(px(13.)).child(app.name.clone()),

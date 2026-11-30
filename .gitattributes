@@ -14,6 +14,8 @@ LICENSE text eol=lf
 *.png binary
 *.ttf binary
 *.ico binary
+# Preserve the exact bundled bytes recorded by the logo provenance manifest.
+assets/apps/*.svg -text
 *.rs text eol=lf
 *.toml text eol=lf
 Cargo.lock text eol=lf

@@ -4,6 +4,16 @@
 tooling tests, catalog lint, generated catalog checks and local documentation validation.
 Compilation does not establish interactive UI correctness.
 
+## Repository Scope
+
+Keep reproducible test sources in Git: `tests/Tooling` validates documentation and logo tooling;
+`tests/Fixtures/package_ui.rs` is the simulated desktop target built by CI. These files are not
+private QA output and must remain available in a clean checkout.
+
+Keep machine-specific QA scripts, screenshots, captured provider output, personal preference files
+and test results under ignored `.local/`, not `tests/`. Retired provider-output fixtures are removed
+when their consumers no longer exist. Do not include tests or QA material in portable binary packages.
+
 ## Safety
 
 Never install, update or remove real software in automated tests. Process-adapter tests execute
@@ -35,8 +45,27 @@ stdout/empty-stderr preview and returning to Summary during a read. It never inv
 review/cancellation, explicit confirmation, duplicate prevention, busy/close guards and preservation
 of an unrelated fixture. It never uses the real log directory or invokes a package provider.
 
+`cargo test --locked --bin kapsel` checks device-pixel logo requests and rejects invalid asset paths.
+`target/debug/examples/package-ui.exe --check-icons` runs the real GPUI full-color loader for every
+bundled SVG at the 28/32/48 logical-pixel UI sizes and 100/110/125/150/175/200/300% scale inputs.
+It verifies exact physical texture dimensions, nonempty pixels and cache reuse. It opens no app
+window, reads/writes no preference or log files and invokes no provider. This is a renderer/input
+matrix, not evidence from physical displays at all those DPI settings.
+The same check covers Kapsel's 24/34px title-bar/sidebar mark at those scales, including white RGB,
+partially transparent antialiased edges and cache reuse. Its original PNG is not converted to SVG.
+
 CI requires **Native source and linking** and **Documentation and catalog**. It builds the
 simulator but does not run interactive windows or real package operations on hosted runners.
+
+### Logo Rendering
+
+`cargo test --locked --bin kapsel` checks device-pixel sizing and bounded embedded asset requests.
+`target/debug/examples/package-ui.exe --check-icons` exercises the real GPUI full-color image
+loader/cache for every bundled logo at 28/32/48 logical pixels and 100/110/125/150/175/200/300% scale.
+It checks exact physical dimensions, nonempty pixels and cache reuse without opening a test window,
+reading personal preferences or invoking a provider. This is a raster-pipeline check, not evidence
+of physical multi-monitor/DPI behavior. Inspect native rows, details and quick search on real displays
+for antialiasing, colors, transparency and clarity; do not infer visual quality from dimensions alone.
 
 ## Desktop Matrix
 
