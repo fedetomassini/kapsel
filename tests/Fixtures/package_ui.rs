@@ -6,6 +6,60 @@ mod brand;
 mod theme;
 mod ui {
     include!("../../rust/src/ui.rs");
+    pub fn retention_check_step(
+        view: &gpui::Entity<CatalogView>,
+        step: usize,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> bool {
+        view.update(cx, |view, cx| {
+            match step {
+                0 | 3 => {
+                    view.activity_open = true;
+                    view.review_old_logs(cx);
+                    assert!(view.cleanup.busy);
+                    assert!(!view.allow_close(cx));
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(view.pending_operation.is_none());
+                    true
+                }
+                1 | 4 => {
+                    !view.cleanup.busy
+                        && view
+                            .cleanup
+                            .plan
+                            .as_ref()
+                            .is_some_and(|plan| plan.count() == 2)
+                }
+                2 => {
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(view.pending_operation.is_none());
+                    view.cancel_log_cleanup(cx);
+                    // Confirming a cancelled plan must be a no-op.
+                    view.confirm_log_cleanup(cx);
+                    assert!(!view.cleanup.busy);
+                    assert!(view.cleanup.plan.is_none());
+                    true
+                }
+                5 => {
+                    view.confirm_log_cleanup(cx);
+                    view.confirm_log_cleanup(cx);
+                    assert!(view.cleanup.busy);
+                    true
+                }
+                6 => {
+                    !view.cleanup.busy
+                        && view
+                            .cleanup
+                            .status
+                            .as_ref()
+                            .is_some_and(|text| text.contains("2 deleted"))
+                }
+                _ => unreachable!(),
+            }
+        })
+    }
+
     pub fn log_check_step(
         view: &gpui::Entity<CatalogView>,
         step: usize,
@@ -134,7 +188,39 @@ async fn wait_for_frame(window: gpui::WindowHandle<gpui_component::Root>, cx: &m
 }
 
 fn main() {
-    Application::new().with_assets(brand::Branding).run(|cx| {
+    let cleanup_root = if std::env::args().any(|arg| arg == "--check-retention") {
+        let base = std::env::var_os("KAPSEL_DATA_DIRECTORY")
+            .map(std::path::PathBuf::from)
+            .expect("Set an isolated KAPSEL_DATA_DIRECTORY");
+        let root = base.join(format!(
+            "retention-check-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        for name in ["rust-1-1.stdout.log", "rust-1-2.stderr.log"] {
+            let path = root.join(name);
+            std::fs::write(&path, b"old fixture").unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_times(std::fs::FileTimes::new().set_modified(
+                    std::time::SystemTime::now()
+                        - std::time::Duration::from_secs(40 * 24 * 60 * 60),
+                ))
+                .unwrap();
+        }
+        std::fs::write(root.join("unrelated.log"), b"keep").unwrap();
+        Some(root)
+    } else {
+        None
+    };
+    let application = Application::new().with_assets(brand::Branding);
+    application.run(move |cx| {
         gpui_component::init(cx);
         theme::init(cx);
         ui::bind_keys(cx);
@@ -161,6 +247,13 @@ fn main() {
                         ui::CatalogView::new(
                             parse_catalog(BUNDLED_CATALOG).unwrap(),
                             Ok(Default::default()),
+                            cleanup_root
+                                .clone()
+                                .or_else(|| {
+                                    std::env::var_os("KAPSEL_DATA_DIRECTORY")
+                                        .map(std::path::PathBuf::from)
+                                })
+                                .ok_or("Fixture requires an isolated log directory.".into()),
                             simulate,
                             window,
                             cx,
@@ -186,7 +279,43 @@ fn main() {
                 },
             )
             .unwrap();
-        if std::env::args().any(|arg| arg == "--check-shortcuts") {
+        if let Some(root) = cleanup_root.clone() {
+            let view = test_view.unwrap();
+            cx.spawn(async move |cx| {
+                wait_for_frame(test_window, cx).await;
+                for step in 0..7 {
+                    let started = std::time::Instant::now();
+                    loop {
+                        let ready = cx
+                            .update_window(test_window.into(), |_, window, cx| {
+                                ui::retention_check_step(&view, step, window, cx)
+                            })
+                            .unwrap();
+                        if ready {
+                            break;
+                        }
+                        assert!(
+                            started.elapsed().as_secs() < 10,
+                            "Cleanup check timed out at step {step}"
+                        );
+                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
+                    }
+                    if step == 2 {
+                        assert!(root.join("rust-1-1.stdout.log").exists());
+                        assert!(root.join("rust-1-2.stderr.log").exists());
+                    }
+                    wait_for_frame(test_window, cx).await;
+                }
+                assert!(!root.join("rust-1-1.stdout.log").exists());
+                assert!(!root.join("rust-1-2.stderr.log").exists());
+                assert_eq!(std::fs::read(root.join("unrelated.log")).unwrap(), b"keep");
+                std::fs::remove_file(root.join("unrelated.log")).unwrap();
+                std::fs::remove_dir(root).unwrap();
+                println!("LOG_RETENTION_CHECKS_PASSED");
+                cx.update(|cx| cx.quit()).unwrap();
+            })
+            .detach();
+        } else if std::env::args().any(|arg| arg == "--check-shortcuts") {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;

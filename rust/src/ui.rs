@@ -1,4 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
+#[path = "ui/log_cleanup.rs"]
+mod log_cleanup;
 #[path = "ui/operations.rs"]
 mod operations;
 #[path = "ui/quick_search.rs"]
@@ -85,6 +87,8 @@ pub struct CatalogView {
     operation_status: String,
     activity_open: bool,
     activity: operations::ActivityState,
+    cleanup: log_cleanup::CleanupState,
+    log_directory: Result<std::path::PathBuf, String>,
     package_runner:
         fn(&kapsel::packages::PackageCommand) -> Result<kapsel::packages::ProcessResult, String>,
 }
@@ -93,6 +97,7 @@ impl CatalogView {
     pub fn new(
         applications: Vec<Application>,
         favorites: Result<BTreeSet<String>, String>,
+        log_directory: Result<std::path::PathBuf, String>,
         package_runner: fn(
             &kapsel::packages::PackageCommand,
         ) -> Result<kapsel::packages::ProcessResult, String>,
@@ -175,6 +180,8 @@ impl CatalogView {
             operation_status: "No package operations in this session.".into(),
             activity_open: false,
             activity: operations::ActivityState::default(),
+            cleanup: log_cleanup::CleanupState::default(),
+            log_directory,
             package_runner,
         }
     }
@@ -200,7 +207,7 @@ impl CatalogView {
     }
 
     fn focus_search(&mut self, _: &FocusSearch, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pending_operation.is_some() {
+        if self.pending_operation.is_some() || self.cleanup.plan.is_some() {
             return;
         }
         // Find focuses the active search surface; it must never focus behind the overlay.
@@ -213,7 +220,7 @@ impl CatalogView {
     }
 
     fn focus_catalog(&mut self, _: &FocusCatalog, window: &mut Window, _: &mut Context<Self>) {
-        if self.quick_open || self.pending_operation.is_some() {
+        if self.quick_open || self.pending_operation.is_some() || self.cleanup.plan.is_some() {
             return;
         }
         window.focus(&self.list_focus);
@@ -235,7 +242,7 @@ impl CatalogView {
     }
 
     fn toggle_details(&mut self, _: &ToggleDetails, _: &mut Window, cx: &mut Context<Self>) {
-        if self.quick_open || self.pending_operation.is_some() {
+        if self.quick_open || self.pending_operation.is_some() || self.cleanup.plan.is_some() {
             return;
         }
         self.show_details = !self.show_details;
@@ -733,7 +740,7 @@ impl CatalogView {
                     (
                         app.name.clone(),
                         this.provider.name(),
-                        supported && !this.operation_running,
+                        supported && !this.operation_running && !this.cleanup.busy,
                     )
                 });
                 let Ok((name, provider, enabled)) = state else {
@@ -1037,6 +1044,9 @@ impl Render for CatalogView {
             })
             .when(self.pending_operation.is_some(), |view| {
                 view.child(self.confirmation(cx))
+            })
+            .when(self.cleanup.plan.is_some(), |view| {
+                view.child(self.cleanup_confirmation(cx))
             })
     }
 }

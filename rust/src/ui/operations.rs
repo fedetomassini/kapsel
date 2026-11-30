@@ -84,12 +84,15 @@ impl CatalogView {
     }
 
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.operation_running {
+        if !self.operation_running && !self.cleanup.busy {
             return true;
         }
         self.activity_open = true;
-        self.feedback =
-            Some("Wait for the provider to finish. The installer will not be terminated.".into());
+        self.feedback = Some(if self.cleanup.busy {
+            "Wait for the log task to finish.".into()
+        } else {
+            "Wait for the provider to finish. The installer will not be terminated.".into()
+        });
         cx.notify();
         false
     }
@@ -100,7 +103,11 @@ impl CatalogView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.operation_running || self.pending_operation.is_some() {
+        if self.operation_running
+            || self.pending_operation.is_some()
+            || self.cleanup.busy
+            || self.cleanup.plan.is_some()
+        {
             return;
         }
         let Some(app) = self
@@ -129,7 +136,7 @@ impl CatalogView {
     }
 
     pub(super) fn start_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.operation_running {
+        if self.operation_running || self.cleanup.busy || self.cleanup.plan.is_some() {
             return;
         }
         let Some(pending) = self.pending_operation.take() else {
@@ -248,10 +255,13 @@ impl CatalogView {
                                     .label(action.label())
                                     .when(action == Action::Install, |button| button.primary())
                                     .h(px(34.))
-                                    .disabled(self.operation_running || !supported)
-                                    .when(self.operation_running || !supported, |button| {
-                                        button.opacity(0.45)
-                                    })
+                                    .disabled(
+                                        self.operation_running || self.cleanup.busy || !supported,
+                                    )
+                                    .when(
+                                        self.operation_running || self.cleanup.busy || !supported,
+                                        |button| button.opacity(0.45),
+                                    )
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.request_operation(action, window, cx)
                                     }))
@@ -306,6 +316,11 @@ impl CatalogView {
                         ),
                     )
                     .child(
+                        control("review-old-logs", "Review old logs", false)
+                            .disabled(self.operation_running || self.cleanup.busy)
+                            .on_click(cx.listener(|this, _, _, cx| this.review_old_logs(cx))),
+                    )
+                    .child(
                         control("close-activity", "Hide", false).on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.activity_open = false;
@@ -314,6 +329,14 @@ impl CatalogView {
                         )),
                     ),
             )
+            .when_some(self.cleanup.status.clone(), |panel, status| {
+                panel.child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(rgb(MUTED))
+                        .child(status),
+                )
+            })
             .child(
                 div()
                     .id("activity-output")

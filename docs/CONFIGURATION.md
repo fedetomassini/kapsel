@@ -25,7 +25,10 @@ Example:
 
 Each confirmed operation writes unique stdout/stderr files to `%LOCALAPPDATA%\Kapsel\Logs`.
 Activity displays the paths and offers bounded on-demand previews after completion.
-Logs are not uploaded or automatically pruned; review them for personal
-information before sharing. Keep adequate disk space and remove only logs you have identified.
+Logs are not uploaded or automatically pruned; review them for personal information before sharing.
+Activity offers explicit review/confirmation for native logs older than 30 days. Both filename
+timestamp and last-modified time must be older than the cutoff. Changed/recent/linked/unrelated files
+are preserved; cleanup does not recurse or remove legacy logs with other naming formats.
+No setting enables automatic deletion.
 
 No current command edits PATH, registers a launcher, changes execution policy or installs a provider.

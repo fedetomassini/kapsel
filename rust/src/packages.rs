@@ -113,12 +113,7 @@ pub fn execute(command: &PackageCommand) -> Result<ProcessResult, String> {
         .provider
         .resolve()
         .ok_or_else(|| format!("{} is not available on PATH.", command.provider.name()))?;
-    let root = std::env::var_os("LOCALAPPDATA")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .ok_or("LOCALAPPDATA is unavailable; logs cannot be stored safely.")?
-        .join("Kapsel")
-        .join("Logs");
+    let root = crate::logs::directory()?;
     std::fs::create_dir_all(&root).map_err(|e| format!("Cannot create log directory: {e}"))?;
     let stem = format!(
         "rust-{}-{}",

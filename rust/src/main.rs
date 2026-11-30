@@ -76,6 +76,7 @@ fn main() {
                         ui::CatalogView::new(
                             applications,
                             favorites,
+                            kapsel::logs::directory(),
                             kapsel::packages::execute,
                             window,
                             cx,

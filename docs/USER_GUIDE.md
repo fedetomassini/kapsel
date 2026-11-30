@@ -38,5 +38,18 @@ There is no live output stream or download percentage yet.
 Do not close Kapsel during an operation; closing is blocked until the provider exits.
 Check hidden installer/UAC windows if an operation takes a long time. The app never kills installers.
 
+### Review Old Logs
+
+In Activity, choose **Review old logs** to inspect eligible native stdout/stderr logs older than
+30 days. Nothing is deleted during inspection. Confirm the displayed file count, size and directory
+with **Delete reviewed logs** (Ctrl+Enter), or cancel with Escape.
+
+Only native `rust-<pid>-<timestamp>.stdout.log` / `.stderr.log` files whose timestamp and last
+modification are both older than the cutoff qualify. No subdirectories are traversed. Recent,
+changed, linked and unrelated files are excluded; files open for writing cannot be deleted.
+Results report deleted, skipped and failed counts. Cleanup is unavailable during package execution,
+and package operations are blocked while cleanup is being reviewed or running.
+No automatic cleanup runs at startup or on a schedule. Deleted logs cannot be restored by Kapsel.
+
 Installed/update inventory, batches, favorite editing and standalone downloads are not available.
 See [Configuration](CONFIGURATION.md) and [Troubleshooting](TROUBLESHOOTING.md).
