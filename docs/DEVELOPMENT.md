@@ -57,6 +57,28 @@ when needed with `python scripts/Prepare-Brand.py` (optional Pillow tooling, not
 Keep the original and bundled third-party assets/notices. Shortcuts to the executable use its icon;
 shortcuts to `kapsel.cmd` require selecting the ICO explicitly.
 JetBrains Mono is used only if already installed; no font is downloaded automatically.
+Kapsel's approved mark remains the original PNG-derived white artwork, not a claimed vector redraw.
+Title-bar/sidebar variants are resized on demand to the current device-pixel dimensions with
+Lanczos filtering of alpha coverage; white RGB is preserved to avoid dark transparent-edge halos.
+GPUI caches each physical-size variant. The `image` crate already used by GPUI is also declared
+directly for this desktop-only resizing; no new third-party package is introduced.
+
+Application logos live in `assets/apps` with a pinned SVGL provenance manifest and license/notice.
+Mappings use stable catalog keys without changing the catalog or preferences. The executable embeds
+the SVGs and renders full-color logos offline; unmatched apps use neutral initials. Current coverage
+is 67/254 applications (61 distinct SVGs). Shared product-family artwork is explicit in the manifest.
+For rendering, the asset source adjusts each SVG viewport to its device-pixel size using the window's
+current DPI. It compensates for GPUI 0.2.2's 2× SVG rasterization before decoding, rather than reducing
+a fixed large bitmap. GPUI caches the resulting resource by artwork and physical size; a DPI change
+selects a matching raster without changing the logo's logical UI size or colors.
+
+- `npm run icons:check`: offline hashes, safe SVGs, mappings and generated Rust consistency.
+- `npm run icons:write`: regenerate `rust/src/brand/apps.rs` from reviewed local assets/manifest.
+- `npm run icons:fetch`: explicitly re-download from the pinned upstream commit, verify source
+  hashes, normalize the viewport and regenerate the Rust table. Not part of normal builds/checks.
+
+Review source/brand guidance and update source/bundled hashes when adding artwork. Do not infer
+logos from domains or fuzzy names. See the [logo notice](../assets/apps/NOTICE.md).
 
 No reproducible native performance baseline is established. Measure startup, filtering, rendering
 and background work separately with compiler/profile, hardware, DPI and dataset context before

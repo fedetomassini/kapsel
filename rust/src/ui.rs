@@ -328,7 +328,7 @@ impl CatalogView {
                     .items_center()
                     .gap_3()
                     .px_4()
-                    .child(crate::brand::mark(24.))
+                    .child(crate::brand::mark(24., window.scale_factor()))
                     .child(
                         div()
                             .text_size(px(14.))
@@ -431,7 +431,7 @@ impl CatalogView {
             }))
     }
 
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn sidebar(&self, scale: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         div()
             .w(px(224.))
             .flex_shrink_0()
@@ -506,7 +506,7 @@ impl CatalogView {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(crate::brand::mark(34.))
+                    .child(crate::brand::mark(34., scale))
                     .child(
                         div()
                             .flex()
@@ -684,9 +684,15 @@ impl CatalogView {
                             uniform_list(
                                 "catalog",
                                 self.visible.len(),
-                                cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
+                                cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
                                     range
-                                        .map(|row| this.application_row(this.visible[row], cx))
+                                        .map(|row| {
+                                            this.application_row(
+                                                this.visible[row],
+                                                window.scale_factor(),
+                                                cx,
+                                            )
+                                        })
                                         .collect::<Vec<_>>()
                                 }),
                             )
@@ -698,7 +704,12 @@ impl CatalogView {
             })
     }
 
-    fn application_row(&self, index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn application_row(
+        &self,
+        index: usize,
+        scale: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let context_owner = cx.entity().downgrade();
         let app = &self.applications[index];
         let key = app.key.clone();
@@ -721,6 +732,9 @@ impl CatalogView {
                 this.inspect_application(index, cx);
                 window.focus(&this.list_focus);
             }))
+            .child(crate::brand::application_icon(
+                &app.key, &app.name, 32., scale,
+            ))
             .child(
                 div()
                     .flex()
@@ -849,7 +863,7 @@ impl CatalogView {
             )
     }
 
-    fn details(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn details(&self, scale: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let app = self
             .applications
             .iter()
@@ -871,6 +885,9 @@ impl CatalogView {
                         .flex()
                         .flex_col()
                         .gap_2()
+                        .child(crate::brand::application_icon(
+                            &app.key, &app.name, 48., scale,
+                        ))
                         .child(
                             div()
                                 .text_size(px(20.))
@@ -1054,7 +1071,7 @@ impl Render for CatalogView {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.sidebar(cx))
+                    .child(self.sidebar(window.scale_factor(), cx))
                     .child(
                         div()
                             .flex()
@@ -1065,14 +1082,16 @@ impl Render for CatalogView {
                             .child(self.toolbar(cx))
                             .child(self.application_list(cx)),
                     )
-                    .when(self.show_details, |view| view.child(self.details(cx))),
+                    .when(self.show_details, |view| {
+                        view.child(self.details(window.scale_factor(), cx))
+                    }),
             )
             .when(self.activity_open, |view| {
                 view.child(self.activity_panel(cx))
             })
             .child(self.status_bar(cx))
             .when(self.quick_open, |view| {
-                view.child(self.quick_search_overlay(cx))
+                view.child(self.quick_search_overlay(window.scale_factor(), cx))
             })
             .when(self.pending_operation.is_some(), |view| {
                 view.child(self.confirmation(cx))

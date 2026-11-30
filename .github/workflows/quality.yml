@@ -35,6 +35,8 @@ jobs:
       - run: npm run check:source
       - name: Verify desktop linking
         run: cargo build --locked --bin kapsel --example package-ui
+      - name: Verify DPI-aware logo requests
+        run: cargo test --locked --bin kapsel
   documentation:
     name: Documentation and catalog
     runs-on: windows-latest

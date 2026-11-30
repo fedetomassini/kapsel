@@ -187,7 +187,74 @@ async fn wait_for_frame(window: gpui::WindowHandle<gpui_component::Root>, cx: &m
     std::process::exit(1);
 }
 
+fn check_logo_rasterization() {
+    use gpui::{AssetSource, ImageAssetLoader, Resource};
+
+    Application::new().with_assets(brand::Branding).run(|cx| {
+        cx.spawn(async |cx| {
+            let paths = brand::Branding.list("").unwrap();
+            let mut checked = 0;
+            for path in paths {
+                let (directory, file) = path.rsplit_once('/').unwrap();
+                let sizes: &[f32] = if directory == "branding" {
+                    &[24., 34.]
+                } else {
+                    &[28., 32., 48.]
+                };
+                for size in sizes {
+                    for scale in [1_f32, 1.1, 1.25, 1.5, 1.75, 2., 3.] {
+                        let pixels = (size * scale).ceil() as i32;
+                        let path = format!("{directory}/{pixels}/{file}");
+                        let source = Resource::Embedded(path.clone().into());
+                        let (load, _) = cx
+                            .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
+                            .unwrap();
+                        let image = load.await.unwrap_or_else(|error| panic!("{path}: {error}"));
+                        let actual = image.size(0);
+                        assert_eq!(
+                            (actual.width.0, actual.height.0),
+                            (pixels, pixels),
+                            "Wrong device-pixel resolution: {path}"
+                        );
+                        assert!(
+                            image
+                                .as_bytes(0)
+                                .unwrap()
+                                .as_chunks::<4>()
+                                .0
+                                .iter()
+                                .any(|pixel| pixel[3] > 0),
+                            "Empty raster: {path}"
+                        );
+                        if directory == "branding" {
+                            let pixels = image.as_bytes(0).unwrap().as_chunks::<4>().0;
+                            assert!(
+                                pixels.iter().all(|p| p[..3] == [255; 3]),
+                                "Darkened white logo edges: {path}"
+                            );
+                            assert!(pixels.iter().any(|p| p[3] > 0 && p[3] < 255));
+                        }
+                        let (cached, first) = cx
+                            .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
+                            .unwrap();
+                        assert!(!first, "Raster cache miss: {path}");
+                        assert!(std::sync::Arc::ptr_eq(&image, &cached.await.unwrap()));
+                        checked += 1;
+                    }
+                }
+            }
+            println!("LOGO_RASTER_CHECKS_PASSED: {checked} size/DPI cases");
+            cx.update(|cx| cx.quit()).unwrap();
+        })
+        .detach();
+    });
+}
+
 fn main() {
+    if std::env::args().any(|arg| arg == "--check-icons") {
+        check_logo_rasterization();
+        return;
+    }
     let cleanup_root = if std::env::args().any(|arg| arg == "--check-retention") {
         let base = std::env::var_os("KAPSEL_DATA_DIRECTORY")
             .map(std::path::PathBuf::from)
