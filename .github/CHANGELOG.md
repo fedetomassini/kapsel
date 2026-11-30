@@ -5,6 +5,8 @@ published; unreleased work is identified explicitly.
 
 ## Unreleased
 
+- Review native logs older than 30 days and explicitly confirm cleanup from Activity; revalidate
+  files before deletion and preserve recent, changed, linked, unrelated or actively written files.
 - Preview completed operations' stdout/stderr inside Activity with bounded background reads, Unicode
   decoding and explicit empty/missing/truncated log states; no live streaming or automatic cleanup.
 - Apply the approved white geometric logo inside the app and embed a multiresolution Windows icon.

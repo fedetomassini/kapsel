@@ -24,13 +24,14 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
 - Separate provider stdout/stderr logs, including unchanged and restart-required results.
 - On-demand stdout/stderr previews in Activity after completion, limited to the first 64 KiB.
+- Explicitly reviewed cleanup of native logs older than 30 days; no automatic deletion.
 - Closing and overlapping operations are blocked while a provider is running.
 
 The provider manages downloads and installer/elevation prompts. Kapsel does not elevate itself,
 kill installers, retry automatically, or claim that a package is installed without inventory evidence.
 
 **Not currently available:** installed/update inventory, multi-app batches, standalone installer
-downloads, favorite editing, diagnostics export, log retention and live console output.
+downloads, favorite editing, diagnostics export and live console output.
 
 ## Verify
 

@@ -17,6 +17,8 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 - Separate safe command arguments and numeric provider outcomes.
 - Process output redirection without executing a real provider.
 - Bounded read-only log previews, empty/missing logs and Unicode decoding.
+- Cleanup name/age eligibility, inspection without deletion, preservation of changed/recent/unrelated
+  files and refusal to delete a log held open for writing.
 - Confirmation cancellation, duplicate-operation prevention and blocked close while busy.
 
 The versioned `tests/Fixtures/package_ui.rs` example injects a simulated provider instead of real
@@ -27,6 +29,9 @@ Without that flag, set `KAPSEL_DATA_DIRECTORY` to an isolated writable fixture d
 manually exercising simulated confirmation and Activity. Never use real preferences as test data.
 With an isolated writable directory set, `--check-logs` runs one simulated operation and checks
 stdout/empty-stderr preview and returning to Summary during a read. It never invokes a real provider.
+`--check-retention` creates its own temporary subdirectory under that isolated directory and checks
+review/cancellation, explicit confirmation, duplicate prevention, busy/close guards and preservation
+of an unrelated fixture. It never uses the real log directory or invokes a package provider.
 
 CI requires **Native source and linking** and **Documentation and catalog**. It builds the
 simulator but does not run interactive windows or real package operations on hosted runners.

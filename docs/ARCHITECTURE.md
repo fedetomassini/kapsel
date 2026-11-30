@@ -29,6 +29,13 @@ background executor. A request generation guards against stale reads after a tab
 only the UI thread applies the text. Preview never changes logs. Logs may contain private provider
 output; never upload automatically.
 
+Log cleanup is separate from package execution. A bounded background scan builds a reviewed snapshot
+of native filenames and age/metadata. Confirmation consumes that plan; changed files are skipped.
+Windows deletion revalidates an opened non-reparse file handle which denies concurrent writers and
+path replacement, then deletes by that handle rather than racing a path-based remove.
+Cleanup does not recurse, run at startup or overlap a package operation. Non-Windows hosts may
+inspect plans but cannot execute cleanup. Fixtures inject an isolated log directory.
+
 ## Preferences
 
 Existing favorites-only, schema 1 and schema 2 documents are accepted. Favorite keys match

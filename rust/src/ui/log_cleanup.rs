@@ -1,0 +1,112 @@
+use super::*;
+use kapsel::logs::retention::{CleanupPlan, RETENTION_DAYS};
+
+#[derive(Default)]
+pub(super) struct CleanupState {
+    pub(super) plan: Option<CleanupPlan>,
+    pub(super) busy: bool,
+    pub(super) status: Option<String>,
+}
+
+impl CatalogView {
+    pub(super) fn review_old_logs(&mut self, cx: &mut Context<Self>) {
+        if self.operation_running
+            || self.cleanup.busy
+            || self.pending_operation.is_some()
+            || self.cleanup.plan.is_some()
+            || self.quick_open
+        {
+            return;
+        }
+        let directory = match &self.log_directory {
+            Ok(directory) => directory.clone(),
+            Err(error) => {
+                self.cleanup.status = Some(error.clone());
+                cx.notify();
+                return;
+            }
+        };
+        self.cleanup.busy = true;
+        self.cleanup.status = Some("Reviewing old logs… Nothing has been deleted.".into());
+        let task = cx.background_executor().spawn(async move {
+            kapsel::logs::retention::plan_cleanup(&directory, std::time::SystemTime::now())
+        });
+        cx.spawn(async move |this, cx| {
+            let plan = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.cleanup.busy = false;
+                match plan {
+                    Ok(plan) if plan.count() > 0 => {
+                        this.cleanup.status =
+                            Some(format!("Old log files ready for review: {}.", plan.count()));
+                        this.cleanup.plan = Some(plan);
+                    }
+                    Ok(_) => {
+                        this.cleanup.status = Some(format!(
+                            "No eligible logs older than {RETENTION_DAYS} days. Nothing deleted."
+                        ))
+                    }
+                    Err(error) => this.cleanup.status = Some(error),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn cancel_log_cleanup(&mut self, cx: &mut Context<Self>) {
+        self.cleanup.plan = None;
+        self.cleanup.status = Some("Log cleanup cancelled. Nothing deleted.".into());
+        cx.notify();
+    }
+
+    pub(super) fn confirm_log_cleanup(&mut self, cx: &mut Context<Self>) {
+        if self.operation_running || self.cleanup.busy {
+            return;
+        }
+        let Some(plan) = self.cleanup.plan.take() else {
+            return;
+        };
+        self.cleanup.busy = true;
+        self.cleanup.status = Some("Deleting only the reviewed old logs…".into());
+        let task = cx
+            .background_executor()
+            .spawn(async move { kapsel::logs::retention::execute_cleanup(plan) });
+        cx.spawn(async move |this, cx| {
+            let report = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.cleanup.busy = false;
+                this.cleanup.status = Some(format!(
+                    "Log cleanup: {} deleted · {} changed/missing (skipped) · {} could not be deleted.",
+                    report.deleted, report.skipped, report.failed
+                ));
+                cx.notify();
+            });
+        }).detach();
+        cx.notify();
+    }
+
+    pub(super) fn cleanup_confirmation(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let plan = self
+            .cleanup
+            .plan
+            .as_ref()
+            .expect("rendered only for a reviewed cleanup plan");
+        div().id("log-cleanup-confirmation").absolute().inset_0().occlude()
+            .bg(gpui::rgba(0x000000aa)).flex().items_center().justify_center()
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(div().w(px(580.)).p_5().rounded(px(8.)).bg(rgb(BACKGROUND))
+                .border_1().border_color(rgb(BORDER)).flex().flex_col().gap_4()
+                .child(div().text_size(px(18.)).child("Delete old Kapsel logs?"))
+                .child(format!("Files: {} · {} KiB · older than {RETENTION_DAYS} days.",
+                    plan.count(), plan.bytes().div_ceil(1024)))
+                .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(plan.directory().display().to_string()))
+                .child("This permanently removes only reviewed native Kapsel stdout/stderr logs. Recent, changed, linked and unrelated files are excluded. No automatic cleanup runs.")
+                .child(div().flex().gap_3()
+                    .child(control("cancel-log-cleanup", "Cancel · Esc", false)
+                        .on_click(cx.listener(|this, _, _, cx| this.cancel_log_cleanup(cx))))
+                    .child(control("confirm-log-cleanup", "Delete reviewed logs · Ctrl+Enter", true)
+                        .on_click(cx.listener(|this, _, _, cx| this.confirm_log_cleanup(cx))))))
+    }
+}

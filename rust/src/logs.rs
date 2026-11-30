@@ -1,5 +1,15 @@
 use std::{fs::File, io::Read, path::Path};
 
+pub mod retention;
+
+pub fn directory() -> Result<std::path::PathBuf, String> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .map(|path| path.join("Kapsel").join("Logs"))
+        .ok_or("An absolute LOCALAPPDATA directory is required for logs.".into())
+}
+
 /// Bound both disk reads and the amount of provider output retained by the UI.
 pub const PREVIEW_LIMIT: usize = 64 * 1024;
 
