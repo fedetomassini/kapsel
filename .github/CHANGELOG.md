@@ -5,6 +5,9 @@ published; unreleased work is identified explicitly.
 
 ## Unreleased
 
+- Persist provider choice and window bounds/maximized state on normal close, preserving existing
+  favorite/schema compatibility and unknown fields; protect damaged/future or concurrently changed
+  files and show retry/close-without-saving controls on failure.
 - Review native logs older than 30 days and explicitly confirm cleanup from Activity; revalidate
   files before deletion and preserve recent, changed, linked, unrelated or actively written files.
 - Preview completed operations' stdout/stderr inside Activity with bounded background reads, Unicode

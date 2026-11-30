@@ -107,6 +107,7 @@ impl CatalogView {
             || self.pending_operation.is_some()
             || self.cleanup.busy
             || self.cleanup.plan.is_some()
+            || self.preferences.saving
         {
             return;
         }
@@ -136,7 +137,11 @@ impl CatalogView {
     }
 
     pub(super) fn start_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.operation_running || self.cleanup.busy || self.cleanup.plan.is_some() {
+        if self.operation_running
+            || self.cleanup.busy
+            || self.cleanup.plan.is_some()
+            || self.preferences.saving
+        {
             return;
         }
         let Some(pending) = self.pending_operation.take() else {
@@ -238,9 +243,12 @@ impl CatalogView {
                     .children([Provider::Winget, Provider::Chocolatey].into_iter().map(
                         |provider| {
                             control(provider.name(), provider.name(), self.provider == provider)
-                                .disabled(self.operation_running)
+                                .disabled(self.operation_running || self.preferences.saving)
                                 .when(self.operation_running, |button| button.opacity(0.45))
                                 .on_click(cx.listener(move |this, _, _, cx| {
+                                    if this.operation_running || this.preferences.saving {
+                                        return;
+                                    }
                                     this.provider = provider;
                                     cx.notify();
                                 }))
@@ -256,10 +264,16 @@ impl CatalogView {
                                     .when(action == Action::Install, |button| button.primary())
                                     .h(px(34.))
                                     .disabled(
-                                        self.operation_running || self.cleanup.busy || !supported,
+                                        self.operation_running
+                                            || self.cleanup.busy
+                                            || self.preferences.saving
+                                            || !supported,
                                     )
                                     .when(
-                                        self.operation_running || self.cleanup.busy || !supported,
+                                        self.operation_running
+                                            || self.cleanup.busy
+                                            || self.preferences.saving
+                                            || !supported,
                                         |button| button.opacity(0.45),
                                     )
                                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -317,7 +331,11 @@ impl CatalogView {
                     )
                     .child(
                         control("review-old-logs", "Review old logs", false)
-                            .disabled(self.operation_running || self.cleanup.busy)
+                            .disabled(
+                                self.operation_running
+                                    || self.cleanup.busy
+                                    || self.preferences.saving,
+                            )
                             .on_click(cx.listener(|this, _, _, cx| this.review_old_logs(cx))),
                     )
                     .child(

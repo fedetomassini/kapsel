@@ -246,7 +246,7 @@ fn main() {
                     let view = cx.new(|cx| {
                         ui::CatalogView::new(
                             parse_catalog(BUNDLED_CATALOG).unwrap(),
-                            Ok(Default::default()),
+                            Ok(None),
                             cleanup_root
                                 .clone()
                                 .or_else(|| {

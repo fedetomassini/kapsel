@@ -16,6 +16,16 @@ and Escape or clicking outside cancels. Accepting resets workspace filters to re
 query. `Ctrl+K` also closes floating search and restores the previous focus.
 `Ctrl+L` focuses the list, `Ctrl+I` toggles details.
 
+## Remembered Settings
+
+Kapsel remembers your provider selection and window size/position/maximized state when you close
+normally. It restores safe bounds on a connected display; minimize does not replace the restore
+position. Favorite editing is still unavailable and existing favorites are kept unchanged.
+
+If preferences cannot be read safely, the app shows a warning and does not overwrite the file.
+If saving fails, retry or choose **Close without saving**. A change made by another instance/editor
+is not silently replaced when detected. See [Configuration](CONFIGURATION.md) for storage and limits.
+
 ## Install or Update
 
 Select an application and provider in the persistent toolbar. Choose Install or Update, or
