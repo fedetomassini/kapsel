@@ -50,4 +50,18 @@ with Windows replacement (preserving existing target permissions) or no-replace 
 The UI awaits the background save before removing the window, and exposes retry/unsaved-exit on
 failure. Package operations and log cleanup cannot start while saving.
 
-Inventory, batch orchestration and favorite editing are not currently implemented.
+Inventory rules parse provider observations and match exact case-insensitive IDs, never names or
+identifier prefixes. Duplicate/truncated identifiers are excluded. Version ordering is provider-owned;
+Kapsel checks consistency and validates explicit target arguments without inventing a comparator.
+Snapshots are per provider, memory-only and expire after five minutes. Failure preserves previous
+data for review but disables upgrades. Package execution invalidates all provider snapshots.
+
+Discovery runs through a separate injected read-only adapter: winget list/upgrade listing and
+Chocolatey 2+ list/outdated. Output goes into an isolated temporary directory and is bounded on read;
+polling checks cancel/90-second timeouts and output growth. Only these enumeration children may be
+terminated. No discovery command includes agreement acceptance, elevation or an upgrade target.
+The UI worker never installs while discovering; the existing install worker is not given a timeout.
+winget tables are a deliberately conservative EN/ES fallback, not a structured API or complete
+Windows inventory. Provider-side cache/feed freshness is not certified by a successful local query.
+
+Batch orchestration and favorite editing are not currently implemented.

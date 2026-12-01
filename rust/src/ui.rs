@@ -1,4 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
+#[path = "ui/inventory.rs"]
+mod inventory;
 #[path = "ui/log_cleanup.rs"]
 mod log_cleanup;
 #[path = "ui/operations.rs"]
@@ -59,7 +61,15 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+pub(crate) struct Runners {
+    pub(crate) packages:
+        fn(&kapsel::packages::PackageCommand) -> Result<kapsel::packages::ProcessResult, String>,
+    pub(crate) inventory: inventory::Scanner,
+}
+
 pub struct CatalogView {
+    inventory: inventory::Inventory,
+    inventory_scanner: inventory::Scanner,
     applications: Vec<Application>,
     categories: Vec<(String, usize)>,
     filter: CatalogFilter,
@@ -102,9 +112,7 @@ impl CatalogView {
         applications: Vec<Application>,
         preferences: Result<Option<kapsel::preferences::Preferences>, String>,
         log_directory: Result<std::path::PathBuf, String>,
-        package_runner: fn(
-            &kapsel::packages::PackageCommand,
-        ) -> Result<kapsel::packages::ProcessResult, String>,
+        runners: Runners,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -168,7 +176,10 @@ impl CatalogView {
                 this.preferences.window = Some(state);
             }
         });
+        Self::start_inventory_clock(cx);
         Self {
+            inventory: inventory::Inventory::default(),
+            inventory_scanner: runners.inventory,
             applications,
             categories: categories.into_iter().collect(),
             filter,
@@ -207,12 +218,18 @@ impl CatalogView {
             activity: operations::ActivityState::default(),
             cleanup: log_cleanup::CleanupState::default(),
             log_directory,
-            package_runner,
+            package_runner: runners.packages,
         }
     }
 
     fn refilter(&mut self, cx: &mut Context<Self>) {
         self.visible = self.filter.matching_indices(&self.applications);
+        self.visible = self
+            .visible
+            .iter()
+            .copied()
+            .filter(|&index| self.inventory_matches(&self.applications[index]))
+            .collect();
         if self.favorites_only {
             self.visible.retain(|&index| {
                 self.favorites
@@ -305,6 +322,7 @@ impl CatalogView {
     fn reset_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.filter = CatalogFilter::default();
         self.favorites_only = false;
+        self.inventory.view = inventory::View::All;
         self.search
             .update(cx, |search, cx| search.set_value("", window, cx));
         self.refilter(cx);
@@ -563,7 +581,11 @@ impl CatalogView {
                                 div()
                                     .text_size(px(18.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child(if self.favorites_only {
+                                    .child(if self.inventory.view == inventory::View::Updates {
+                                        "Available updates".into()
+                                    } else if self.inventory.view == inventory::View::Installed {
+                                        "Installed applications".into()
+                                    } else if self.favorites_only {
                                         self.filter.category.as_ref().map_or_else(
                                             || "Favorites".into(),
                                             |category| format!("Favorites / {category}"),
@@ -615,6 +637,7 @@ impl CatalogView {
                     ),
             )
             .child(self.package_controls(cx))
+            .child(self.inventory_controls(cx))
     }
 
     fn application_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -658,13 +681,29 @@ impl CatalogView {
                         .justify_center()
                         .gap_2()
                         .p_6()
-                        .child(div().text_size(px(15.)).child("No matching applications"))
+                        .child(div().text_size(px(15.)).child(
+                            if self.inventory.view == inventory::View::Updates {
+                                "No verified updates in this view"
+                            } else {
+                                "No matching applications"
+                            },
+                        ))
                         .child(
                             div()
                                 .text_size(px(12.))
                                 .text_color(rgb(MUTED))
-                                .child("Try another search or reset the filters."),
+                                .child(if self.inventory.view == inventory::View::Updates {
+                                    "Choose Check for updates to query the selected provider, or clear filters. An empty view does not certify that every application is up to date."
+                                } else { "Try another search or reset the filters." }),
                         )
+                        .when(self.inventory.view == inventory::View::Updates, |view| {
+                            view.child(Button::new("empty-check-updates")
+                                .label("Check for updates")
+                                .primary()
+                                .h(px(34.))
+                                .disabled(self.inventory.busy || self.operation_running || self.preferences.saving || self.pending_operation.is_some() || self.cleanup.busy || self.cleanup.plan.is_some())
+                                .on_click(cx.listener(|this, _, _, cx| this.refresh_inventory(cx))))
+                        })
                         .child(
                             control("empty-reset", "Reset filters", false)
                                 .mt_2()
@@ -755,7 +794,11 @@ impl CatalogView {
                             .truncate()
                             .text_size(px(12.))
                             .text_color(rgb(MUTED))
-                            .child(app.description.clone()),
+                            .child(if self.inventory.view == inventory::View::All {
+                                app.description.clone()
+                            } else {
+                                self.inventory_label(app)
+                            }),
                     ),
             )
             .child(
@@ -782,10 +825,12 @@ impl CatalogView {
                         supported
                             && !this.operation_running
                             && !this.cleanup.busy
+                            && !this.inventory.busy
                             && !this.preferences.saving,
+                        this.update_candidate(app).is_some(),
                     )
                 });
-                let Ok((name, provider, enabled)) = state else {
+                let Ok((name, provider, enabled, can_update)) = state else {
                     return menu;
                 };
                 menu = menu.label(format!("{name} · {provider}"));
@@ -796,7 +841,10 @@ impl CatalogView {
                     let owner = context_owner.clone();
                     menu = menu.item(
                         PopupMenuItem::new(format!("{}…", action.label()))
-                            .disabled(!enabled)
+                            .disabled(
+                                !enabled
+                                    || (action == kapsel::packages::Action::Upgrade && !can_update),
+                            )
                             .on_click(move |_, window, cx| {
                                 let _ = owner.update(cx, |this, cx| {
                                     this.inspect_application(index, cx);
@@ -888,6 +936,12 @@ impl CatalogView {
                         .child(crate::brand::application_icon(
                             &app.key, &app.name, 48., scale,
                         ))
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(rgb(ACCENT))
+                                .child(self.inventory_label(app)),
+                        )
                         .child(
                             div()
                                 .text_size(px(20.))
@@ -1104,7 +1158,6 @@ impl Render for CatalogView {
 
 fn control(id: &'static str, label: &'static str, selected: bool) -> Button {
     Button::new(id)
-        .ghost()
         .compact()
         .selected(selected)
         .h(px(30.))

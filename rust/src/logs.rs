@@ -40,7 +40,7 @@ pub fn read_preview(path: &Path) -> Result<LogPreview, String> {
     })
 }
 
-fn decode(bytes: &[u8]) -> String {
+pub(crate) fn decode(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
         let little_endian = bytes[0] == 0xff;
         let units: Vec<u16> = bytes[2..]

@@ -9,6 +9,7 @@ use std::{
 pub(super) struct PendingOperation {
     name: String,
     command: PackageCommand,
+    target: Option<(String, String)>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -84,11 +85,15 @@ impl CatalogView {
     }
 
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.operation_running && !self.cleanup.busy {
+        if !self.operation_running && !self.cleanup.busy && !self.inventory.busy {
             return true;
         }
-        self.activity_open = true;
-        self.feedback = Some(if self.cleanup.busy {
+        if !self.inventory.busy {
+            self.activity_open = true;
+        }
+        self.feedback = Some(if self.inventory.busy {
+            "Cancel the inventory check or wait for it to finish.".into()
+        } else if self.cleanup.busy {
             "Wait for the log task to finish.".into()
         } else {
             "Wait for the provider to finish. The installer will not be terminated.".into()
@@ -104,6 +109,7 @@ impl CatalogView {
         cx: &mut Context<Self>,
     ) {
         if self.operation_running
+            || self.inventory.busy
             || self.pending_operation.is_some()
             || self.cleanup.busy
             || self.cleanup.plan.is_some()
@@ -123,11 +129,42 @@ impl CatalogView {
             Provider::Chocolatey => app.choco_id.as_deref(),
         };
         let Some(id) = id else { return };
-        match PackageCommand::new(self.provider, action, id) {
+        let target = if action == Action::Upgrade {
+            let Some(candidate) = self.update_candidate(app) else {
+                self.feedback = Some(
+                    "Check updates first. A fresh, unambiguous, unpinned target is required."
+                        .into(),
+                );
+                cx.notify();
+                return;
+            };
+            Some((id.to_owned(), candidate.available.clone().unwrap()))
+        } else {
+            None
+        };
+        let command = if let Some((_, version)) = &target {
+            PackageCommand::upgrade_to(self.provider, id, version)
+        } else {
+            PackageCommand::new(self.provider, action, id)
+        };
+        match command {
             Ok(command) => {
                 self.pending_operation = Some(PendingOperation {
-                    name: app.name.clone(),
+                    name: if let Some(candidate) = self
+                        .update_candidate(app)
+                        .filter(|_| action == Action::Upgrade)
+                    {
+                        format!(
+                            "{} ({} → {})",
+                            app.name,
+                            candidate.installed,
+                            candidate.available.as_deref().unwrap()
+                        )
+                    } else {
+                        app.name.clone()
+                    },
                     command,
+                    target,
                 });
                 window.focus(&self.operation_focus);
             }
@@ -138,6 +175,7 @@ impl CatalogView {
 
     pub(super) fn start_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.operation_running
+            || self.inventory.busy
             || self.cleanup.busy
             || self.cleanup.plan.is_some()
             || self.preferences.saving
@@ -147,6 +185,19 @@ impl CatalogView {
         let Some(pending) = self.pending_operation.take() else {
             return;
         };
+        if let Some((id, target)) = &pending.target
+            && self
+                .inventory
+                .candidate(pending.command.provider, id)
+                .and_then(|package| package.available.as_deref())
+                != Some(target.as_str())
+        {
+            self.feedback =
+                Some("The update result expired or changed. Refresh and confirm again.".into());
+            cx.notify();
+            return;
+        }
+        self.inventory.invalidate();
         self.operation_running = true;
         self.activity.request += 1;
         self.activity.result = None;
@@ -201,6 +252,7 @@ impl CatalogView {
                             },
                             Err(error) => format!("Failed: {error}\n{command_text}"),
                         };
+                        this.refresh_inventory(cx);
                     } else {
                         this.operation_status = format!("Running · {}s\n{}\nDownloads and installation are managed by the provider. Check for hidden elevation/installer windows.\nClosing and overlapping operations are blocked. The active process is never killed.",
                             started.elapsed().as_secs(), command_text);
@@ -243,14 +295,21 @@ impl CatalogView {
                     .children([Provider::Winget, Provider::Chocolatey].into_iter().map(
                         |provider| {
                             control(provider.name(), provider.name(), self.provider == provider)
-                                .disabled(self.operation_running || self.preferences.saving)
+                                .disabled(
+                                    self.operation_running
+                                        || self.inventory.busy
+                                        || self.preferences.saving,
+                                )
                                 .when(self.operation_running, |button| button.opacity(0.45))
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.operation_running || this.preferences.saving {
+                                    if this.operation_running
+                                        || this.inventory.busy
+                                        || this.preferences.saving
+                                    {
                                         return;
                                     }
                                     this.provider = provider;
-                                    cx.notify();
+                                    this.refilter(cx);
                                 }))
                         },
                     ))
@@ -262,9 +321,15 @@ impl CatalogView {
                                 Button::new(action.label())
                                     .label(action.label())
                                     .when(action == Action::Install, |button| button.primary())
+                                    .when(action == Action::Upgrade, |button| button.tooltip("Check for updates first. Update requires fresh, matching installed and available versions with no pin."))
                                     .h(px(34.))
                                     .disabled(
                                         self.operation_running
+                                            || self.inventory.busy
+                                            || (action == Action::Upgrade
+                                                && app.is_none_or(|app| {
+                                                    self.update_candidate(app).is_none()
+                                                }))
                                             || self.cleanup.busy
                                             || self.preferences.saving
                                             || !supported,

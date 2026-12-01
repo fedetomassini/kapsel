@@ -3,6 +3,38 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.5.0 - 2026-12-01
+
+### Installed Inventory and Available Updates
+
+- Add Installed and Updates catalog views based on exact provider identifiers, combining existing
+  search/category/FOSS/favorites filters without changing catalog keys or preference schemas.
+- Add a prominent **Check for updates** button, including in empty Updates views. Queries check
+  installed packages and available versions; selecting a tab alone does not access providers.
+- Show installed → available versions, provider, UTC check time, age, errors and unverified output.
+  Missing records never establish absence, and an empty update list never certifies every app current.
+- Keep provider snapshots separate and memory-only. Results expire five minutes after a check starts;
+  failed refreshes retain previous data for review without enabling updates.
+- Require fresh, consistent, unpinned update evidence. Confirm an explicit target version and check
+  validity again before execution; invalidate snapshots and recheck after package operations.
+- Run discovery off the UI thread with cancellation, 90-second limits per query, bounded output and
+  isolated temporary files. Only read-only query children may be terminated; installers are unchanged.
+- Give shared action controls filled backgrounds with distinct selected/disabled states.
+
+### Compatibility and Verification
+
+- Use conservative English/Spanish winget table parsing scoped to the default winget source.
+  Exclude truncated/duplicate identifiers, unsafe versions, source warnings and secondary/pinned
+  tables from actionable results. Require Chocolatey 2+ and honor its delimited records/pin flags.
+- Add deterministic parsing/process tests and injected native scenarios covering failed-refresh
+  recovery, stale/pinned records, cancellation, provider isolation and invalidated confirmations.
+- Validate the UI at minimum size using simulated fresh, offline, stale, pinned and update-source
+  failure scenarios. Real winget/Chocolatey compatibility remains unverified: this version's
+  interactive validation intentionally uses only the simulator.
+
+No batch operations, automatic upgrades, new installer, portable package or binary release is
+announced here. Existing signing/distribution and hardware/accessibility validation limits remain.
+
 ## 1.4.1 - 2026-11-30
 
 ### Branding and Rendering

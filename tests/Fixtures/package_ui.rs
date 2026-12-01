@@ -6,6 +6,154 @@ mod brand;
 mod theme;
 mod ui {
     include!("../../rust/src/ui.rs");
+    pub fn inventory_check_step(
+        view: &gpui::Entity<CatalogView>,
+        step: usize,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> bool {
+        view.update(cx, |view, cx| {
+            let firefox = view
+                .applications
+                .iter()
+                .position(|app| app.key == "firefox")
+                .unwrap();
+            match step {
+                0 => {
+                    view.inspect_application(firefox, cx);
+                    view.refresh_inventory(cx);
+                    assert!(view.inventory.busy);
+                    assert!(!view.allow_close(cx));
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(view.pending_operation.is_none());
+                    true
+                }
+                1 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_some());
+                    view.inventory.view = inventory::View::Updates;
+                    view.refilter(cx);
+                    assert!(view.visible.contains(&firefox));
+                    view.request_operation(kapsel::packages::Action::Upgrade, window, cx);
+                    assert!(view.pending_operation.is_some());
+                    view.inventory.invalidate();
+                    view.start_operation(window, cx);
+                    assert!(
+                        !view.operation_running,
+                        "Invalidated confirmation must not run a provider"
+                    );
+                    assert!(view.pending_operation.is_none());
+                    crate::INVENTORY_MODE.store(1, std::sync::atomic::Ordering::Relaxed);
+                    view.refresh_inventory(cx);
+                    true
+                }
+                2 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    assert!(
+                        view.inventory_label(&view.applications[firefox])
+                            .contains("previous result")
+                    );
+                    view.request_operation(kapsel::packages::Action::Upgrade, window, cx);
+                    assert!(view.pending_operation.is_none());
+                    crate::INVENTORY_MODE.store(0, std::sync::atomic::Ordering::Relaxed);
+                    view.refresh_inventory(cx);
+                    true
+                }
+                3 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_some());
+                    view.refresh_inventory(cx);
+                    view.cancel_inventory();
+                    true
+                }
+                4 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    assert!(view.allow_close(cx));
+                    crate::INVENTORY_MODE.store(2, std::sync::atomic::Ordering::Relaxed);
+                    view.refresh_inventory(cx);
+                    true
+                }
+                5 | 6 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    view.request_operation(kapsel::packages::Action::Upgrade, window, cx);
+                    assert!(view.pending_operation.is_none());
+                    let expected = if step == 5 {
+                        "previous result"
+                    } else {
+                        "pinned"
+                    };
+                    assert!(
+                        view.inventory_label(&view.applications[firefox])
+                            .contains(expected)
+                    );
+                    crate::INVENTORY_MODE.store(
+                        if step == 5 { 3 } else { 4 },
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
+                    view.refresh_inventory(cx);
+                    true
+                }
+                7 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    assert!(
+                        view.inventory_label(&view.applications[firefox])
+                            .contains("updates unknown")
+                    );
+                    view.inventory.view = inventory::View::Installed;
+                    view.refilter(cx);
+                    assert!(
+                        view.visible.contains(&firefox),
+                        "An update-query failure must not discard inventory"
+                    );
+                    view.provider = kapsel::packages::Provider::Chocolatey;
+                    assert!(
+                        view.update_candidate(&view.applications[firefox]).is_none(),
+                        "Do not reuse winget evidence for Chocolatey"
+                    );
+                    crate::INVENTORY_MODE.store(0, std::sync::atomic::Ordering::Relaxed);
+                    view.refresh_inventory(cx);
+                    true
+                }
+                8 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_some());
+                    view.provider = kapsel::packages::Provider::Winget;
+                    assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    view.refresh_inventory(cx);
+                    true
+                }
+                9 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    assert!(view.update_candidate(&view.applications[firefox]).is_some());
+                    view.inventory.invalidate();
+                    assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    assert!(view.allow_close(cx));
+                    true
+                }
+                _ => unreachable!(),
+            }
+        })
+    }
     pub fn retention_check_step(
         view: &gpui::Entity<CatalogView>,
         step: usize,
@@ -146,6 +294,51 @@ use kapsel::{
     packages::{Outcome, PackageCommand, ProcessResult},
 };
 
+static INVENTORY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn simulate_inventory(
+    provider: kapsel::packages::Provider,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<kapsel::inventory::Snapshot, String> {
+    use kapsel::inventory::{Snapshot, parse_chocolatey};
+    for _ in 0..5 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err("Query cancelled.".into());
+        }
+    }
+    if INVENTORY_MODE.load(std::sync::atomic::Ordering::Relaxed) == 1 {
+        return Err("Simulated offline provider. Previous results must not enable updates.".into());
+    }
+    let id = if provider == kapsel::packages::Provider::Winget {
+        "Mozilla.Firefox"
+    } else {
+        "firefox"
+    };
+    let mode = INVENTORY_MODE.load(std::sync::atomic::Ordering::Relaxed);
+    Ok(Snapshot {
+        installed: parse_chocolatey(&format!("{id}|130.0\n"), false)?,
+        updates: if mode == 4 {
+            Err("Simulated update-source failure".into())
+        } else {
+            Ok(parse_chocolatey(
+                &format!("{id}|130.0|131.0|{}\n", mode == 3),
+                true,
+            )?)
+        },
+        checked_at: if mode == 2 {
+            std::time::SystemTime::now() - kapsel::inventory::FRESH_FOR
+        } else {
+            std::time::SystemTime::now()
+        },
+        started: if mode == 2 {
+            std::time::Instant::now() - kapsel::inventory::FRESH_FOR
+        } else {
+            std::time::Instant::now()
+        },
+    })
+}
+
 fn simulate(_command: &PackageCommand) -> Result<ProcessResult, String> {
     println!("SIMULATED_PACKAGE_STARTED");
     std::thread::sleep(std::time::Duration::from_secs(4));
@@ -251,6 +444,19 @@ fn check_logo_rasterization() {
 }
 
 fn main() {
+    for argument in std::env::args().skip(1) {
+        if let Some(scenario) = argument.strip_prefix("--inventory-scenario=") {
+            let mode = match scenario {
+                "fresh" => 0,
+                "offline" => 1,
+                "stale" => 2,
+                "pinned" => 3,
+                "updates-error" => 4,
+                _ => panic!("Unknown simulated inventory scenario"),
+            };
+            INVENTORY_MODE.store(mode, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
     if std::env::args().any(|arg| arg == "--check-icons") {
         check_logo_rasterization();
         return;
@@ -321,7 +527,10 @@ fn main() {
                                         .map(std::path::PathBuf::from)
                                 })
                                 .ok_or("Fixture requires an isolated log directory.".into()),
-                            simulate,
+                            ui::Runners {
+                                packages: simulate,
+                                inventory: simulate_inventory,
+                            },
                             window,
                             cx,
                         )
@@ -346,7 +555,34 @@ fn main() {
                 },
             )
             .unwrap();
-        if let Some(root) = cleanup_root.clone() {
+        if std::env::args().any(|arg| arg == "--check-inventory") {
+            let view = test_view.unwrap();
+            cx.spawn(async move |cx| {
+                wait_for_frame(test_window, cx).await;
+                for step in 0..10 {
+                    let started = std::time::Instant::now();
+                    loop {
+                        let ready = cx
+                            .update_window(test_window.into(), |_, window, cx| {
+                                ui::inventory_check_step(&view, step, window, cx)
+                            })
+                            .unwrap();
+                        if ready {
+                            break;
+                        }
+                        assert!(
+                            started.elapsed().as_secs() < 10,
+                            "Inventory step {step} timed out"
+                        );
+                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
+                    }
+                    wait_for_frame(test_window, cx).await;
+                }
+                println!("INVENTORY_CHECKS_PASSED");
+                cx.update(|cx| cx.quit()).unwrap();
+            })
+            .detach();
+        } else if let Some(root) = cleanup_root.clone() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;

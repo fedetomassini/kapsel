@@ -3064,13 +3064,14 @@ dependencies = [
 
 [[package]]
 name = "kapsel"
-version = "1.4.1"
+version = "1.5.0"
 dependencies = [
  "gpui",
  "gpui-component",
  "image",
  "serde",
  "serde_json",
+ "unicode-width",
  "url",
 ]
 

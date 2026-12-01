@@ -28,6 +28,39 @@ is not silently replaced when detected. See [Configuration](CONFIGURATION.md) fo
 
 ## Install or Update
 
+### Installed Applications and Available Updates
+
+Choose winget or Chocolatey, then **Check for updates**. This visible primary button checks both
+installed packages and available updates; it also appears in an empty Updates view.
+Selecting the **Updates** tab alone does not start a query: it shows the last report, or an unchecked
+empty state. There are no automatic startup/tab-selection queries.
+**Installed** and **Updates** filter the
+catalog using that provider's verified identifiers; search, category and FOSS filters still apply.
+The counts in the check summary refer to provider rows, not all software installed in Windows.
+Nothing is checked automatically at startup. Queries can access configured provider sources.
+
+Rows/details show installed and available versions. The summary shows provider, UTC check time,
+age, query errors and omitted output. **No update reported** is not a guarantee of being current;
+**Not detected** is not proof that software is absent. Unsupported or failed queries remain unknown.
+Old results are retained after a failed refresh but cannot enable an update.
+
+Results expire five minutes after a check starts. Update requires a fresh matching installed version
+and a verified unpinned target. The confirmation names both versions and pins the command to that
+target; Kapsel checks validity again when you confirm. It never requests all upgrades, ignores pins
+or enables unknown-version upgrades. After any package operation, results are invalidated and the
+selected provider is checked again. Provider applicability/policy checks still apply at execution.
+
+**Cancel check** stops only the read-only query. Query processes have a 90-second limit per command
+and bounded output; installers are never subject to this cancellation/timeout. Close, install/update,
+provider switching and log cleanup are blocked during a check.
+
+Current limits: winget's default `winget` source only, English/Spanish table headers, and no use of
+later pinned/secondary output tables. Truncated/ambiguous identifiers cannot enable updates.
+Chocolatey 2+ is required and uses configured feeds; pinned rows are shown but cannot update.
+Unsupported formats/encodings fail explicitly. Package versions with unsupported target syntax
+remain review-only. Kapsel does not accept source agreements during discovery; complete required
+source setup separately in the provider.
+
 Select an application and provider in the persistent toolbar. Choose Install or Update, or
 right-click an application and choose the corresponding action. Unavailable IDs and busy actions
 are disabled. The menu acts on the clicked app, not a previously inspected row.
@@ -61,5 +94,5 @@ Results report deleted, skipped and failed counts. Cleanup is unavailable during
 and package operations are blocked while cleanup is being reviewed or running.
 No automatic cleanup runs at startup or on a schedule. Deleted logs cannot be restored by Kapsel.
 
-Installed/update inventory, batches, favorite editing and standalone downloads are not available.
+Batches, favorite editing and standalone downloads are not available.
 See [Configuration](CONFIGURATION.md) and [Troubleshooting](TROUBLESHOOTING.md).
