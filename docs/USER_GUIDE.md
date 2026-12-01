@@ -8,7 +8,8 @@ compiler prerequisites. There is no app installer or PATH-wrapper installer.
 ## Browse
 
 Search by name, description, stable key or provider identifier. Combine category and FOSS filters.
-Favorites reads your existing preferences without editing them. Select an app to inspect details.
+Select an app to inspect details. Use **Add favorite** / **Remove favorite** in Details or the row's
+right-click menu. **Favorites** filters immediately and combines with the other filters.
 
 `Ctrl+K` opens floating search across the whole catalog. Arrows select, Enter reveals the app,
 and Escape or clicking outside cancels. Accepting resets workspace filters to reveal the result.
@@ -20,7 +21,9 @@ query. `Ctrl+K` also closes floating search and restores the previous focus.
 
 Kapsel remembers your provider selection and window size/position/maximized state when you close
 normally. It restores safe bounds on a connected display; minimize does not replace the restore
-position. Favorite editing is still unavailable and existing favorites are kept unchanged.
+position. Favorite edits are also saved on normal close; the status bar marks pending changes.
+Forced termination or **Close without saving** discards pending changes. Unknown favorite keys are
+preserved even when they do not appear in this catalog.
 
 If preferences cannot be read safely, the app shows a warning and does not overwrite the file.
 If saving fails, retry or choose **Close without saving**. A change made by another instance/editor

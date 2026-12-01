@@ -86,6 +86,34 @@ pub struct Preferences {
 }
 
 impl Preferences {
+    /// Change only the requested key; retain spelling, order and duplicates of unrelated entries.
+    pub fn set_favorite(&mut self, key: &str, enabled: bool) {
+        let normalized = key.trim().to_lowercase();
+        if normalized.is_empty() || self.favorites.contains(&normalized) == enabled {
+            return;
+        }
+        let mut keys = field(&self.document, "FavoriteKeys")
+            .expect("validated preferences")
+            .and_then(Value::as_array)
+            .expect("validated favorite array")
+            .clone();
+        if enabled {
+            keys.push(Value::String(key.trim().to_owned()));
+            self.favorites.insert(normalized);
+        } else {
+            keys.retain(|value| {
+                value
+                    .as_str()
+                    .expect("validated favorite key")
+                    .trim()
+                    .to_lowercase()
+                    != normalized
+            });
+            self.favorites.remove(&normalized);
+        }
+        set_field(&mut self.document, "FavoriteKeys", Value::Array(keys));
+    }
+
     pub fn save(&self, provider: Provider, window: Option<WindowState>) -> Result<(), String> {
         storage::save(self, provider, window)
     }

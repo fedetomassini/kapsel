@@ -491,7 +491,7 @@ impl CatalogView {
                             .w_full()
                             .justify_start()
                             .disabled(self.favorites_error.is_some())
-                            .tooltip("Favorites from existing preferences · Read-only")
+                            .tooltip("Show favorite applications")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.favorites_only = !this.favorites_only;
                                 this.filter.category = None;
@@ -828,12 +828,29 @@ impl CatalogView {
                             && !this.inventory.busy
                             && !this.preferences.saving,
                         this.update_candidate(app).is_some(),
+                        this.favorites.contains(&app.key.to_lowercase()),
+                        this.preferences.session.is_some() && !this.preferences.saving,
                     )
                 });
-                let Ok((name, provider, enabled, can_update)) = state else {
+                let Ok((name, provider, enabled, can_update, favorite, can_favorite)) = state
+                else {
                     return menu;
                 };
                 menu = menu.label(format!("{name} · {provider}"));
+                let owner = context_owner.clone();
+                menu = menu
+                    .item(
+                        PopupMenuItem::new(if favorite {
+                            "Remove favorite"
+                        } else {
+                            "Add favorite"
+                        })
+                        .disabled(!can_favorite)
+                        .on_click(move |_, _, cx| {
+                            let _ = owner.update(cx, |this, cx| this.toggle_favorite(index, cx));
+                        }),
+                    )
+                    .separator();
                 for action in [
                     kapsel::packages::Action::Install,
                     kapsel::packages::Action::Upgrade,
@@ -915,7 +932,8 @@ impl CatalogView {
         let app = self
             .applications
             .iter()
-            .find(|app| Some(app.key.as_str()) == self.selected_key.as_deref());
+            .enumerate()
+            .find(|(_, app)| Some(app.key.as_str()) == self.selected_key.as_deref());
         let mut content = div()
             .id("details-content")
             .flex_1()
@@ -926,8 +944,25 @@ impl CatalogView {
             .flex()
             .flex_col()
             .gap_5();
-        if let Some(app) = app {
+        if let Some((index, app)) = app {
+            let favorite = self.favorites.contains(&app.key.to_lowercase());
             content = content
+                .child(
+                    control(
+                        "toggle-favorite",
+                        if favorite {
+                            "Remove favorite"
+                        } else {
+                            "Add favorite"
+                        },
+                        favorite,
+                    )
+                    .disabled(self.preferences.session.is_none() || self.preferences.saving)
+                    .tooltip("Saved with preferences on normal close")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.toggle_favorite(index, cx);
+                    })),
+                )
                 .child(
                     div()
                         .flex()
@@ -1091,7 +1126,11 @@ impl CatalogView {
                 div()
                     .font_family(cx.theme().mono_font_family.clone())
                     .text_size(px(10.))
-                    .child("ctrl+f search   ctrl+l list   ctrl+i details"),
+                    .child(if self.preferences.favorites_changed {
+                        "Favorites changed · Saved on normal close"
+                    } else {
+                        "ctrl+f search   ctrl+l list   ctrl+i details"
+                    }),
             )
     }
 }

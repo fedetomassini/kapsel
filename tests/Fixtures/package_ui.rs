@@ -6,6 +6,36 @@ mod brand;
 mod theme;
 mod ui {
     include!("../../rust/src/ui.rs");
+    pub fn check_favorites(view: &gpui::Entity<CatalogView>, cx: &mut gpui::App) {
+        view.update(cx, |view, cx| {
+            let firefox = view
+                .applications
+                .iter()
+                .position(|app| app.key == "firefox")
+                .unwrap();
+            view.inspect_application(firefox, cx);
+            view.favorites_only = true;
+            view.refilter(cx);
+            assert!(view.visible.is_empty());
+            view.toggle_favorite(firefox, cx);
+            assert!(view.visible.contains(&firefox));
+            assert!(view.preferences.favorites_changed);
+            view.preferences.saving = true;
+            view.toggle_favorite(firefox, cx);
+            assert!(
+                view.favorites.contains("firefox"),
+                "Must not change the saving snapshot"
+            );
+            view.preferences.saving = false;
+            view.toggle_favorite(firefox, cx);
+            assert!(view.visible.is_empty());
+            assert_eq!(view.selected_key.as_deref(), Some("firefox"));
+            view.toggle_favorite(firefox, cx);
+            let session = view.preferences.session.as_ref().unwrap();
+            session.save(view.provider, None).unwrap();
+            assert!(session.favorites.contains("unknown.key"));
+        });
+    }
     pub fn inventory_check_step(
         view: &gpui::Entity<CatalogView>,
         step: usize,
@@ -444,6 +474,23 @@ fn check_logo_rasterization() {
 }
 
 fn main() {
+    let favorites_path = if std::env::args().any(|arg| arg == "--check-favorites") {
+        let base = std::env::var_os("KAPSEL_DATA_DIRECTORY")
+            .map(std::path::PathBuf::from)
+            .expect("Set an isolated KAPSEL_DATA_DIRECTORY");
+        assert!(base.is_absolute());
+        let root = base.join(format!("favorites-check-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("preferences.json");
+        std::fs::write(
+            &path,
+            br#"{"FavoriteKeys":["Unknown.Key"],"Extra":{"keep":true}}"#,
+        )
+        .unwrap();
+        Some(path)
+    } else {
+        None
+    };
     for argument in std::env::args().skip(1) {
         if let Some(scenario) = argument.strip_prefix("--inventory-scenario=") {
             let mode = match scenario {
@@ -519,7 +566,10 @@ fn main() {
                     let view = cx.new(|cx| {
                         ui::CatalogView::new(
                             parse_catalog(BUNDLED_CATALOG).unwrap(),
-                            Ok(None),
+                            favorites_path
+                                .as_ref()
+                                .map(|path| kapsel::preferences::load(path).map(Some))
+                                .unwrap_or(Ok(None)),
                             cleanup_root
                                 .clone()
                                 .or_else(|| {
@@ -555,7 +605,22 @@ fn main() {
                 },
             )
             .unwrap();
-        if std::env::args().any(|arg| arg == "--check-inventory") {
+        if let Some(path) = favorites_path {
+            let view = test_view.unwrap();
+            cx.spawn(async move |cx| {
+                wait_for_frame(test_window, cx).await;
+                cx.update(|cx| ui::check_favorites(&view, cx)).unwrap();
+                let restarted = kapsel::preferences::load(&path).unwrap();
+                assert!(restarted.favorites.contains("firefox"));
+                assert!(restarted.favorites.contains("unknown.key"));
+                let saved: serde_json::Value =
+                    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+                assert_eq!(saved["Extra"]["keep"], true);
+                println!("FAVORITES_CHECKS_PASSED");
+                cx.update(|cx| cx.quit()).unwrap();
+            })
+            .detach();
+        } else if std::env::args().any(|arg| arg == "--check-inventory") {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;

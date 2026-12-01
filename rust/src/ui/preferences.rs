@@ -9,6 +9,7 @@ pub(super) struct Persistence {
     pub(super) saving: bool,
     pub(super) saved: bool,
     pub(super) window: Option<WindowState>,
+    pub(super) favorites_changed: bool,
 }
 
 pub(super) fn capture_window(window: &Window) -> Option<WindowState> {
@@ -32,6 +33,27 @@ pub(super) fn capture_window(window: &Window) -> Option<WindowState> {
 }
 
 impl CatalogView {
+    pub(super) fn toggle_favorite(&mut self, index: usize, cx: &mut Context<Self>) {
+        if self.preferences.saving
+            || self.quick_open
+            || self.pending_operation.is_some()
+            || self.cleanup.plan.is_some()
+        {
+            return;
+        }
+        let Some(session) = self.preferences.session.as_mut() else {
+            return;
+        };
+        let Some(app) = self.applications.get(index) else {
+            return;
+        };
+        let enabled = !self.favorites.contains(&app.key.to_lowercase());
+        session.set_favorite(&app.key, enabled);
+        self.favorites = session.favorites.clone();
+        self.preferences.favorites_changed = true;
+        self.refilter(cx);
+    }
+
     pub(crate) fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if !self.allow_close(cx) || self.preferences.saving {
             return false;

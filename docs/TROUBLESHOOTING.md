@@ -20,7 +20,8 @@ Do not start another installer blindly while the first may still be running.
 
 Close the app and back up `preferences.json` before manual recovery. A damaged/future-format file
 is not overwritten. Check `KAPSEL_DATA_DIRECTORY` when an isolated profile appears empty.
-Favorite editing and preference repair are not available.
+Favorite controls are disabled when preferences cannot be loaded safely. Preference repair is not
+available. Edits persist only on normal close; retry a failed save rather than terminating the app.
 
 ## Checks
 

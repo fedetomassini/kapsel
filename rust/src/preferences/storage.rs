@@ -307,6 +307,42 @@ mod tests {
     }
 
     #[test]
+    fn edits_favorites_without_rewriting_unrelated_entries_and_refuses_external_changes() {
+        let fixture = Fixture::new();
+        for version in [None, Some(1), Some(2)] {
+            let mut document = serde_json::json!({
+                "favoritekeys": [" FireFox ", "FIREFOX", "Unknown.Key", " Unknown.Key ", ""],
+                "Extra": {"keep": [true, 42]}
+            });
+            if let Some(version) = version {
+                document["SchemaVersion"] = version.into();
+            }
+            fs::write(fixture.path(), serde_json::to_vec(&document).unwrap()).unwrap();
+            let mut session = load(&fixture.path()).unwrap();
+            session.set_favorite("firefox", false);
+            session.set_favorite("7zip", true);
+            session.set_favorite("7ZIP", true);
+            session.save(Provider::Winget, None).unwrap();
+            let saved: Value = serde_json::from_slice(&fs::read(fixture.path()).unwrap()).unwrap();
+            assert_eq!(
+                saved["favoritekeys"],
+                serde_json::json!(["Unknown.Key", " Unknown.Key ", "", "7zip"])
+            );
+            assert_eq!(saved["Extra"], document["Extra"]);
+            assert_eq!(saved.get("SchemaVersion"), document.get("SchemaVersion"));
+            let mut restarted = load(&fixture.path()).unwrap();
+            assert_eq!(
+                restarted.favorites,
+                BTreeSet::from(["7zip".into(), "unknown.key".into()])
+            );
+            restarted.set_favorite("firefox", true);
+            fs::write(fixture.path(), b"external edit").unwrap();
+            assert!(restarted.save(Provider::Winget, None).is_err());
+            assert_eq!(fs::read(fixture.path()).unwrap(), b"external edit");
+        }
+    }
+
+    #[test]
     fn creates_missing_preferences_and_rejects_conflicts_invalid_and_future_documents() {
         let fixture = Fixture::new();
         let session = load(&fixture.path()).unwrap();
@@ -355,7 +391,8 @@ mod tests {
         let fixture = Fixture::new();
         let source = r#"{"FavoriteKeys":["unknown"],"Provider":"winget"}"#;
         fs::write(fixture.path(), source).unwrap();
-        let preferences = load(&fixture.path()).unwrap();
+        let mut preferences = load(&fixture.path()).unwrap();
+        preferences.set_favorite("firefox", true);
         let locked = lock(&fixture.0).unwrap();
         assert!(
             preferences
@@ -385,5 +422,6 @@ mod tests {
         preferences
             .save(Provider::Chocolatey, Some(state()))
             .unwrap();
+        assert!(load(&fixture.path()).unwrap().favorites.contains("firefox"));
     }
 }

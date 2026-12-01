@@ -5,6 +5,8 @@
 Kapsel is a native Windows application for browsing a curated software catalog and explicitly
 installing or updating an application through winget or Chocolatey.
 
+![Kapsel application showing the software catalog and application details](../assets/app.png)
+
 ## Run
 
 From a source checkout with the native compiler toolchain installed:
@@ -18,7 +20,8 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 
 ## Current Features
 
-- Literal catalog search, category/FOSS filters, and read-only existing favorites.
+- Literal catalog search, category/FOSS filters, and editable favorites.
+- Add/remove favorites from Details or the row action menu; changes are saved on normal close.
 - Floating search with `Ctrl+K`, keyboard navigation, and collapsible application details.
 - Visible Install, Update and Activity controls; right-click an application for its action menu.
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
@@ -37,7 +40,7 @@ unknown/stale/error states. Confirmed updates target a verified version, not an 
 See [query scope and limitations](../docs/USER_GUIDE.md#installed-applications-and-available-updates).
 
 **Not currently available:** multi-app batches, standalone installer
-downloads, favorite editing, diagnostics export and live console output.
+downloads, diagnostics export and live console output.
 
 ## Verify
 

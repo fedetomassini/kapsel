@@ -12,8 +12,8 @@ An absolute directory is required. Keep it private, especially when using the ov
 save files inherit the directory's permissions.
 
 Legacy favorites-only files and schemas 1/2 are accepted. `FavoriteKeys` must be an array of strings.
-Unknown favorite keys are ignored in the current view but preserved on disk. Favorites remain
-read-only; editing them is not implemented.
+Unknown favorite keys are ignored in the current view but preserved on disk. Add/remove favorites
+from Details or the row context menu; filtering changes immediately, with persistence on normal close.
 
 The selected provider and normal window bounds/maximized state are saved on **normal close** and
 restored at startup. Invalid or disconnected/off-screen bounds fall back to a visible placement;
@@ -22,7 +22,9 @@ coordinates are not saved. Saved providers remain selected even when not install
 execution reports a missing provider rather than silently switching providers.
 
 Missing files use defaults and are created on normal close. Existing schemas are not upgraded;
-favorite arrays, unknown root properties and unknown window properties are preserved as JSON values.
+unrelated favorite entries, unknown root properties and unknown window properties are preserved as
+JSON values. Removing a key removes all its case-insensitive, whitespace-trimmed matches; adding a
+key does not duplicate an existing match. Unrelated entries retain their spelling, order and duplicates.
 JSON formatting/BOM may change when saving. Invalid optional geometry is ignored.
 
 Malformed, duplicate/ambiguous, unreadable, linked or future-schema files remain unchanged and show a
