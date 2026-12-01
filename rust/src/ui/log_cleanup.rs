@@ -11,6 +11,7 @@ pub(super) struct CleanupState {
 impl CatalogView {
     pub(super) fn review_old_logs(&mut self, cx: &mut Context<Self>) {
         if self.operation_running
+            || self.inventory.busy
             || self.cleanup.busy
             || self.pending_operation.is_some()
             || self.cleanup.plan.is_some()

@@ -79,6 +79,23 @@ impl PackageCommand {
     pub fn display(&self) -> String {
         format!("{} {}", self.provider.name(), self.arguments.join(" "))
     }
+    pub fn upgrade_to(provider: Provider, id: &str, version: &str) -> Result<Self, String> {
+        if !crate::inventory::version_argument(version) {
+            return Err("The reported target version cannot be safely selected.".into());
+        }
+        let mut command = Self::new(provider, Action::Upgrade, id)?;
+        command
+            .arguments
+            .extend(["--version".into(), version.into()]);
+        if provider == Provider::Winget {
+            command.arguments.extend([
+                "--source".into(),
+                "winget".into(),
+                "--disable-interactivity".into(),
+            ]);
+        }
+        Ok(command)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -195,6 +212,40 @@ mod tests {
         );
         for id in ["", "--all", "foo bar", "a;shutdown", "a\"b", "../foo"] {
             assert!(PackageCommand::new(Provider::Winget, Action::Install, id).is_err());
+        }
+        let pinned_target =
+            PackageCommand::upgrade_to(Provider::Winget, "Mozilla.Firefox", "131.0").unwrap();
+        assert!(
+            pinned_target
+                .arguments
+                .windows(2)
+                .any(|pair| pair == ["--version", "131.0"])
+        );
+        assert!(
+            pinned_target
+                .arguments
+                .windows(2)
+                .any(|pair| pair == ["--source", "winget"])
+        );
+        assert!(PackageCommand::upgrade_to(Provider::Chocolatey, "firefox", "--all").is_err());
+        let command =
+            PackageCommand::upgrade_to(Provider::Winget, "Mozilla.Firefox", "131.0").unwrap();
+        assert!(
+            command
+                .arguments
+                .windows(2)
+                .any(|pair| pair == ["--version", "131.0"])
+        );
+        assert!(
+            command
+                .arguments
+                .windows(2)
+                .any(|pair| pair == ["--source", "winget"])
+        );
+        for target in ["--all", "1;exit", "Unknown", "131..."] {
+            assert!(
+                PackageCommand::upgrade_to(Provider::Winget, "Mozilla.Firefox", target).is_err()
+            );
         }
     }
     #[test]

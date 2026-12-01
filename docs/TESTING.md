@@ -79,4 +79,16 @@ Check provider/geometry restoration, maximize/minimize/close, disconnected saved
 retry/unsaved exit and unchanged corrupt/future files. The package simulator disables preference
 persistence so package/cleanup fixtures cannot write the user's settings.
 Real-provider execution/elevation requires a separately scoped manual test and explicit confirmation.
+`--check-inventory` on the injected desktop simulator exercises fresh candidates, update confirmation,
+query/close/operation guards, failed-refresh retention and cancellation without real provider calls.
+It also checks expired/pinned candidates, inventory retention after an update-source failure,
+provider isolation and refusal to execute a confirmation invalidated before it is accepted.
+Run it only with an isolated `KAPSEL_DATA_DIRECTORY`, like the other interactive scenarios.
+For visual review, launch the simulator with `--inventory-scenario=fresh`, `offline`, `stale`,
+`pinned` or `updates-error`, then choose **Check for updates**. These are injected scenarios, not
+provider access; the production executable does not expose these options.
+Headless tests cover EN/ES winget columns, Unicode display widths, truncated/duplicate IDs, pins,
+source warnings/secondary tables, strict Chocolatey records, freshness/version conflicts, bounded
+read-only process capture and cancellation-before-spawn. Actual winget/Chocolatey discovery and
+feed/version/localization compatibility still need separately authorized machine validation.
 No complete Windows-version or accessibility certification is claimed.

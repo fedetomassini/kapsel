@@ -114,7 +114,10 @@ fn main() {
                             applications,
                             preferences.map(Some),
                             kapsel::logs::directory(),
-                            kapsel::packages::execute,
+                            ui::Runners {
+                                packages: kapsel::packages::execute,
+                                inventory: kapsel::inventory::scan,
+                            },
                             window,
                             cx,
                         )

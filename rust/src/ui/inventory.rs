@@ -1,0 +1,283 @@
+use super::*;
+use kapsel::inventory::Snapshot;
+use kapsel::packages::Provider;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::{Duration, UNIX_EPOCH};
+
+pub(super) type Scanner = fn(Provider, Arc<AtomicBool>) -> Result<Snapshot, String>;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum View {
+    #[default]
+    All,
+    Installed,
+    Updates,
+}
+
+#[derive(Default)]
+pub(super) struct ProviderState {
+    snapshot: Option<Snapshot>,
+    error: Option<String>,
+}
+
+#[derive(Default)]
+pub(super) struct Inventory {
+    providers: [ProviderState; 2],
+    pub(super) busy: bool,
+    pub(super) view: View,
+    cancel: Option<Arc<AtomicBool>>,
+}
+
+impl Inventory {
+    pub(super) fn candidate(
+        &self,
+        provider: Provider,
+        id: &str,
+    ) -> Option<&kapsel::inventory::Package> {
+        let state = self.state(provider);
+        if self.busy || state.error.is_some() {
+            return None;
+        }
+        state.snapshot.as_ref()?.candidate(id)
+    }
+    pub(super) fn invalidate(&mut self) {
+        for state in &mut self.providers {
+            if state.snapshot.is_some() {
+                state.error = Some(
+                    "Software may have changed. Refresh required before another update.".into(),
+                );
+            }
+        }
+    }
+    fn index(provider: Provider) -> usize {
+        match provider {
+            Provider::Winget => 0,
+            Provider::Chocolatey => 1,
+        }
+    }
+    fn state(&self, provider: Provider) -> &ProviderState {
+        &self.providers[Self::index(provider)]
+    }
+}
+
+impl CatalogView {
+    pub(super) fn cancel_inventory(&mut self) {
+        if let Some(cancel) = &self.inventory.cancel {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    }
+    pub(super) fn update_candidate(
+        &self,
+        app: &Application,
+    ) -> Option<&kapsel::inventory::Package> {
+        self.inventory
+            .candidate(self.provider, self.provider_id(app)?)
+    }
+
+    pub(super) fn provider_id<'a>(&self, app: &'a Application) -> Option<&'a str> {
+        match self.provider {
+            Provider::Winget => app.winget_id.as_deref(),
+            Provider::Chocolatey => app.choco_id.as_deref(),
+        }
+    }
+
+    pub(super) fn inventory_matches(&self, app: &Application) -> bool {
+        let state = self.inventory.state(self.provider);
+        let id = self
+            .provider_id(app)
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        match self.inventory.view {
+            View::All => true,
+            View::Installed => state
+                .snapshot
+                .as_ref()
+                .is_some_and(|s| s.installed.packages.contains_key(&id)),
+            // Keep unverified/pinned candidates visible for review, but never enable their action.
+            View::Updates => state
+                .snapshot
+                .as_ref()
+                .and_then(|s| s.updates.as_ref().ok())
+                .is_some_and(|s| s.packages.contains_key(&id)),
+        }
+    }
+
+    pub(super) fn inventory_label(&self, app: &Application) -> String {
+        let Some(id) = self.provider_id(app) else {
+            return "Not supported by this provider".into();
+        };
+        let state = self.inventory.state(self.provider);
+        let Some(snapshot) = &state.snapshot else {
+            return "Not checked".into();
+        };
+        let key = id.to_ascii_lowercase();
+        let old = !snapshot.fresh() || state.error.is_some() || self.inventory.busy;
+        let suffix = if old {
+            " · previous result, recheck required"
+        } else {
+            ""
+        };
+        let Some(installed) = snapshot.installed.packages.get(&key) else {
+            return format!(
+                "Not detected in verified provider rows{suffix} · not proof of absence"
+            );
+        };
+        let update = snapshot
+            .updates
+            .as_ref()
+            .ok()
+            .and_then(|u| u.packages.get(&key));
+        if let Some(update) = update {
+            let available = update.available.as_deref().unwrap_or("Unknown");
+            let guard = if update.pinned {
+                " · pinned"
+            } else if self.update_candidate(app).is_none() {
+                " · review required"
+            } else {
+                ""
+            };
+            format!("{} → {available}{guard}{suffix}", installed.installed)
+        } else {
+            format!(
+                "Installed {} · {}{suffix}",
+                installed.installed,
+                if snapshot.updates.is_err() {
+                    "updates unknown"
+                } else {
+                    "no update reported"
+                }
+            )
+        }
+    }
+
+    pub(super) fn refresh_inventory(&mut self, cx: &mut Context<Self>) {
+        if self.inventory.busy
+            || self.operation_running
+            || self.pending_operation.is_some()
+            || self.cleanup.busy
+            || self.cleanup.plan.is_some()
+            || self.preferences.saving
+        {
+            return;
+        }
+        let provider = self.provider;
+        self.inventory.busy = true;
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.inventory.cancel = Some(cancel.clone());
+        let scanner = self.inventory_scanner;
+        let task = cx
+            .background_executor()
+            .spawn(async move { scanner(provider, cancel) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.inventory.busy = false;
+                this.inventory.cancel = None;
+                let state = &mut this.inventory.providers[Inventory::index(provider)];
+                match result {
+                    Ok(snapshot) => {
+                        state.snapshot = Some(snapshot);
+                        state.error = None;
+                    }
+                    Err(error) => state.error = Some(error),
+                }
+                this.refilter(cx);
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn inventory_controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let state = self.inventory.state(self.provider);
+        let needs_attention = state.error.is_some()
+            || state
+                .snapshot
+                .as_ref()
+                .is_some_and(|snapshot| !snapshot.fresh() || snapshot.updates.is_err());
+        let status = if self.inventory.busy {
+            format!(
+                "Checking {}… Cancel stops only this read-only query.",
+                self.provider.name()
+            )
+        } else if let Some(error) = &state.error {
+            error.clone()
+        } else if let Some(snapshot) = &state.snapshot {
+            let seconds = snapshot
+                .checked_at
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+                % 86400;
+            let age = snapshot.started.elapsed().as_secs();
+            let updates = match &snapshot.updates {
+                Ok(list) => format!("{} update rows", list.packages.len()),
+                Err(error) => format!("Updates unavailable: {error}"),
+            };
+            format!(
+                "{}: {} installed rows · {updates} · checked {:02}:{:02} UTC ({age}s ago){}",
+                self.provider.name(),
+                snapshot.installed.packages.len(),
+                seconds / 3600,
+                seconds / 60 % 60,
+                if snapshot.fresh() { "" } else { " · STALE" }
+            )
+        } else {
+            "Not checked. Provider scope only; no complete Windows inventory is implied.".into()
+        };
+        let omitted = state.snapshot.as_ref().map_or(0, |s| {
+            s.installed.omitted + s.updates.as_ref().map_or(0, |u| u.omitted)
+        });
+        div().flex().flex_col().gap_2()
+            .child(div().flex().gap_2().items_center()
+                .children([(View::All, "Catalog"), (View::Installed, "Installed"), (View::Updates, "Updates")].into_iter().map(|(view, label)|
+                    control(label, label, self.inventory.view == view).on_click(cx.listener(move |this, _, _, cx| {
+                        this.inventory.view = view;
+                        this.refilter(cx);
+                    }))))
+                .child(div().flex_1())
+                .child(Button::new("refresh-inventory")
+                    .label(if self.inventory.busy { "Checking…" } else { "Check for updates" })
+                    .primary()
+                    .loading(self.inventory.busy)
+                    .h(px(34.))
+                    .flex_shrink_0()
+                    .tooltip("Query the selected provider for installed packages and available updates. Does not install software.")
+                    .disabled(self.inventory.busy || self.operation_running || self.preferences.saving || self.pending_operation.is_some() || self.cleanup.busy || self.cleanup.plan.is_some())
+                    .on_click(cx.listener(|this, _, _, cx| this.refresh_inventory(cx))))
+                .when(self.inventory.busy, |view| view.child(control("cancel-inventory", "Cancel check", false)
+                    .on_click(cx.listener(|this, _, _, _| {
+                         this.cancel_inventory();
+                    })))))
+            .child(div().text_size(px(11.)).text_color(rgb(if needs_attention { ACCENT } else { MUTED })).child(status))
+            .when(omitted > 0, |view| view.child(div().text_size(px(11.)).text_color(rgb(ACCENT))
+                .child(format!("{omitted} output rows unverified. Missing rows do not mean uninstalled or up to date."))))
+    }
+
+    pub(super) fn start_inventory_clock(cx: &mut Context<Self>) {
+        cx.spawn(async |this, cx| {
+            loop {
+                gpui::Timer::after(Duration::from_secs(30)).await;
+                if this
+                    .update(cx, |this, cx| {
+                        if this
+                            .inventory
+                            .providers
+                            .iter()
+                            .any(|state| state.snapshot.is_some())
+                        {
+                            cx.notify();
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+}

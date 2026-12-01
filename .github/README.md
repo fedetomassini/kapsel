@@ -32,7 +32,11 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 The provider manages downloads and installer/elevation prompts. Kapsel does not elevate itself,
 kill installers, retry automatically, or claim that a package is installed without inventory evidence.
 
-**Not currently available:** installed/update inventory, multi-app batches, standalone installer
+Installed/update views use on-demand provider checks, exact catalog IDs, timestamps and explicit
+unknown/stale/error states. Confirmed updates target a verified version, not an unreviewed upgrade-all.
+See [query scope and limitations](../docs/USER_GUIDE.md#installed-applications-and-available-updates).
+
+**Not currently available:** multi-app batches, standalone installer
 downloads, favorite editing, diagnostics export and live console output.
 
 ## Verify
