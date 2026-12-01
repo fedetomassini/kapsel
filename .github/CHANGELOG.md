@@ -3,6 +3,22 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.0 - 2026-12-01
+
+### Editable Favorites
+
+- Add or remove favorites from application Details and row context menus, with immediate filtering
+  and an indication of pending changes. Save edits with provider/window preferences on normal close.
+- Preserve legacy favorites-only files, schemas 1/2, unknown favorite keys and unknown JSON fields.
+  Change only matching array entries, retaining unrelated spelling, order and duplicates.
+- Retain locking, external-change detection and atomic persistence, with retry or explicit unsaved
+  exit on failure. Disable editing for unsafe preferences and while a save is in progress.
+- Add isolated persistence and native UI regressions; validate without invoking real providers.
+- Add an application screenshot to the README.
+
+No preference schema or catalog key changes, binary release or portable package is announced here.
+Existing real-provider, hardware/accessibility and unsigned-distribution limitations remain.
+
 ## 1.5.0 - 2026-12-01
 
 ### Installed Inventory and Available Updates

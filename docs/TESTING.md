@@ -25,7 +25,8 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 - Catalog validation, literal matching, stable keys and combined filters.
 - Legacy/current preferences, malformed/future data and read-only behavior.
 - Preference persistence: unknown/favorite preservation, supported schemas, concurrent-edit refusal,
-  locking, failed atomic replacement, and bounds recovery on connected/disconnected displays.
+  locking, failed atomic replacement, targeted favorite edits preserving unrelated entries, and bounds
+  recovery on connected/disconnected displays.
 - Separate safe command arguments and numeric provider outcomes.
 - Process output redirection without executing a real provider.
 - Bounded read-only log previews, empty/missing logs and Unicode decoding.
@@ -44,6 +45,9 @@ stdout/empty-stderr preview and returning to Summary during a read. It never inv
 `--check-retention` creates its own temporary subdirectory under that isolated directory and checks
 review/cancellation, explicit confirmation, duplicate prevention, busy/close guards and preservation
 of an unrelated fixture. It never uses the real log directory or invokes a package provider.
+`--check-favorites` creates its own preference subdirectory under the isolated directory and checks
+add/remove, immediate filtering, selection retention, save-time guards and restart preservation of
+unknown keys/fields. Only this opt-in fixture enables preference writes; no real provider is invoked.
 
 `cargo test --locked --bin kapsel` checks device-pixel logo requests and rejects invalid asset paths.
 `target/debug/examples/package-ui.exe --check-icons` runs the real GPUI full-color loader for every
@@ -76,8 +80,8 @@ toolbar/context-menu targeting and Activity visibility.
 Real hardware checks are still needed for IME, screen readers, high contrast and 125/150/200% DPI.
 Use isolated `KAPSEL_DATA_DIRECTORY` fixtures for native save/restart tests; never real preferences.
 Check provider/geometry restoration, maximize/minimize/close, disconnected saved bounds, failed-save
-retry/unsaved exit and unchanged corrupt/future files. The package simulator disables preference
-persistence so package/cleanup fixtures cannot write the user's settings.
+retry/unsaved exit and unchanged corrupt/future files. Except for the explicit `--check-favorites`
+child fixture, the package simulator disables preference persistence.
 Real-provider execution/elevation requires a separately scoped manual test and explicit confirmation.
 `--check-inventory` on the injected desktop simulator exercises fresh candidates, update confirmation,
 query/close/operation guards, failed-refresh retention and cancellation without real provider calls.

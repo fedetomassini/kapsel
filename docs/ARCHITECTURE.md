@@ -40,9 +40,10 @@ inspect plans but cannot execute cleanup. Fixtures inject an isolated log direct
 
 Existing favorites-only, schema 1 and schema 2 documents are accepted. Favorite keys match
 case-insensitively. Missing files yield an empty view; malformed or future files show an error.
-Reads never repair, upgrade or rewrite files. Only provider/window state is updated on normal close;
-favorites and unknown JSON fields remain intact. Window-bound observation keeps an in-memory snapshot;
-no filesystem writes run on resize or provider selection.
+Reads never repair, upgrade or rewrite files. Provider/window state and favorite edits are saved on
+normal close. Favorite edits change only matching entries; unrelated entries and unknown JSON fields
+remain intact. Window-bound observation keeps an in-memory snapshot; no filesystem writes run on
+resize, provider selection or favorite toggles. Toggles are blocked while saving.
 
 The save adapter bounds input size, rejects linked/ambiguous files, holds an exclusive sidecar lock
 and rechecks the original source before replacing it. A synced temporary file is atomically installed
@@ -64,4 +65,4 @@ The UI worker never installs while discovering; the existing install worker is n
 winget tables are a deliberately conservative EN/ES fallback, not a structured API or complete
 Windows inventory. Provider-side cache/feed freshness is not certified by a successful local query.
 
-Batch orchestration and favorite editing are not currently implemented.
+Batch orchestration is not currently implemented.
