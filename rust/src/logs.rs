@@ -3,6 +3,11 @@ use std::{fs::File, io::Read, path::Path};
 pub mod retention;
 
 pub fn directory() -> Result<std::path::PathBuf, String> {
+    if let Some(directory) = crate::data::portable_directory()? {
+        let logs = directory.join("Logs");
+        crate::data::check_directory(&logs)?;
+        return Ok(logs);
+    }
     std::env::var_os("LOCALAPPDATA")
         .map(std::path::PathBuf::from)
         .filter(|path| path.is_absolute())

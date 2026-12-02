@@ -6,6 +6,15 @@ Only absolute PATH directories are searched for provider executables.
 
 ## Preferences
 
+An empty, regular `kapsel.portable` file beside the executable selects portable mode at startup.
+Preferences use `Data/preferences.json` and logs use `Data/Logs/` beside that executable, independent
+of the working directory. This mode takes precedence over `KAPSEL_DATA_DIRECTORY`. No existing
+per-user data is migrated or deleted. Restart after adding/removing the marker.
+Invalid markers or linked data directories are refused; unavailable/unwritable portable storage does
+not silently fall back to per-user storage. Keep the extracted folder private and writable.
+
+Without that marker:
+
 Preferences are read from `%LOCALAPPDATA%\Kapsel\preferences.json`.
 A nonblank `KAPSEL_DATA_DIRECTORY` overrides the preference directory only, not logs.
 An absolute directory is required. Keep it private, especially when using the override; temporary

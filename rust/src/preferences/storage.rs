@@ -8,6 +8,9 @@ use std::{
 const MAX_FILE_BYTES: usize = 1024 * 1024;
 
 pub fn path() -> Result<PathBuf, String> {
+    if let Some(directory) = crate::data::portable_directory()? {
+        return Ok(directory.join("preferences.json"));
+    }
     std::env::var_os("KAPSEL_DATA_DIRECTORY")
         .filter(|value| !value.to_string_lossy().trim().is_empty())
         .map(PathBuf::from)

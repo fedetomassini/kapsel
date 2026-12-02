@@ -33,6 +33,8 @@ jobs:
           if (!sdk) throw new Error('Windows SDK rc.exe and fxc.exe are required.');
           fs.appendFileSync(process.env.GITHUB_PATH, sdk + '\n');
       - run: npm run check:source
+      - name: Verify portable packaging rules
+        run: npm run test:portable
       - name: Verify desktop linking
         run: cargo build --locked --bin kapsel --example package-ui
       - name: Verify DPI-aware logo requests

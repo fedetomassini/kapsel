@@ -4,7 +4,7 @@
 
 Lack of a code-signing certificate does not prevent building or distributing a Windows executable.
 Unsigned production builds are permitted; signing is optional future work, not a release prerequisite.
-The current repository has no automated portable packaging/release workflow or installer.
+Local portable candidate packaging is available; there is no public-release workflow or installer.
 
 From a configured Windows Rust/SDK environment:
 
@@ -25,6 +25,41 @@ SmartScreen may warn about an unknown publisher or block the file; enterprise po
 Do not recommend disabling Defender, SmartScreen or enterprise protections.
 
 ## Portable Distribution Scope
+
+### Local candidate
+
+On Windows x64 with Python 3.11+ and the configured Rust/SDK toolchain:
+
+```sh
+npm run test:portable
+npm run package:portable
+```
+
+The script builds a locked release executable, checks its CLI version and x64 PE imports, and
+creates a `dist/kapsel-<version>-windows-x64-<toolchain>-portable-candidate.zip` plus `.zip.sha256`.
+Existing outputs are never overwritten; choose a new folder with
+`python scripts/Package-Portable.py --candidate --output <directory>`.
+Only explicitly selected files enter the ZIP: executable, portable marker, user instructions,
+license/provenance texts and audit reports. No personal `Data`, logs, QA, source assets or compiler
+intermediates are copied. Catalog, UI assets and logos are embedded.
+
+The empty `kapsel.portable` marker activates executable-relative `Data/preferences.json` and
+`Data/Logs/`, without migration or fallback to the per-user directory. Extract before running;
+keep the entire folder private/writable and back up `Data` before updating. Portable Kapsel does
+not make provider-installed applications portable or contain provider caches/system temporary files.
+
+The package includes a conservative target-filtered Cargo dependency inventory and collected
+license/notice texts, including build dependencies and nested native components. This is **evidence
+for review, not a completed license audit**. Missing notice files, native runtime review, standard
+library/compiler notices and clean-machine validation are explicitly recorded in `PACKAGE-AUDIT.json`.
+Non-system direct DLL imports block packaging rather than being copied from arbitrary PATH folders.
+Direct PE imports do not prove transitive/dynamic dependency completeness.
+
+These unsigned candidates are **not approved for public redistribution**. Initial clean-machine
+validation targets Windows 11 x64; this does not certify compatibility on older Windows versions.
+No installer, updater, PATH registration, release tag or artifact upload is performed.
+
+### Publication gate
 
 Before publishing an unsigned portable ZIP:
 
