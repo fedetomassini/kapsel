@@ -3,6 +3,24 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.1 - 2026-12-02
+
+### Portable Candidate Packaging
+
+- Add an explicit portable mode using an empty `kapsel.portable` marker beside the executable.
+  Preferences and logs stay in executable-relative `Data`, without migrating existing user data
+  or silently falling back to per-user storage. Normal execution retains its existing paths.
+- Add local Windows x64 candidate ZIP creation from a locked optimized build, executable-version
+  and direct DLL-import checks, an explicit file allowlist, archive verification and SHA-256 output.
+- Include portable instructions, collected third-party notices, dependency provenance and an audit
+  report recording unresolved licensing, native runtime and clean-machine verification.
+- Add Rust path-isolation and Python packaging regressions, and document local candidate testing.
+
+Candidates remain unsigned and are not approved for public redistribution. Missing dependency
+notice texts, native/compiler licensing, Windows manifest review and clean Windows validation remain
+pending. No installer, release automation, downloadable binary release or package publication is
+announced here.
+
 ## 1.6.0 - 2026-12-01
 
 ### Editable Favorites
