@@ -28,6 +28,11 @@ paths, not a live output stream. On-demand preview reads at most 64 KiB plus one
 background executor. A request generation guards against stale reads after a tab/new operation change;
 only the UI thread applies the text. Preview never changes logs. Logs may contain private provider
 output; never upload automatically.
+Activity presentation/preview state lives in `rust/src/ui/activity.rs`, separate from execution and
+confirmation. The operation snapshot retains its original app, action, provider and command. Preview
+text, read failures and truncation are separate fields; only nonempty loaded text is copyable.
+Color/labels derive from numeric outcomes, never from stderr contents. Maintenance notices remain
+separate from the package result; dismissing a notice does not change logs or task state.
 
 Log cleanup is separate from package execution. A bounded background scan builds a reviewed snapshot
 of native filenames and age/metadata. Confirmation consumes that plan; changed files are skipped.

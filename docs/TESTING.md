@@ -53,6 +53,13 @@ Without that flag, set `KAPSEL_DATA_DIRECTORY` to an isolated writable fixture d
 manually exercising simulated confirmation and Activity. Never use real preferences as test data.
 With an isolated writable directory set, `--check-logs` runs one simulated operation and checks
 stdout/empty-stderr preview and returning to Summary during a read. It never invokes a real provider.
+This scenario also checks original-provider metadata, stale-read invalidation on a new operation,
+bounded/truncated raw previews, copy eligibility, missing-log errors and runner-failure state.
+For manual Activity inspection, `--activity-scenario=restart`, `completed`, `failed`, `unchanged`,
+`already-installed`, `runner-error`, `long-output` or `missing-log` configures the injected package
+runner. Use an isolated absolute `KAPSEL_DATA_DIRECTORY`; confirm an Install in the fixture only.
+Check semantic colors/labels, Summary/Output/Diagnostics, expand/compact at minimum size, scrollbars,
+copy actions and maintenance warnings. Diagnostic text alone must never turn a successful result red.
 `--check-retention` creates its own temporary subdirectory under that isolated directory and checks
 review/cancellation, explicit confirmation, duplicate prevention, busy/close guards and preservation
 of an unrelated fixture. It never uses the real log directory or invokes a package provider.

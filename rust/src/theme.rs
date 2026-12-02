@@ -11,6 +11,9 @@ pub const MUTED: u32 = 0xa1a1a1;
 pub const ACCENT: u32 = 0xf0bd94;
 pub const SELECTION: u32 = 0x302821;
 pub const SUCCESS: u32 = 0xb2c4aa;
+pub const INFO: u32 = 0x9abde0;
+pub const WARNING: u32 = 0xe5c07b;
+pub const DANGER: u32 = 0xe59898;
 
 pub fn init(cx: &mut App) {
     Theme::change(ThemeMode::Dark, None, cx);
@@ -43,6 +46,10 @@ pub fn init(cx: &mut App) {
     colors.secondary_foreground = rgb(TEXT).into();
     colors.secondary_hover = rgb(HOVER).into();
     colors.secondary_active = rgb(SELECTION).into();
+    colors.danger = rgb(DANGER).into();
+    colors.danger_foreground = rgb(SIDEBAR).into();
+    colors.danger_hover = rgb(0xf0aaaa).into();
+    colors.danger_active = rgb(0xcc8080).into();
     colors.accent = rgb(SELECTION).into();
     colors.accent_foreground = rgb(ACCENT).into();
     colors.muted = rgb(SURFACE).into();

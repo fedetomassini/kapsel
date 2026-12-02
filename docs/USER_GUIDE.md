@@ -75,11 +75,23 @@ Kapsel does not elevate itself, bypass enterprise controls or automatically retr
 ## Activity
 
 Activity is available from the toolbar or context menu. It opens automatically when an operation
-starts, reports elapsed time and the result, and shows stdout/stderr log paths.
-After completion, select **stdout** or **stderr** to preview that file inside Activity; **Summary**
+starts and shows the **latest operation in this session**, not a persistent history. Its header keeps
+the original application/action/provider, elapsed time and exit code even if catalog selection changes.
+Labeled color states distinguish running (blue), completed (green), restart required (amber), failures
+(red) and no changes (neutral); an already-installed result is informational, not an error.
+**Expand** / **Compact** adjusts the panel while leaving the catalog toolbar accessible; **Hide**
+does not cancel the provider. Summary separates the result explanation, command and log paths.
+**Copy command** copies text only and never executes it.
+
+After completion, select **Output · stdout** or **Diagnostics · stderr** to preview a file; **Summary**
 returns to the result. Preview reads the first 64 KiB on demand, never edits the log, and reports
 empty, missing or unreadable files. UTF-8 and BOM-marked UTF-16 are supported; invalid/other encoded
 bytes may appear as replacement characters. Logs may contain private information; nothing is uploaded.
+The log viewport uses monospace text with scrolling. **Reload** explicitly rereads the selected log;
+**Copy preview** copies only displayed log content, not an error/empty-state message. A truncated
+preview is clearly marked, and copying it does not copy the rest of the file. **Copy log path**
+copies the selected stream's path. stderr can contain informational diagnostics: its presence alone
+does not determine failure. The provider's numeric result classification remains authoritative.
 There is no live output stream or download percentage yet.
 Do not close Kapsel during an operation; closing is blocked until the provider exits.
 Check hidden installer/UAC windows if an operation takes a long time. The app never kills installers.
@@ -95,7 +107,9 @@ modification are both older than the cutoff qualify. No subdirectories are trave
 changed, linked and unrelated files are excluded; files open for writing cannot be deleted.
 Results report deleted, skipped and failed counts. Cleanup is unavailable during package execution,
 and package operations are blocked while cleanup is being reviewed or running.
+Colored maintenance notices distinguish active work, warnings and failures; **Dismiss** only hides
+an inactive notice. It never deletes files or clears a running task.
 No automatic cleanup runs at startup or on a schedule. Deleted logs cannot be restored by Kapsel.
 
-Batches, favorite editing and standalone downloads are not available.
+Batches and standalone downloads are not available.
 See [Configuration](CONFIGURATION.md) and [Troubleshooting](TROUBLESHOOTING.md).
