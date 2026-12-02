@@ -15,11 +15,20 @@ Dates identify source milestones in UTC; they do not announce a downloadable bin
 - Include portable instructions, collected third-party notices, dependency provenance and an audit
   report recording unresolved licensing, native runtime and clean-machine verification.
 - Add Rust path-isolation and Python packaging regressions, and document local candidate testing.
+- Normalize the packaged unsigned executable to one application manifest while preserving icon and
+  version resources, normal-user execution, DPI awareness, Common Controls and long-path support.
+- Include hash-pinned supplementary license evidence and the actual Rust toolchain notices, with
+  exceptional declarations and unknown license expressions kept behind explicit review gates.
+- Prepare manual MSVC/static-CRT candidate and approval-gated draft-release workflows. Verify the
+  exact ZIP/source hashes and clean-machine evidence; never publish or overwrite releases automatically.
+- Add a standard-user Windows 11 x64 smoke-test script, short archive roots and additional packaging,
+  manifest and release-approval regressions.
 
-Candidates remain unsigned and are not approved for public redistribution. Missing dependency
-notice texts, native/compiler licensing, Windows manifest review and clean Windows validation remain
-pending. No installer, release automation, downloadable binary release or package publication is
-announced here.
+Candidates remain unsigned and are not approved for public redistribution. Exceptional license
+notices, native/compiler/artwork review and clean Windows validation remain pending. The original GNU
+linker warning is not suppressed; the packaged manifest is independently normalized and verified.
+The new production workflows still require execution on GitHub. No installer, downloadable binary
+release or package publication is announced here.
 
 ## 1.6.0 - 2026-12-01
 

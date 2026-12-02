@@ -1,0 +1,12 @@
+{
+  "name": "mac",
+  "version": "0.1.1",
+  "declared_license": "MIT/Apache-2.0",
+  "selected_license": "Apache-2.0",
+  "authors_as_published": [
+    "Jonathan Reem <jonathan.reem@gmail.com>"
+  ],
+  "package_sha256": "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4",
+  "repository": "https://github.com/reem/rust-mac.git",
+  "note": "Attribution comes from the published package metadata; no copyright dates or upstream permission statements have been invented."
+}

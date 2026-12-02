@@ -1,0 +1,13 @@
+{
+  "name": "seahash",
+  "version": "4.1.0",
+  "declared_license": "MIT",
+  "selected_license": "MIT",
+  "authors_as_published": [
+    "ticki <ticki@users.noreply.github.com>",
+    "Tom Almeida <tom@tommoa.me>"
+  ],
+  "package_sha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+  "repository": "https://gitlab.redox-os.org/redox-os/seahash",
+  "note": "Attribution comes from the published package metadata; no copyright dates or upstream permission statements have been invented."
+}
