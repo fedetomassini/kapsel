@@ -1,3 +1,4 @@
+use super::activity::{ActivityTab, Operation};
 use super::*;
 use gpui::{MouseButton, Timer, rgba};
 use kapsel::packages::{Action, PackageCommand, Provider};
@@ -12,78 +13,7 @@ pub(super) struct PendingOperation {
     target: Option<(String, String)>,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum ActivityTab {
-    #[default]
-    Summary,
-    Stdout,
-    Stderr,
-}
-
-#[derive(Default)]
-pub(super) struct ActivityState {
-    pub(super) result: Option<kapsel::packages::ProcessResult>,
-    pub(super) tab: ActivityTab,
-    pub(super) preview: String,
-    pub(super) loading: bool,
-    request: u64,
-}
-
 impl CatalogView {
-    pub(super) fn select_activity_tab(&mut self, tab: ActivityTab, cx: &mut Context<Self>) {
-        self.activity.request += 1;
-        self.activity.tab = tab;
-        self.activity.loading = false;
-        self.activity.preview.clear();
-        if tab == ActivityTab::Summary {
-            cx.notify();
-            return;
-        }
-        let Some(result) = &self.activity.result else {
-            return;
-        };
-        let path = match tab {
-            ActivityTab::Stdout => result.stdout.clone(),
-            ActivityTab::Stderr => result.stderr.clone(),
-            ActivityTab::Summary => unreachable!(),
-        };
-        self.activity.loading = true;
-        let request = self.activity.request;
-        let task = cx
-            .background_executor()
-            .spawn(async move { kapsel::logs::read_preview(&path) });
-        cx.spawn(async move |this, cx| {
-            let preview = task.await;
-            let _ = this.update(cx, |this, cx| {
-                // A new operation or tab selection makes an older read irrelevant.
-                if this.activity.request != request {
-                    return;
-                }
-                this.activity.loading = false;
-                this.activity.preview = match preview {
-                    Ok(preview) => {
-                        let text = if preview.text.is_empty() {
-                            "This log is empty.".into()
-                        } else {
-                            preview.text
-                        };
-                        if preview.truncated {
-                            format!(
-                                "Showing the first 64 KiB; log truncated for preview.\n\n{text}"
-                            )
-                        } else {
-                            text
-                        }
-                    }
-                    Err(error) => error,
-                };
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.operation_running && !self.cleanup.busy && !self.inventory.busy {
             return true;
@@ -199,24 +129,22 @@ impl CatalogView {
         }
         self.inventory.invalidate();
         self.operation_running = true;
-        self.activity.request += 1;
+        self.activity.reset_preview();
         self.activity.result = None;
         self.activity.tab = ActivityTab::Summary;
-        self.activity.preview.clear();
-        self.activity.loading = false;
+        self.activity.elapsed = Duration::ZERO;
+        self.activity.error = None;
+        self.activity.operation = Some(Operation {
+            name: pending.name,
+            provider: pending.command.provider,
+            action: pending.command.action,
+            command: pending.command.display(),
+        });
         self.feedback = None;
         self.activity_open = true;
-        self.operation_status = format!(
-            "{} {} via {}…\n{}\nThe provider manages downloads and any installer/elevation prompts.",
-            pending.command.action.label(),
-            pending.name,
-            pending.command.provider.name(),
-            pending.command.display()
-        );
         window.focus(&self.list_focus);
         let (sender, receiver) = mpsc::sync_channel(1);
         let started = Instant::now();
-        let command_text = pending.command.display();
         let runner = self.package_runner;
         let worker = std::thread::Builder::new()
             .name("kapsel-package".into())
@@ -225,7 +153,8 @@ impl CatalogView {
             });
         if let Err(error) = worker {
             self.operation_running = false;
-            self.operation_status = format!("Cannot start package worker: {error}");
+            self.activity.error = Some(format!("Cannot start package worker: {error}"));
+            self.activity.elapsed = started.elapsed();
             cx.notify();
             return;
         }
@@ -235,32 +164,35 @@ impl CatalogView {
                 let result = match receiver.try_recv() {
                     Ok(result) => Some(result),
                     Err(mpsc::TryRecvError::Empty) => None,
-                    Err(mpsc::TryRecvError::Disconnected) => Some(Err("Worker disconnected. Check the provider and logs before retrying.".into())),
+                    Err(mpsc::TryRecvError::Disconnected) => Some(Err(
+                        "Worker disconnected. Check the provider and logs before retrying.".into(),
+                    )),
                 };
                 let complete = result.is_some();
-                if this.update(cx, |this, cx| {
-                    if let Some(result) = result {
-                        this.operation_running = false;
-                        this.feedback = None;
-                        this.operation_status = match result {
-                            Ok(result) => {
-                                let status = format!("{:?} · Exit code {} · {}s\n{}\nstdout: {}\nstderr: {}\nSelect stdout or stderr to preview output. Logs may contain private information.",
-                                    result.outcome, result.exit_code, started.elapsed().as_secs(), command_text,
-                                    result.stdout.display(), result.stderr.display());
-                                this.activity.result = Some(result);
-                                status
-                            },
-                            Err(error) => format!("Failed: {error}\n{command_text}"),
-                        };
-                        this.refresh_inventory(cx);
-                    } else {
-                        this.operation_status = format!("Running · {}s\n{}\nDownloads and installation are managed by the provider. Check for hidden elevation/installer windows.\nClosing and overlapping operations are blocked. The active process is never killed.",
-                            started.elapsed().as_secs(), command_text);
-                    }
-                    cx.notify();
-                }).is_err() || complete { break; }
+                if this
+                    .update(cx, |this, cx| {
+                        this.activity.elapsed = started.elapsed();
+                        if let Some(result) = result {
+                            this.operation_running = false;
+                            this.feedback = None;
+                            match result {
+                                Ok(result) => {
+                                    this.activity.result = Some(result);
+                                }
+                                Err(error) => this.activity.error = Some(error),
+                            }
+                            this.refresh_inventory(cx);
+                        }
+                        cx.notify();
+                    })
+                    .is_err()
+                    || complete
+                {
+                    break;
+                }
             }
-        }).detach();
+        })
+        .detach();
         cx.notify();
     }
 
@@ -354,86 +286,6 @@ impl CatalogView {
                             },
                         )),
                     ),
-            )
-    }
-
-    pub(super) fn activity_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        div()
-            .h(px(175.))
-            .flex_shrink_0()
-            .bg(rgb(SIDEBAR))
-            .border_t_1()
-            .border_color(rgb(BORDER))
-            .flex()
-            .flex_col()
-            .p_3()
-            .gap_2()
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_center()
-                    .child(section_label("Package activity"))
-                    .child(
-                        div().flex().gap_2().children(
-                            [
-                                (ActivityTab::Summary, "Summary"),
-                                (ActivityTab::Stdout, "stdout"),
-                                (ActivityTab::Stderr, "stderr"),
-                            ]
-                            .into_iter()
-                            .map(|(tab, label)| {
-                                control(label, label, self.activity.tab == tab)
-                                    .disabled(
-                                        tab != ActivityTab::Summary
-                                            && self.activity.result.is_none(),
-                                    )
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.select_activity_tab(tab, cx)
-                                    }))
-                            }),
-                        ),
-                    )
-                    .child(
-                        control("review-old-logs", "Review old logs", false)
-                            .disabled(
-                                self.operation_running
-                                    || self.cleanup.busy
-                                    || self.preferences.saving,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.review_old_logs(cx))),
-                    )
-                    .child(
-                        control("close-activity", "Hide", false).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.activity_open = false;
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            )
-            .when_some(self.cleanup.status.clone(), |panel, status| {
-                panel.child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(MUTED))
-                        .child(status),
-                )
-            })
-            .child(
-                div()
-                    .id("activity-output")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .text_size(px(12.))
-                    .child(if self.activity.tab == ActivityTab::Summary {
-                        self.operation_status.clone()
-                    } else if self.activity.loading {
-                        "Reading log…".into()
-                    } else {
-                        self.activity.preview.clone()
-                    }),
             )
     }
 

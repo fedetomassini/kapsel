@@ -1,4 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
+#[path = "ui/activity.rs"]
+mod activity;
 #[path = "ui/inventory.rs"]
 mod inventory;
 #[path = "ui/log_cleanup.rs"]
@@ -98,9 +100,8 @@ pub struct CatalogView {
     pending_operation: Option<operations::PendingOperation>,
     operation_focus: FocusHandle,
     operation_running: bool,
-    operation_status: String,
     activity_open: bool,
-    activity: operations::ActivityState,
+    activity: activity::ActivityState,
     cleanup: log_cleanup::CleanupState,
     log_directory: Result<std::path::PathBuf, String>,
     package_runner:
@@ -213,9 +214,8 @@ impl CatalogView {
             pending_operation: None,
             operation_focus: cx.focus_handle(),
             operation_running: false,
-            operation_status: "No package operations in this session.".into(),
             activity_open: false,
-            activity: operations::ActivityState::default(),
+            activity: activity::ActivityState::default(),
             cleanup: log_cleanup::CleanupState::default(),
             log_directory,
             package_runner: runners.packages,
@@ -1180,7 +1180,7 @@ impl Render for CatalogView {
                     }),
             )
             .when(self.activity_open, |view| {
-                view.child(self.activity_panel(cx))
+                view.child(self.activity_panel(window, cx))
             })
             .child(self.status_bar(cx))
             .when(self.quick_open, |view| {

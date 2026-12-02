@@ -231,7 +231,7 @@ mod ui {
                             .cleanup
                             .status
                             .as_ref()
-                            .is_some_and(|text| text.contains("2 deleted"))
+                            .is_some_and(|(text, _)| text.contains("2 deleted"))
                 }
                 _ => unreachable!(),
             }
@@ -254,31 +254,155 @@ mod ui {
                 }
                 1 => !view.operation_running && view.activity.result.is_some(),
                 2 => {
-                    view.select_activity_tab(operations::ActivityTab::Stdout, cx);
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
                     true
                 }
                 3 => {
-                    !view.activity.loading
+                    let ready = !view.activity.loading
                         && view
                             .activity
                             .preview
-                            .contains("Simulated package operation")
+                            .contains("Simulated package operation");
+                    if ready {
+                        assert!(view.activity.copyable_preview().is_some());
+                        assert!(!view.activity.truncated);
+                    }
+                    ready
                 }
                 4 => {
-                    view.select_activity_tab(operations::ActivityTab::Stderr, cx);
+                    view.select_activity_tab(activity::ActivityTab::Stderr, cx);
                     true
                 }
-                5 => !view.activity.loading && view.activity.preview == "This log is empty.",
+                5 => {
+                    !view.activity.loading
+                        && view.activity.preview.is_empty()
+                        && view.activity.preview_error.is_none()
+                }
                 6 => {
                     // Invalidate an outstanding stdout read by returning to Summary immediately.
-                    view.select_activity_tab(operations::ActivityTab::Stdout, cx);
-                    view.select_activity_tab(operations::ActivityTab::Summary, cx);
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
+                    view.select_activity_tab(activity::ActivityTab::Summary, cx);
                     true
                 }
                 7 => {
-                    view.activity.tab == operations::ActivityTab::Summary
+                    view.activity.tab == activity::ActivityTab::Summary
                         && !view.activity.loading
                         && view.activity.preview.is_empty()
+                }
+                8 | 12 | 16 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    if step == 8 {
+                        let operation = view.activity.operation.as_ref().unwrap();
+                        assert_eq!(operation.provider, kapsel::packages::Provider::Winget);
+                        let original_name = operation.name.clone();
+                        view.provider = kapsel::packages::Provider::Chocolatey;
+                        assert_eq!(
+                            view.activity.operation.as_ref().unwrap().provider,
+                            kapsel::packages::Provider::Winget
+                        );
+                        assert_eq!(
+                            view.activity.operation.as_ref().unwrap().name,
+                            original_name
+                        );
+                        view.provider = kapsel::packages::Provider::Winget;
+                    }
+                    crate::PACKAGE_MODE.store(
+                        match step {
+                            8 => 6,
+                            12 => 7,
+                            _ => 5,
+                        },
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
+                    // A newly started operation must invalidate any outstanding read and its notices.
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    view.start_operation(window, cx);
+                    assert!(view.operation_running);
+                    assert!(view.activity.result.is_none());
+                    assert!(view.activity.preview.is_empty());
+                    assert!(view.activity.preview_error.is_none());
+                    assert!(view.activity.copyable_preview().is_none());
+                    assert!(!view.activity.truncated);
+                    true
+                }
+                9 | 13 => {
+                    if view.operation_running {
+                        assert!(
+                            view.activity.preview.is_empty(),
+                            "An obsolete read replaced the running operation"
+                        );
+                        return false;
+                    }
+                    view.activity.result.is_some()
+                }
+                10 | 14 => {
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
+                    assert!(
+                        view.activity.copyable_preview().is_none(),
+                        "Do not copy stale output while loading"
+                    );
+                    true
+                }
+                11 => {
+                    if view.activity.loading {
+                        return false;
+                    }
+                    assert!(view.activity.truncated);
+                    let overflow = view.activity.scroll.max_offset();
+                    assert!(
+                        f32::from(overflow.width) > 0.,
+                        "Long lines must be horizontally scrollable"
+                    );
+                    assert!(
+                        f32::from(overflow.height) > 0.,
+                        "Long logs must be vertically scrollable"
+                    );
+                    assert_eq!(view.activity.preview.len(), kapsel::logs::PREVIEW_LIMIT);
+                    assert!(view.activity.preview.starts_with("Long simulated output"));
+                    assert!(
+                        view.activity
+                            .copyable_preview()
+                            .unwrap()
+                            .starts_with("Long simulated output")
+                    );
+                    assert!(
+                        std::fs::metadata(&view.activity.result.as_ref().unwrap().stdout)
+                            .unwrap()
+                            .len()
+                            > kapsel::logs::PREVIEW_LIMIT as u64
+                    );
+                    true
+                }
+                15 => {
+                    if view.activity.loading {
+                        return false;
+                    }
+                    assert!(view.activity.preview_error.is_some());
+                    assert!(view.activity.preview.is_empty());
+                    assert!(
+                        view.activity.copyable_preview().is_none(),
+                        "Never copy a read error as log output"
+                    );
+                    true
+                }
+                17 => {
+                    if view.operation_running || view.inventory.busy {
+                        return false;
+                    }
+                    assert!(
+                        view.activity
+                            .error
+                            .as_ref()
+                            .unwrap()
+                            .contains("Simulated provider launch failure")
+                    );
+                    assert!(view.activity.result.is_none());
+                    assert!(view.activity.copyable_preview().is_none());
+                    assert!(view.allow_close(cx));
+                    true
                 }
                 _ => unreachable!(),
             }
@@ -325,6 +449,7 @@ use kapsel::{
 };
 
 static INVENTORY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static PACKAGE_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 fn simulate_inventory(
     provider: kapsel::packages::Provider,
@@ -371,18 +496,56 @@ fn simulate_inventory(
 
 fn simulate(_command: &PackageCommand) -> Result<ProcessResult, String> {
     println!("SIMULATED_PACKAGE_STARTED");
+    let mode = PACKAGE_MODE.load(std::sync::atomic::Ordering::Relaxed);
     std::thread::sleep(std::time::Duration::from_secs(4));
     let path = std::env::var_os("KAPSEL_DATA_DIRECTORY")
         .map(std::path::PathBuf::from)
         .ok_or("Fixture requires an isolated KAPSEL_DATA_DIRECTORY.")?;
-    let stdout = path.join("simulated.stdout.log");
+    if !path.is_absolute() {
+        return Err("Fixture requires an absolute data directory.".into());
+    }
+    if mode == 5 {
+        return Err("Simulated provider launch failure; no software changed.".into());
+    }
+    let stdout = path.join(if mode == 7 {
+        "missing.stdout.log"
+    } else {
+        "simulated.stdout.log"
+    });
     let stderr = path.join("simulated.stderr.log");
-    std::fs::write(&stdout, "Simulated package operation; no software changed.")
-        .map_err(|e| e.to_string())?;
-    std::fs::write(&stderr, "").map_err(|e| e.to_string())?;
+    if mode != 7 {
+        let text = if mode == 6 {
+            format!(
+                "Long simulated output\n{}\n{}",
+                "column ".repeat(300),
+                "line: simulated output, no software changed.\n".repeat(1800)
+            )
+        } else {
+            "Simulated package operation; no software changed.".into()
+        };
+        std::fs::write(&stdout, text).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(
+        &stderr,
+        if mode == 2 {
+            "Simulated provider failure. Check output before retrying."
+        } else if mode == 6 {
+            "Informational diagnostics; this stream does not determine the outcome."
+        } else {
+            ""
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let (outcome, exit_code) = match mode {
+        1 | 6 | 7 => (Outcome::Completed, 0),
+        2 => (Outcome::Failed, 1),
+        3 => (Outcome::Unchanged, -1978335189),
+        4 => (Outcome::AlreadyInstalled, -1978335135),
+        _ => (Outcome::RestartRequired, 3010),
+    };
     Ok(ProcessResult {
-        outcome: Outcome::RestartRequired,
-        exit_code: 3010,
+        outcome,
+        exit_code,
         stdout,
         stderr,
     })
@@ -492,6 +655,20 @@ fn main() {
         None
     };
     for argument in std::env::args().skip(1) {
+        if let Some(scenario) = argument.strip_prefix("--activity-scenario=") {
+            let mode = match scenario {
+                "restart" => 0,
+                "completed" => 1,
+                "failed" => 2,
+                "unchanged" => 3,
+                "already-installed" => 4,
+                "runner-error" => 5,
+                "long-output" => 6,
+                "missing-log" => 7,
+                _ => panic!("Unknown simulated activity scenario"),
+            };
+            PACKAGE_MODE.store(mode, std::sync::atomic::Ordering::Relaxed);
+        }
         if let Some(scenario) = argument.strip_prefix("--inventory-scenario=") {
             let mode = match scenario {
                 "fresh" => 0,
@@ -736,7 +913,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
-                for step in 0..8 {
+                for step in 0..18 {
                     let started = std::time::Instant::now();
                     loop {
                         let ready = cx

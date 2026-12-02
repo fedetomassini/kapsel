@@ -1,3 +1,4 @@
+use super::activity::Tone;
 use super::*;
 use kapsel::logs::retention::{CleanupPlan, RETENTION_DAYS};
 
@@ -5,7 +6,7 @@ use kapsel::logs::retention::{CleanupPlan, RETENTION_DAYS};
 pub(super) struct CleanupState {
     pub(super) plan: Option<CleanupPlan>,
     pub(super) busy: bool,
-    pub(super) status: Option<String>,
+    pub(super) status: Option<(String, Tone)>,
 }
 
 impl CatalogView {
@@ -23,13 +24,16 @@ impl CatalogView {
         let directory = match &self.log_directory {
             Ok(directory) => directory.clone(),
             Err(error) => {
-                self.cleanup.status = Some(error.clone());
+                self.cleanup.status = Some((error.clone(), Tone::Danger));
                 cx.notify();
                 return;
             }
         };
         self.cleanup.busy = true;
-        self.cleanup.status = Some("Reviewing old logs… Nothing has been deleted.".into());
+        self.cleanup.status = Some((
+            "Reviewing old logs… Nothing has been deleted.".into(),
+            Tone::Info,
+        ));
         let task = cx.background_executor().spawn(async move {
             kapsel::logs::retention::plan_cleanup(&directory, std::time::SystemTime::now())
         });
@@ -40,15 +44,15 @@ impl CatalogView {
                 match plan {
                     Ok(plan) if plan.count() > 0 => {
                         this.cleanup.status =
-                            Some(format!("Old log files ready for review: {}.", plan.count()));
+                            Some((format!("Old log files ready for review: {}.", plan.count()), Tone::Warning));
                         this.cleanup.plan = Some(plan);
                     }
                     Ok(_) => {
-                        this.cleanup.status = Some(format!(
+                        this.cleanup.status = Some((format!(
                             "No eligible logs older than {RETENTION_DAYS} days. Nothing deleted."
-                        ))
+                        ), Tone::Neutral))
                     }
-                    Err(error) => this.cleanup.status = Some(error),
+                    Err(error) => this.cleanup.status = Some((error, Tone::Danger)),
                 }
                 cx.notify();
             });
@@ -59,7 +63,10 @@ impl CatalogView {
 
     pub(super) fn cancel_log_cleanup(&mut self, cx: &mut Context<Self>) {
         self.cleanup.plan = None;
-        self.cleanup.status = Some("Log cleanup cancelled. Nothing deleted.".into());
+        self.cleanup.status = Some((
+            "Log cleanup cancelled. Nothing deleted.".into(),
+            Tone::Neutral,
+        ));
         cx.notify();
     }
 
@@ -71,7 +78,7 @@ impl CatalogView {
             return;
         };
         self.cleanup.busy = true;
-        self.cleanup.status = Some("Deleting only the reviewed old logs…".into());
+        self.cleanup.status = Some(("Deleting only the reviewed old logs…".into(), Tone::Info));
         let task = cx
             .background_executor()
             .spawn(async move { kapsel::logs::retention::execute_cleanup(plan) });
@@ -79,10 +86,11 @@ impl CatalogView {
             let report = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.cleanup.busy = false;
-                this.cleanup.status = Some(format!(
+                let tone = if report.failed > 0 { Tone::Danger } else if report.skipped > 0 { Tone::Warning } else { Tone::Success };
+                this.cleanup.status = Some((format!(
                     "Log cleanup: {} deleted · {} changed/missing (skipped) · {} could not be deleted.",
                     report.deleted, report.skipped, report.failed
-                ));
+                ), tone));
                 cx.notify();
             });
         }).detach();
@@ -100,7 +108,7 @@ impl CatalogView {
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().w(px(580.)).p_5().rounded(px(8.)).bg(rgb(BACKGROUND))
                 .border_1().border_color(rgb(BORDER)).flex().flex_col().gap_4()
-                .child(div().text_size(px(18.)).child("Delete old Kapsel logs?"))
+                .child(div().text_size(px(18.)).text_color(rgb(crate::theme::DANGER)).child("Delete old Kapsel logs?"))
                 .child(format!("Files: {} · {} KiB · older than {RETENTION_DAYS} days.",
                     plan.count(), plan.bytes().div_ceil(1024)))
                 .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(plan.directory().display().to_string()))
@@ -108,7 +116,7 @@ impl CatalogView {
                 .child(div().flex().gap_3()
                     .child(control("cancel-log-cleanup", "Cancel · Esc", false)
                         .on_click(cx.listener(|this, _, _, cx| this.cancel_log_cleanup(cx))))
-                    .child(control("confirm-log-cleanup", "Delete reviewed logs · Ctrl+Enter", true)
+                    .child(Button::new("confirm-log-cleanup").label("Delete reviewed logs · Ctrl+Enter").danger()
                         .disabled(self.preferences.saving)
                         .on_click(cx.listener(|this, _, _, cx| this.confirm_log_cleanup(cx))))))
     }
