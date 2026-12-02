@@ -1,7 +1,8 @@
-Kapsel - portable candidate (unsigned, not approved for public release)
+Kapsel - portable candidate (unsigned; approval is a separate release gate)
 ====================================================================
 
 Extract the ENTIRE ZIP into a private, writable folder before running kapsel.exe.
+Prefer a short path; the archive contains one kapsel-<version> folder.
 Do not run it from inside the ZIP. Initial validation targets Windows 11 x64;
 clean-machine compatibility has not yet been certified.
 No Node.js, Python or Rust toolchain should be needed to run the application.
@@ -32,9 +33,13 @@ execution. Do not disable Defender, SmartScreen or enterprise protections.
 The adjacent ZIP SHA-256 file verifies integrity against a trusted reference,
 not publisher identity or absence of malware.
 
-PACKAGE-AUDIT.json lists unresolved distribution checks. Collected dependency
-notices are included for review and are NOT a completed licensing certification.
-Do not redistribute this candidate as an approved stable release.
+PACKAGE-AUDIT.json records checks and unresolved reviews at build time. License
+texts and provenance are bundled, including exceptional published declarations.
+A local candidate is NOT an approved stable release. Only an accompanying
+maintainer-reviewed RELEASE-APPROVAL.json for this exact ZIP SHA-256 can record
+later approval and clean-machine evidence. That record is not a digital signature
+or a substitute for obtaining the ZIP/checksum from a trusted release page.
+Do not assume that a successful build alone grants distribution approval.
 No automatic updater, shortcuts, PATH registration or installer is provided.
 
 Documentation and support: https://github.com/fedetomassini/kapsel

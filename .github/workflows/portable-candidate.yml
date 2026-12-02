@@ -1,0 +1,43 @@
+name: Portable candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+      - name: Install pinned production toolchain
+        run: rustup toolchain install 1.99.0-x86_64-pc-windows-msvc --profile minimal --component rustfmt --component clippy
+      - name: Locate Windows SDK tools
+        shell: node {0}
+        run: |
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const bin = path.join(process.env['ProgramFiles(x86)'], 'Windows Kits', '10', 'bin');
+          const sdk = fs.readdirSync(bin).filter(v => /^\d+\.\d+\.\d+\.\d+$/.test(v))
+            .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+            .map(v => path.join(bin, v, 'x64'))
+            .find(p => ['rc.exe', 'fxc.exe'].every(tool => fs.existsSync(path.join(p, tool))));
+          if (!sdk) throw new Error('Windows SDK tools are required.');
+          fs.appendFileSync(process.env.GITHUB_PATH, sdk + '\n');
+      - run: npm run check
+      - run: npm run test:portable
+      - name: Build unsigned static-CRT candidate
+        env:
+          RUSTFLAGS: '-C target-feature=+crt-static'
+        run: python scripts/Package-Portable.py --candidate --output dist/ci
+      - name: Retain exact ZIP and checksum for external clean-machine testing
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: portable-candidate
+          path: dist/ci/*.zip*
+          if-no-files-found: error
+          retention-days: 14

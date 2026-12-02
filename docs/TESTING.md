@@ -23,10 +23,15 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 ## Critical Checks
 
 `npm run test:portable` runs Python 3.11+ archive allowlist, checksum, unsafe-path, overwrite-refusal
-and notice-inventory checks. Rust tests also cover executable-relative portable path resolution and
+and notice-inventory checks, manifest requirements, pinned supplement checksums and release-approval
+rejection of mismatched/incomplete evidence. Rust tests also cover executable-relative portable path resolution and
 invalid marker/data rejection. Extract local candidates to a private directory for GUI save/restart
 tests; verify that a separate working directory and preference override cannot redirect portable data.
 No clean-machine or license certification is implied by a successful local package build.
+The packaging step also verifies preservation of all non-manifest resource bytes on the normalized
+executable. `scripts/Test-Portable.ps1` requires a truthful clean-machine declaration and standard-user
+Windows 11 x64 execution; do not run it on a development workstation and present the report as clean.
+Candidate/draft workflow definitions and their runtime behavior require separate CI execution.
 
 - Catalog validation, literal matching, stable keys and combined filters.
 - Legacy/current preferences, malformed/future data and read-only behavior.

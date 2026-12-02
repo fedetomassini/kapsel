@@ -19,3 +19,10 @@ assets/apps/*.svg -text
 *.rs text eol=lf
 *.toml text eol=lf
 Cargo.lock text eol=lf
+*.py text eol=lf
+packaging/PORTABLE-README.txt text eol=lf
+packaging/kapsel.manifest text eol=lf
+# Supplementary license hashes refer to exact reviewed bytes, not platform line endings.
+packaging/licenses/upstream/* -text
+packaging/licenses/standard/* -text
+packaging/licenses/declarations/* -text

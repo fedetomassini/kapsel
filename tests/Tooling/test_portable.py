@@ -6,14 +6,105 @@ import tempfile
 import struct
 import unittest
 import zipfile
+import copy
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("portable", ROOT / "scripts/Package-Portable.py")
 portable = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(portable)
+RESOURCE_SPEC = importlib.util.spec_from_file_location("resources", ROOT / "scripts/windows_resources.py")
+resources = importlib.util.module_from_spec(RESOURCE_SPEC)
+RESOURCE_SPEC.loader.exec_module(resources)
+APPROVAL_SPEC = importlib.util.spec_from_file_location("approval", ROOT / "scripts/Verify-PortableRelease.py")
+approval = importlib.util.module_from_spec(APPROVAL_SPEC)
+APPROVAL_SPEC.loader.exec_module(approval)
 
 
 class PortableArchiveTests(unittest.TestCase):
+    def test_manifest_preserves_required_settings_and_rejects_admin_or_duplicates(self):
+        manifest = (ROOT / "packaging/kapsel.manifest").read_bytes()
+        resources.validate_manifest([(24, 1, 1033, manifest)])
+        for altered in [manifest.replace(b'asInvoker', b'requireAdministrator'),
+                        manifest.replace(b'PerMonitorV2', b'System'),
+                        manifest.replace(b'<longPathAware ', b'<wrongSetting ').replace(b'</longPathAware>', b'</wrongSetting>')]:
+            with self.assertRaises(ValueError):
+                resources.validate_manifest([(24, 1, 1033, altered)])
+        with self.assertRaises(ValueError):
+            resources.validate_manifest([(24, 1, 1033, manifest), (24, 1, 1033, manifest)])
+
+    def test_supplements_are_checksum_verified_and_cannot_escape_the_license_directory(self):
+        original_root = portable.ROOT
+        with tempfile.TemporaryDirectory(prefix="kapsel-supplements-") as directory:
+            portable.ROOT = Path(directory)
+            base = portable.ROOT / "packaging/licenses"
+            base.mkdir(parents=True)
+            (base / "license.txt").write_bytes(b"license fixture")
+            metadata = {"resolve": {"root": "kapsel"}, "packages": []}
+            supplement = {"files": [{"file": "license.txt", "sha256": "0" * 64, "packages": []}]}
+            try:
+                with self.assertRaises(ValueError):
+                    portable.collect_notices(metadata, supplement)
+                supplement["files"][0]["file"] = "../../outside.txt"
+                with self.assertRaises(ValueError):
+                    portable.collect_notices(metadata, supplement)
+            finally:
+                portable.ROOT = original_root
+
+    def test_release_gate_requires_exact_clean_machine_evidence_and_every_review(self):
+        audit = {
+            "version": "1.6.1", "source_commit": "c" * 40, "source_dirty": False,
+            "target": "x86_64-pc-windows-msvc", "executable_sha256": "e" * 64,
+            "missing_crate_notice_files": [], "license_reviews": [{"packages": ["example-1.0.0"]}],
+            "unknown_license_expressions": [],
+            "manifest": {"manifest_count": 1, "execution_level": "asInvoker",
+                         "dpi_awareness": "PerMonitorV2", "long_paths": True},
+        }
+        evidence = {
+            "schema": 1, "passed": True, "zip_sha256": "a" * 64,
+            "executable_sha256": "e" * 64, "version": "1.6.1",
+            "elevated": False, "clean_machine_declared": True, "windows_build": 26100,
+            "architecture": "x64", "product_type": 1,
+            "environment_description": "Fresh disposable Windows 11 VM test fixture",
+            "checks": ["checksum", "metadata", "CLI-no-writes", "system-only-PATH", "GUI-startup",
+                       "normal-close-save", "restart", "relocation", "portable-isolation"],
+            "loaded_modules": ["%WINDOWS%\\System32\\kernel32.dll"],
+        }
+        approved = {
+            "schema": 1, "version": "1.6.1", "source_commit": "c" * 40,
+            "zip_sha256": "a" * 64, "executable_sha256": "e" * 64,
+            "review": {"native_runtime": True, "artwork_redistribution": True,
+                       "compiler_runtime_licenses": True, "dependency_license_policy": True,
+                       "supplemental_license_packages": ["example-1.0.0"],
+                       "supplemental_license_evidence": {"example-1.0.0": {
+                           "source": "https://example.invalid/license",
+                           "decision": "Test fixture reviewed declaration, not a real release approval."
+                       }}},
+            "clean_machine_report": evidence,
+        }
+        approval.validate_approval(audit, approved, "a" * 64, "1.6.1")
+        invalid = []
+        for key, value in [("zip_sha256", "b" * 64), ("passed", False), ("elevated", True),
+                           ("elevated", 0), ("clean_machine_declared", False), ("checks", [])]:
+            candidate = copy.deepcopy(approved)
+            candidate["clean_machine_report"][key] = value
+            invalid.append(candidate)
+        candidate = copy.deepcopy(approved)
+        candidate["review"]["supplemental_license_packages"] = []
+        invalid.append(candidate)
+        candidate = copy.deepcopy(approved)
+        candidate["review"]["native_runtime"] = False
+        invalid.append(candidate)
+        for candidate in invalid:
+            with self.assertRaises(ValueError):
+                approval.validate_approval(audit, candidate, "a" * 64, "1.6.1")
+        for key, value in [("source_dirty", True), ("target", "x86_64-pc-windows-gnu"),
+                           ("missing_crate_notice_files", ["missing"]), ("manifest", {}),
+                           ("unknown_license_expressions", ["GPL-3.0-only"])]:
+            candidate = copy.deepcopy(audit)
+            candidate[key] = value
+            with self.assertRaises(ValueError):
+                approval.validate_approval(candidate, approved, "a" * 64, "1.6.1")
+
     def test_pe_imports_use_section_addresses_and_reject_wrong_architecture(self):
         data = bytearray(0x400)
         data[:2] = b"MZ"

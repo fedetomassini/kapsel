@@ -1,0 +1,12 @@
+{
+  "name": "hexf-parse",
+  "version": "0.2.1",
+  "declared_license": "CC0-1.0",
+  "selected_license": "CC0-1.0",
+  "authors_as_published": [
+    "Kang Seonghoon <public+rust@mearie.org>"
+  ],
+  "package_sha256": "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df",
+  "repository": "https://github.com/lifthrasiir/hexf",
+  "note": "Attribution comes from the published package metadata; no copyright dates or upstream permission statements have been invented."
+}

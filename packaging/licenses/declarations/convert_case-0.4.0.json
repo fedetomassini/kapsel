@@ -1,0 +1,12 @@
+{
+  "name": "convert_case",
+  "version": "0.4.0",
+  "declared_license": "MIT",
+  "selected_license": "MIT",
+  "authors_as_published": [
+    "David Purdum <purdum41@gmail.com>"
+  ],
+  "package_sha256": "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e",
+  "repository": "https://github.com/rutrum/convert-case",
+  "note": "Attribution comes from the published package metadata; no copyright dates or upstream permission statements have been invented."
+}

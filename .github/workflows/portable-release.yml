@@ -1,0 +1,80 @@
+name: Draft portable release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Approved product version (for example 1.6.1)
+        required: true
+        type: string
+      candidate_run:
+        description: Successful Portable candidate workflow run ID from main
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Validate source workflow
+        id: source
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$' -or $env:CANDIDATE_RUN -notmatch '^\d+$') {
+            throw 'Invalid version or run ID.'
+          }
+          $run = gh api "repos/$env:REPOSITORY/actions/runs/$env:CANDIDATE_RUN" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.name -cne 'Portable candidate' -or
+              $run.path -cne '.github/workflows/portable-candidate.yml' -or
+              $run.conclusion -cne 'success' -or $run.head_branch -cne 'main' -or
+              $run.event -cne 'workflow_dispatch' -or $run.head_sha -notmatch '^[a-f0-9]{40}$') {
+            throw 'Expected a successful trusted candidate workflow from main.'
+          }
+          git merge-base --is-ancestor $run.head_sha HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate source is not in main history.' }
+          "commit=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: portable-candidate
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+          path: dist/approved
+      - name: Require exact reviewed approval and clean-machine evidence
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          python scripts/Verify-PortableRelease.py --directory dist/approved --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --approval ".github/release-approvals/$env:VERSION.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Release approval failed.' }
+      - name: Create a draft only; never publish automatically
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        shell: pwsh
+        run: |
+          gh release view "v$env:VERSION" --repo "$env:REPOSITORY" 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'Refusing to overwrite an existing release.' }
+          $tags = @(git ls-remote origin "refs/tags/v$env:VERSION" "refs/tags/v$env:VERSION^{}")
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing tags.' }
+          if ($tags.Count -gt 0) {
+            $resolved = ($tags[-1] -split '\s+')[0]
+            if ($resolved -cne $env:SOURCE_COMMIT) { throw 'Existing tag points to different source.' }
+          }
+          $zip = @(Get-ChildItem dist/approved -Filter '*.zip' -File)
+          if ($zip.Count -ne 1) { throw 'Expected exactly one approved ZIP.' }
+          $files = @($zip[0].FullName, ($zip[0].FullName + '.sha256'))
+          Copy-Item -LiteralPath ".github/release-approvals/$env:VERSION.json" -Destination dist/approved/RELEASE-APPROVAL.json
+          $files += (Resolve-Path dist/approved/RELEASE-APPROVAL.json).Path
+          gh release create "v$env:VERSION" @files --repo "$env:REPOSITORY" --draft --target "$env:SOURCE_COMMIT" --title "Kapsel $env:VERSION portable (unsigned)" --notes-file packaging/RELEASE-NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }

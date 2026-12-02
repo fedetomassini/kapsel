@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import shutil
+import tempfile
 import tomllib
 import zipfile
 
@@ -20,6 +22,31 @@ SYSTEM_DLLS = {
     "ucrtbase.dll", "shcore.dll", "shlwapi.dll", "version.dll", "winmm.dll",
 }
 NOTICE_NAME = re.compile(r"^(licen[cs]e|copying|notice|copyright)(?:[._-].*)?$", re.I)
+# Reviewed package-level choices; an unfamiliar expression must not become release-approved
+# merely because a file named LICENSE happens to exist.
+LICENSE_CHOICES = {
+    "MIT": "MIT", "Apache-2.0": "Apache-2.0", "Unicode-3.0": "Unicode-3.0",
+    "BSD-3-Clause": "BSD-3-Clause", "BSD-2-Clause": "BSD-2-Clause",
+    "Zlib": "Zlib", "ISC": "ISC", "0BSD": "0BSD", "CC0-1.0": "CC0-1.0",
+    "MIT OR Apache-2.0": "MIT", "Apache-2.0 OR MIT": "MIT", "MIT/Apache-2.0": "MIT",
+    "Apache-2.0/MIT": "MIT", "Apache-2.0 / MIT": "MIT", "MIT / Apache-2.0": "MIT",
+    "Unlicense OR MIT": "MIT", "Unlicense/MIT": "MIT",
+    "MIT OR Apache-2.0 OR Zlib": "MIT", "Zlib OR Apache-2.0 OR MIT": "MIT",
+    "MIT OR Zlib OR Apache-2.0": "MIT", "Apache-2.0 OR ISC OR MIT": "MIT",
+    "BSD-3-Clause OR Apache-2.0": "BSD-3-Clause",
+    "BSD-2-Clause OR Apache-2.0 OR MIT": "MIT", "0BSD OR MIT OR Apache-2.0": "MIT",
+    "CC0-1.0 OR MIT-0 OR Apache-2.0": "CC0-1.0", "CC0-1.0 OR Apache-2.0": "CC0-1.0",
+    "Apache-2.0 OR BSL-1.0": "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception": "Apache-2.0 WITH LLVM-exception",
+    "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT": "MIT",
+    "(MIT OR Apache-2.0) AND Unicode-3.0": "MIT AND Unicode-3.0",
+    "(Apache-2.0 OR MIT) AND BSD-3-Clause": "MIT AND BSD-3-Clause",
+    "Apache-2.0 AND ISC": "Apache-2.0 AND ISC",
+}
+LICENSE_OVERRIDES = {
+    "mac-0.1.1": "Apache-2.0",
+    "winapi-x86_64-pc-windows-gnu-0.4.0": "Apache-2.0",
+}
 
 
 def command(*args):
@@ -102,10 +129,26 @@ def write_archive(output, name, files):
     return digest
 
 
-def collect_notices(metadata):
+def collect_notices(metadata, supplements=None):
     files = {}
     inventory = []
     missing = []
+    supplements = supplements or {"files": []}
+    supplemental = {}
+    for entry in supplements["files"]:
+        relative = entry["file"]
+        base = (ROOT / "packaging/licenses").resolve()
+        candidate = base / relative
+        path = candidate.resolve()
+        if not path.is_relative_to(base) or candidate.is_symlink():
+            raise ValueError("Unsafe supplementary license path")
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() != entry["sha256"]:
+            raise ValueError(f"Supplementary license checksum mismatch: {relative}")
+        destination = f"licenses/supplemental/{relative}"
+        files[destination] = content
+        for identity in entry["packages"]:
+            supplemental.setdefault(identity, []).append(destination)
     root_id = metadata["resolve"]["root"]
     for package in sorted(metadata["packages"], key=lambda p: (p["name"], p["version"])):
         if package["id"] == root_id:
@@ -124,14 +167,18 @@ def collect_notices(metadata):
                 raise ValueError(f"Oversized notice: {identity}/{relative}")
             files[destination] = content
             notices.append(relative)
-        if not notices:
+        if not notices and identity not in supplemental:
             missing.append(identity)
         inventory.append({
             "name": package["name"], "version": package["version"],
             "license": package["license"], "source": package["source"],
+            "selected_license": LICENSE_OVERRIDES.get(identity, LICENSE_CHOICES.get(package["license"])),
             "repository": package["repository"], "notice_files": notices,
+            "supplementary_notice_files": supplemental.get(identity, []),
         })
     files["licenses/dependencies.json"] = (json.dumps(inventory, indent=2) + "\n").encode()
+    if supplements["files"]:
+        files["licenses/supplemental/provenance.json"] = (json.dumps(supplements, indent=2) + "\n").encode()
     return files, missing
 
 
@@ -152,7 +199,7 @@ def main():
         raise ValueError("Cargo/npm version mismatch")
     if os.environ.get("CARGO_BUILD_TARGET", host) != host:
         parser.error("Cross-compilation is not supported by this candidate packager")
-    messages = command("cargo", "build", "--locked", "--release", "--bin", "kapsel",
+    messages = command("cargo", "build", "--locked", "--release", "--target", host, "--bin", "kapsel",
                        "--message-format=json-render-diagnostics")
     artifacts = [json.loads(line) for line in messages.splitlines() if line.startswith("{")]
     binaries = [entry for entry in artifacts
@@ -164,17 +211,31 @@ def main():
     if artifact["profile"]["debug_assertions"] or artifact["profile"]["opt_level"] == "0":
         raise ValueError("Refusing a non-optimized/debug-assertion product executable")
     binary = Path(artifact["executable"])
-    reported_version = command(str(binary), "--version").strip()
-    if reported_version != f"Kapsel {version}":
-        raise ValueError("Compiled executable version does not match the source version")
-    imports = pe_imports(binary)
+    from windows_resources import normalize_manifest
+    with tempfile.TemporaryDirectory(prefix="kapsel-package-") as staging:
+        staged_binary = Path(staging) / "kapsel.exe"
+        shutil.copyfile(binary, staged_binary)
+        manifest_report = normalize_manifest(staged_binary, (ROOT / "packaging/kapsel.manifest").read_bytes())
+        reported_version = command(str(staged_binary), "--version").strip()
+        if reported_version != f"Kapsel {version}":
+            raise ValueError("Compiled executable version does not match the source version")
+        imports = pe_imports(staged_binary)
+        executable_bytes = staged_binary.read_bytes()
     unknown = [name for name in imports if name not in SYSTEM_DLLS and not name.startswith(("api-ms-win-", "ext-ms-win-"))]
     if unknown:
         raise ValueError(f"Unresolved non-system DLLs (never copy from arbitrary PATH directories): {unknown}")
     metadata = json.loads(command("cargo", "metadata", "--locked", "--offline", "--format-version", "1", "--filter-platform", host))
-    files, missing = collect_notices(metadata)
+    supplements = json.loads((ROOT / "packaging/licenses/supplements.json").read_text(encoding="utf-8"))
+    files, missing = collect_notices(metadata, supplements)
+    sysroot = Path(command("rustc", "--print", "sysroot").strip())
+    rust_notices = sysroot / "share/doc/rust"
+    for name in ["COPYRIGHT-library.html", "COPYRIGHT.html"]:
+        files[f"licenses/rust/{name}"] = (rust_notices / name).read_bytes()
+    for license_file in sorted((rust_notices / "licenses").glob("*.txt")):
+        files[f"licenses/rust/licenses/{license_file.name}"] = license_file.read_bytes()
+    files["licenses/rust/toolchain.txt"] = command("rustc", "-vV").encode()
     files.update({
-        "kapsel.exe": binary.read_bytes(),
+        "kapsel.exe": executable_bytes,
         "kapsel.portable": b"",
         "LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
         "README.txt": (ROOT / "packaging/PORTABLE-README.txt").read_bytes(),
@@ -189,22 +250,31 @@ def main():
         "source_dirty": bool(command("git", "status", "--porcelain").strip()),
         "executable_sha256": hashlib.sha256(files["kapsel.exe"]).hexdigest(),
         "direct_imports": imports,
+        "manifest": manifest_report,
         "missing_crate_notice_files": missing,
+        "license_reviews": supplements.get("review_required", []),
+        "unknown_license_expressions": sorted({
+            package["license"] or "UNDECLARED" for package in metadata["packages"]
+            if package["id"] != metadata["resolve"]["root"] and package["license"] not in LICENSE_CHOICES
+        }),
         "unverified": [
             "Clean Windows 11 x64 startup without a development toolchain",
             "Transitive and dynamically loaded native DLL requirements",
             "Dependency license obligations, native bundled components and artwork redistribution review",
-            "Rust standard library and compiler runtime notices",
-            "Windows application manifest/resource validation (existing duplicate-manifest linker warning)",
+            "Compiler-runtime/native licensing review beyond collected Rust notices",
             "Authenticode is not applied; SmartScreen/enterprise policy may block execution",
         ],
     }
     files["PACKAGE-AUDIT.json"] = (json.dumps(report, indent=2) + "\n").encode()
     name = f"kapsel-{version}-windows-x64-{host.rsplit('-', 1)[1]}-portable-candidate"
     output = args.output.resolve() / f"{name}.zip"
-    digest = write_archive(output, name, files)
+    # Keep extracted paths short; the ZIP filename already carries target/toolchain/status.
+    digest = write_archive(output, f"kapsel-{version}", files)
     print(json.dumps({"zip": str(output), "sha256": digest, "entries": len(files),
-                      "missing_crate_notices": len(missing), "status": report["status"]}, indent=2))
+                      "missing_crate_notices": len(missing),
+                      "license_reviews": report["license_reviews"],
+                      "unknown_license_expressions": report["unknown_license_expressions"],
+                      "manifest": manifest_report, "status": report["status"]}, indent=2))
 
 
 if __name__ == "__main__":
