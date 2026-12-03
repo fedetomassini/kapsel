@@ -3,6 +3,43 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.5 - 2026-12-03
+
+### Activity
+
+- Redesign the Activity panel with labeled semantic colors for running, completed, no changes,
+  already installed, restart required and failed outcomes. stderr contents alone never determine failure.
+- Retain the original application, action, provider and command independently of catalog selection;
+  show elapsed time and the numeric exit code separately from the result explanation.
+- Add expandable/compact layouts that keep the catalog toolbar accessible, including at minimum size.
+- Separate Summary, Output (stdout) and Diagnostics (stderr), with monospace text and scrolling
+  on both axes. Explicitly distinguish loading, empty output, unreadable logs and truncated previews.
+- Add Reload, Copy command, Copy preview and Copy log path actions. Copy only loaded log text,
+  never empty/error/truncation messages; preserve the read-only 64 KiB limit and stale-read protection.
+- Color log-cleanup notices and destructive confirmation, and allow dismissing inactive notices
+  without deleting files or changing the package operation result.
+- Extend injected-provider regression checks for original-provider metadata, obsolete reads,
+  long/missing output and runner failures. Real providers are not invoked during these checks.
+
+### Release Automation and Tooling
+
+- Extend the main-only portable release workflow with opt-in public publication, exact-tag
+  confirmation and same-version concurrency control; draft creation remains the default.
+- Recheck approval, draft source, existing tag and complete remote asset set. Download and hash-check
+  the uploaded ZIP, checksum and approval record before publishing the verified release by ID.
+- Allow resuming a matching draft without overwriting assets or already-published releases.
+- Add publication regressions for rejected approvals, changed remote bytes, incomplete uploads/
+  downloads and mismatched tags/source. Document the candidate/review/publication procedure.
+- Generate GitHub Release notes from the exact candidate source's versioned changelog entry,
+  followed by portable-use instructions; reject missing or ambiguous version entries.
+- Add `npm run clean:dist` to remove generated distribution files without an extra dependency.
+
+Versions in Cargo/npm are synchronized at **1.6.5**; the Windows numeric file version is **1.6.5.0**.
+No preference schema, catalog key or provider execution policy changes. Activity still shows the latest
+operation in the current session, not persistent history or live output. Signing remains optional.
+Publication automation does not constitute release approval: exact-artifact licensing/runtime/artwork
+reviews and clean Windows evidence are still required. This entry does not announce a published binary.
+
 ## 1.6.1 - 2026-12-02
 
 ### Portable Candidate Packaging
@@ -27,8 +64,9 @@ Dates identify source milestones in UTC; they do not announce a downloadable bin
 Candidates remain unsigned and are not approved for public redistribution. Exceptional license
 notices, native/compiler/artwork review and clean Windows validation remain pending. The original GNU
 linker warning is not suppressed; the packaged manifest is independently normalized and verified.
-The new production workflows still require execution on GitHub. No installer, downloadable binary
-release or package publication is announced here.
+The MSVC candidate workflow subsequently ran successfully on GitHub; a negative draft-release test
+correctly refused missing approval. Positive release publication remained untested and unapproved.
+No installer, downloadable binary release or package publication is announced here.
 
 ## 1.6.0 - 2026-12-01
 

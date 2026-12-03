@@ -14,7 +14,7 @@ def run(*command):
     return result.stdout
 
 
-def publish(directory, approval, version, source_commit, repository):
+def publish(directory, approval, version, source_commit, repository, notes):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("Expected a stable semantic product version")
     if not re.fullmatch(r"[a-f0-9]{40}", source_commit):
@@ -36,10 +36,12 @@ def publish(directory, approval, version, source_commit, repository):
     }
     tag = f"v{version}"
     release = json.loads(run("gh", "release", "view", tag, "--repo", repository,
-                             "--json", "databaseId,isDraft,tagName,targetCommitish,assets"))
+                             "--json", "databaseId,isDraft,tagName,targetCommitish,assets,body"))
     if (release["isDraft"] is not True or release["tagName"] != tag
             or release["targetCommitish"] != source_commit):
         raise ValueError("Expected an unpublished draft targeting the exact approved source")
+    if release["body"].replace("\r\n", "\n").strip() != notes.read_text(encoding="utf-8").strip():
+        raise ValueError("Draft notes differ from the candidate's versioned changelog and instructions")
     assets = release["assets"]
     if len(assets) != len(expected) or {asset["name"] for asset in assets} != set(expected):
         raise ValueError("Draft assets differ from the approved release file set")
@@ -80,8 +82,9 @@ def main():
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--repository", required=True)
+    parser.add_argument("--notes", type=Path, required=True)
     args = parser.parse_args()
-    publish(args.directory, args.approval, args.version, args.source_commit, args.repository)
+    publish(args.directory, args.approval, args.version, args.source_commit, args.repository, args.notes)
 
 
 if __name__ == "__main__":

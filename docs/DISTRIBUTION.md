@@ -4,7 +4,7 @@
 
 Lack of a code-signing certificate does not prevent building or distributing a Windows executable.
 Unsigned production builds are permitted; signing is optional future work, not a release prerequisite.
-Local candidate packaging and manual, approval-gated draft-release workflows are available.
+Local candidate packaging and manually dispatched, approval-gated draft/publication workflows are available.
 No installer is provided. A workflow definition does not mean that a binary release is approved.
 
 From a configured Windows Rust/SDK environment:
@@ -107,6 +107,8 @@ source commit, ZIP/EXE hashes, clean-machine evidence and explicit licensing/run
 It creates a draft with the unchanged ZIP, checksum and approval record by default. To automate public
 publication, select **publish** and confirm the exact `v<version>` tag. The workflow downloads the
 uploaded assets again and compares every byte hash with the approved files before publishing.
+The release body includes only the selected version's dated changelog entry and portable instructions,
+both read from the exact candidate source commit rather than a later working tree.
 An existing draft can be resumed with the same inputs; its source, tag and complete asset set must
 match exactly. Published releases and mismatched drafts are refused, never overwritten.
 Do not create a passing approval merely to bypass unresolved checks.
@@ -118,7 +120,7 @@ The equivalent commands (GitHub CLI with repository access required) are:
 ```powershell
 gh workflow run portable-candidate.yml --ref main
 # After testing and merging the exact approval record; replace the example run ID:
-gh workflow run portable-release.yml --ref main -f version=1.6.1 -f candidate_run=123456789 -F publish=true -f confirmation=v1.6.1
+gh workflow run portable-release.yml --ref main -f version=1.6.5 -f candidate_run=123456789 -F publish=true -f confirmation=v1.6.5
 ```
 
 Omit `publish` and `confirmation` to prepare a draft only. Candidate and publication are separate

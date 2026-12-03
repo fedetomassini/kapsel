@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Approved product version (for example 1.6.1)
+        description: Approved product version (for example 1.6.5)
         required: true
         type: string
       candidate_run:
@@ -16,7 +16,7 @@ on:
         default: false
         type: boolean
       confirmation:
-        description: For publication, type the exact tag (for example v1.6.1)
+        description: For publication, type the exact tag (for example v1.6.5)
         required: false
         type: string
 concurrency:
@@ -75,6 +75,8 @@ jobs:
         run: |
           python scripts/Verify-PortableRelease.py --directory dist/approved --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --approval ".github/release-approvals/$env:VERSION.json"
           if ($LASTEXITCODE -ne 0) { throw 'Release approval failed.' }
+          python scripts/Release-Notes.py --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --output dist/release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Versioned release notes generation failed.' }
       - name: Stage reviewed release assets in a draft
         env:
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
@@ -97,7 +99,7 @@ jobs:
           $files = @($zip[0].FullName, ($zip[0].FullName + '.sha256'))
           Copy-Item -LiteralPath ".github/release-approvals/$env:VERSION.json" -Destination dist/approved/RELEASE-APPROVAL.json
           $files += (Resolve-Path dist/approved/RELEASE-APPROVAL.json).Path
-          gh release create "v$env:VERSION" @files --repo "$env:REPOSITORY" --draft --target "$env:SOURCE_COMMIT" --title "Kapsel $env:VERSION portable (unsigned)" --notes-file packaging/RELEASE-NOTES.md
+          gh release create "v$env:VERSION" @files --repo "$env:REPOSITORY" --draft --target "$env:SOURCE_COMMIT" --title "Kapsel $env:VERSION portable (unsigned)" --notes-file dist/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
       - name: Verify uploaded bytes and publish the approved draft
         if: inputs.publish
@@ -105,5 +107,5 @@ jobs:
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
         shell: pwsh
         run: |
-          python scripts/Publish-PortableRelease.py --directory dist/approved --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --repository "$env:REPOSITORY" --approval ".github/release-approvals/$env:VERSION.json"
+          python scripts/Publish-PortableRelease.py --directory dist/approved --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --repository "$env:REPOSITORY" --approval ".github/release-approvals/$env:VERSION.json" --notes dist/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Publication failed; inspect the draft before retrying.' }

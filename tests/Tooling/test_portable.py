@@ -23,9 +23,24 @@ APPROVAL_SPEC.loader.exec_module(approval)
 PUBLISH_SPEC = importlib.util.spec_from_file_location("publish", ROOT / "scripts/Publish-PortableRelease.py")
 publication = importlib.util.module_from_spec(PUBLISH_SPEC)
 PUBLISH_SPEC.loader.exec_module(publication)
+NOTES_SPEC = importlib.util.spec_from_file_location("notes", ROOT / "scripts/Release-Notes.py")
+notes = importlib.util.module_from_spec(NOTES_SPEC)
+NOTES_SPEC.loader.exec_module(notes)
 
 
 class PortableArchiveTests(unittest.TestCase):
+    def test_release_notes_select_only_the_requested_dated_version_and_refuse_ambiguity(self):
+        changelog = ("# Changelog\n\n## 1.6.5 - 2026-12-03\n\n### Activity\n\nNew activity.\n\n"
+                     "## 1.6.1 - 2026-12-02\n\nOld packaging.\n")
+        entry = notes.changelog_entry(changelog, "1.6.5")
+        self.assertIn("New activity.", entry)
+        self.assertNotIn("Old packaging.", entry)
+        self.assertNotIn("1.6.1", entry)
+        for text, version in [(changelog, "1.6.4"), (changelog + changelog, "1.6.5"),
+                              (changelog.replace(" - 2026-12-03", ""), "1.6.5")]:
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                notes.changelog_entry(text, version)
+
     def test_publication_requires_approval_matching_remote_bytes_and_unpublished_source(self):
         with tempfile.TemporaryDirectory(prefix="kapsel-publication-") as directory:
             base = Path(directory)
@@ -33,19 +48,25 @@ class PortableArchiveTests(unittest.TestCase):
             (base / "candidate.zip.sha256").write_bytes(b"checksum fixture")
             record = base / "approval.json"
             record.write_bytes(b"approval fixture")
+            release_notes = base / "notes.md"
+            release_notes.write_text("Versioned changelog fixture.\n", encoding="utf-8")
             files = {"candidate.zip": b"archive fixture",
                      "candidate.zip.sha256": b"checksum fixture",
                      "RELEASE-APPROVAL.json": b"approval fixture"}
             original = {"databaseId": 17, "isDraft": True, "tagName": "v1.6.1",
+                        "body": "Versioned changelog fixture.\r\n",
                         "targetCommitish": "c" * 40,
                         "assets": [{"name": name, "state": "uploaded"} for name in files]}
             for scenario in ["valid", "valid-annotated-tag", "approval-failed", "published", "wrong-source", "wrong-tag",
                              "missing-asset", "extra-asset", "incomplete-upload",
-                             "wrong-existing-tag", "wrong-bytes", "wrong-checksum", "wrong-approval", "missing-download"]:
+                             "wrong-existing-tag", "wrong-bytes", "wrong-checksum", "wrong-approval", "missing-download",
+                             "wrong-notes"]:
                 release = copy.deepcopy(original)
                 calls = []
                 if scenario == "published":
                     release["isDraft"] = False
+                if scenario == "wrong-notes":
+                    release["body"] = "Changelog from a different release."
                 if scenario == "wrong-source":
                     release["targetCommitish"] = "d" * 40
                 if scenario == "wrong-tag":
@@ -87,11 +108,11 @@ class PortableArchiveTests(unittest.TestCase):
 
                 with self.subTest(scenario=scenario), mock.patch.object(publication, "run", side_effect=remote):
                     if scenario in {"valid", "valid-annotated-tag"}:
-                        publication.publish(base, record, "1.6.1", "c" * 40, "owner/project")
+                        publication.publish(base, record, "1.6.1", "c" * 40, "owner/project", release_notes)
                         self.assertEqual(sum(command[:2] == ("gh", "api") for command in calls), 1)
                     else:
                         with self.assertRaises(ValueError):
-                            publication.publish(base, record, "1.6.1", "c" * 40, "owner/project")
+                            publication.publish(base, record, "1.6.1", "c" * 40, "owner/project", release_notes)
                         self.assertFalse(any(command[:2] == ("gh", "api") for command in calls),
                                          "A rejected draft must never be published")
 
