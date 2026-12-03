@@ -7,6 +7,8 @@ import struct
 import unittest
 import zipfile
 import copy
+import json
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("portable", ROOT / "scripts/Package-Portable.py")
@@ -18,9 +20,81 @@ RESOURCE_SPEC.loader.exec_module(resources)
 APPROVAL_SPEC = importlib.util.spec_from_file_location("approval", ROOT / "scripts/Verify-PortableRelease.py")
 approval = importlib.util.module_from_spec(APPROVAL_SPEC)
 APPROVAL_SPEC.loader.exec_module(approval)
+PUBLISH_SPEC = importlib.util.spec_from_file_location("publish", ROOT / "scripts/Publish-PortableRelease.py")
+publication = importlib.util.module_from_spec(PUBLISH_SPEC)
+PUBLISH_SPEC.loader.exec_module(publication)
 
 
 class PortableArchiveTests(unittest.TestCase):
+    def test_publication_requires_approval_matching_remote_bytes_and_unpublished_source(self):
+        with tempfile.TemporaryDirectory(prefix="kapsel-publication-") as directory:
+            base = Path(directory)
+            (base / "candidate.zip").write_bytes(b"archive fixture")
+            (base / "candidate.zip.sha256").write_bytes(b"checksum fixture")
+            record = base / "approval.json"
+            record.write_bytes(b"approval fixture")
+            files = {"candidate.zip": b"archive fixture",
+                     "candidate.zip.sha256": b"checksum fixture",
+                     "RELEASE-APPROVAL.json": b"approval fixture"}
+            original = {"databaseId": 17, "isDraft": True, "tagName": "v1.6.1",
+                        "targetCommitish": "c" * 40,
+                        "assets": [{"name": name, "state": "uploaded"} for name in files]}
+            for scenario in ["valid", "valid-annotated-tag", "approval-failed", "published", "wrong-source", "wrong-tag",
+                             "missing-asset", "extra-asset", "incomplete-upload",
+                             "wrong-existing-tag", "wrong-bytes", "wrong-checksum", "wrong-approval", "missing-download"]:
+                release = copy.deepcopy(original)
+                calls = []
+                if scenario == "published":
+                    release["isDraft"] = False
+                if scenario == "wrong-source":
+                    release["targetCommitish"] = "d" * 40
+                if scenario == "wrong-tag":
+                    release["tagName"] = "v1.6.2"
+                if scenario == "missing-asset":
+                    release["assets"].pop()
+                if scenario == "extra-asset":
+                    release["assets"].append({"name": "unreviewed.exe", "state": "uploaded"})
+                if scenario == "incomplete-upload":
+                    release["assets"][0]["state"] = "new"
+
+                def remote(*command):
+                    calls.append(command)
+                    if "Verify-PortableRelease.py" in command[1]:
+                        if scenario == "approval-failed":
+                            raise ValueError("Approval refused")
+                        return ""
+                    if command[:3] == ("gh", "release", "view"):
+                        return json.dumps(release)
+                    if command[:2] == ("git", "ls-remote"):
+                        if scenario == "valid-annotated-tag":
+                            return f"{'a' * 40}\trefs/tags/v1.6.1\n{'c' * 40}\trefs/tags/v1.6.1^{{}}\n"
+                        return f"{'d' * 40}\trefs/tags/v1.6.1\n" if scenario == "wrong-existing-tag" else ""
+                    if command[:3] == ("gh", "release", "download"):
+                        destination = Path(command[command.index("--dir") + 1])
+                        for name, data in files.items():
+                            if scenario == "missing-download" and name == "RELEASE-APPROVAL.json":
+                                continue
+                            altered = {"wrong-bytes": "candidate.zip",
+                                       "wrong-checksum": "candidate.zip.sha256",
+                                       "wrong-approval": "RELEASE-APPROVAL.json"}.get(scenario)
+                            (destination / name).write_bytes(b"tampered" if name == altered else data)
+                        return ""
+                    self.assertEqual(command[:4], ("gh", "api", "--method", "PATCH"))
+                    self.assertIn("repos/owner/project/releases/17", command)
+                    self.assertIn("draft=false", command)
+                    return json.dumps({"draft": False, "tag_name": "v1.6.1",
+                                       "html_url": "https://example.invalid/release"})
+
+                with self.subTest(scenario=scenario), mock.patch.object(publication, "run", side_effect=remote):
+                    if scenario in {"valid", "valid-annotated-tag"}:
+                        publication.publish(base, record, "1.6.1", "c" * 40, "owner/project")
+                        self.assertEqual(sum(command[:2] == ("gh", "api") for command in calls), 1)
+                    else:
+                        with self.assertRaises(ValueError):
+                            publication.publish(base, record, "1.6.1", "c" * 40, "owner/project")
+                        self.assertFalse(any(command[:2] == ("gh", "api") for command in calls),
+                                         "A rejected draft must never be published")
+
     def test_manifest_preserves_required_settings_and_rejects_admin_or_duplicates(self):
         manifest = (ROOT / "packaging/kapsel.manifest").read_bytes()
         resources.validate_manifest([(24, 1, 1033, manifest)])

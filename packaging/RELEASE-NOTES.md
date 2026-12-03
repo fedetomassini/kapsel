@@ -7,9 +7,6 @@ The adjacent `.zip.sha256` verifies archive integrity against a trusted referenc
 identity. SmartScreen or enterprise policy may block an unsigned executable; do not disable
 security protections to run it.
 
-Third-party notices and source/license provenance are included. The draft was gated on a reviewed
+Third-party notices and source/license provenance are included. Release preparation is gated on a reviewed
 approval for the exact ZIP and clean-machine evidence. This is not a claim of exhaustive
 provider, accessibility or multi-DPI certification. No installer or automatic updater is included.
-
-**Maintainer:** review the artifact, evidence, changelog and candidate filename before publishing
-this draft. Publication is a separate manual action; remove this maintainer note when ready.

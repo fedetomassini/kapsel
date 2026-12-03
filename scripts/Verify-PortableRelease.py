@@ -1,4 +1,4 @@
-"""Verify a candidate against explicit, maintainer-reviewed approval before drafting a release."""
+"""Verify a candidate against explicit, maintainer-reviewed approval before release preparation."""
 import argparse
 import hashlib
 import json
