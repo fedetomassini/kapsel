@@ -1,4 +1,4 @@
-name: Draft portable release
+name: Portable release
 on:
   workflow_dispatch:
     inputs:
@@ -10,10 +10,22 @@ on:
         description: Successful Portable candidate workflow run ID from main
         required: true
         type: string
+      publish:
+        description: Publish publicly after verification (otherwise create a draft only)
+        required: true
+        default: false
+        type: boolean
+      confirmation:
+        description: For publication, type the exact tag (for example v1.6.1)
+        required: false
+        type: string
+concurrency:
+  group: portable-release-${{ inputs.version }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
-  draft:
+  release:
     if: github.ref == 'refs/heads/main'
     runs-on: windows-2025
     timeout-minutes: 15
@@ -25,6 +37,8 @@ jobs:
       VERSION: ${{ inputs.version }}
       CANDIDATE_RUN: ${{ inputs.candidate_run }}
       REPOSITORY: ${{ github.repository }}
+      PUBLISH: ${{ inputs.publish }}
+      CONFIRMATION: ${{ inputs.confirmation }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,6 +49,9 @@ jobs:
         run: |
           if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$' -or $env:CANDIDATE_RUN -notmatch '^\d+$') {
             throw 'Invalid version or run ID.'
+          }
+          if ($env:PUBLISH -eq 'true' -and $env:CONFIRMATION -cne "v$env:VERSION") {
+            throw 'Publication requires confirmation of the exact release tag.'
           }
           $run = gh api "repos/$env:REPOSITORY/actions/runs/$env:CANDIDATE_RUN" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $run.name -cne 'Portable candidate' -or
@@ -58,13 +75,17 @@ jobs:
         run: |
           python scripts/Verify-PortableRelease.py --directory dist/approved --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --approval ".github/release-approvals/$env:VERSION.json"
           if ($LASTEXITCODE -ne 0) { throw 'Release approval failed.' }
-      - name: Create a draft only; never publish automatically
+      - name: Stage reviewed release assets in a draft
         env:
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
         shell: pwsh
         run: |
           gh release view "v$env:VERSION" --repo "$env:REPOSITORY" 2>$null
-          if ($LASTEXITCODE -eq 0) { throw 'Refusing to overwrite an existing release.' }
+          if ($LASTEXITCODE -eq 0) {
+            if ($env:PUBLISH -ne 'true') { throw 'Refusing to overwrite an existing release.' }
+            # Publication can resume an existing draft, but only after exact remote asset verification.
+            exit 0
+          }
           $tags = @(git ls-remote origin "refs/tags/v$env:VERSION" "refs/tags/v$env:VERSION^{}")
           if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing tags.' }
           if ($tags.Count -gt 0) {
@@ -78,3 +99,11 @@ jobs:
           $files += (Resolve-Path dist/approved/RELEASE-APPROVAL.json).Path
           gh release create "v$env:VERSION" @files --repo "$env:REPOSITORY" --draft --target "$env:SOURCE_COMMIT" --title "Kapsel $env:VERSION portable (unsigned)" --notes-file packaging/RELEASE-NOTES.md
           if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
+      - name: Verify uploaded bytes and publish the approved draft
+        if: inputs.publish
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        shell: pwsh
+        run: |
+          python scripts/Publish-PortableRelease.py --directory dist/approved --version "$env:VERSION" --source-commit "$env:SOURCE_COMMIT" --repository "$env:REPOSITORY" --approval ".github/release-approvals/$env:VERSION.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Publication failed; inspect the draft before retrying.' }

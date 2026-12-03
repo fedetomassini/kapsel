@@ -102,11 +102,34 @@ The script does not install/enable Sandbox, change host virtualization or disabl
 ### Draft and publication
 
 Commit a reviewed [approval record](../.github/release-approvals/README.md) for the exact tested ZIP.
-The manually dispatched **Draft portable release** workflow verifies version, trusted candidate-run
+The manually dispatched **Portable release** workflow verifies version, trusted candidate-run
 source commit, ZIP/EXE hashes, clean-machine evidence and explicit licensing/runtime/artwork reviews.
-It creates a draft with the unchanged ZIP, checksum and approval record. It never publishes
-automatically or overwrites an existing release; a maintainer must separately review and publish.
+It creates a draft with the unchanged ZIP, checksum and approval record by default. To automate public
+publication, select **publish** and confirm the exact `v<version>` tag. The workflow downloads the
+uploaded assets again and compares every byte hash with the approved files before publishing.
+An existing draft can be resumed with the same inputs; its source, tag and complete asset set must
+match exactly. Published releases and mismatched drafts are refused, never overwritten.
 Do not create a passing approval merely to bypass unresolved checks.
+
+From GitHub Actions, run **Portable candidate** on `main`, test/review that artifact, merge its approval
+record, then run **Portable release** on `main` with the product version and candidate run ID.
+The equivalent commands (GitHub CLI with repository access required) are:
+
+```powershell
+gh workflow run portable-candidate.yml --ref main
+# After testing and merging the exact approval record; replace the example run ID:
+gh workflow run portable-release.yml --ref main -f version=1.6.1 -f candidate_run=123456789 -F publish=true -f confirmation=v1.6.1
+```
+
+Omit `publish` and `confirmation` to prepare a draft only. Candidate and publication are separate
+so clean-machine testing and review apply to the exact bytes eventually published, with no rebuild.
+Concurrent releases of the same version are serialized. Runs from branches other than `main` cannot
+release. Failed uploads/verification leave the release unpublished for inspection; retries never replace
+assets. An interrupted draft with missing assets must be repaired or removed explicitly by a maintainer.
+No signing certificate is required. The supported download is the complete portable ZIP (containing
+`kapsel.exe`, its marker and required notices), not a loose EXE that omits redistribution files.
+Expired candidate artifacts must be rebuilt and reviewed again; an old approval does not authorize
+new hashes. Pending licensing and clean-Windows reviews remain blockers, not automatically approved.
 
 ### Publication gate
 
