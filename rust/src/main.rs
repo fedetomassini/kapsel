@@ -12,8 +12,81 @@ use gpui_component::Root;
 use kapsel::catalog::{BUNDLED_CATALOG, parse_catalog};
 use kapsel::preferences::{self, MIN_HEIGHT, MIN_WIDTH, WindowRect};
 
+#[cfg(windows)]
+fn report_update_failure(id: &str, error: &str) {
+    if id.is_empty()
+        || id.len() >= 80
+        || !id.bytes().all(|byte| byte.is_ascii_digit() || byte == b'-')
+    {
+        return;
+    }
+    let Ok(executable) = std::env::current_exe() else {
+        return;
+    };
+    let Some(stage) = executable.parent() else {
+        return;
+    };
+    if !stage
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with(".kapsel-update-"))
+        || !stage.join(format!("permit-{id}")).is_file()
+    {
+        return;
+    }
+    // Before saved-close, the parent UI reports errors. Afterwards there is no parent window left.
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxW(
+            window: *mut std::ffi::c_void,
+            text: *const u16,
+            caption: *const u16,
+            kind: u32,
+        ) -> i32;
+    }
+    let text: Vec<u16> = format!("Kapsel could not complete its update.\n\n{error}\n\nHelper logs and retained backups:\n{}\n\nPortable Data was not replaced.", stage.display())
+        .encode_utf16().chain(Some(0)).collect();
+    let caption: Vec<u16> = "Kapsel update".encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), 0x10);
+    }
+}
+
 fn main() {
-    match std::env::args().nth(1).as_deref() {
+    let arguments: Vec<_> = std::env::args().skip(1).collect();
+    let restart = if arguments
+        .first()
+        .is_some_and(|argument| argument == "--apply-self-update")
+    {
+        let result = if arguments.len() == 3 {
+            arguments[1]
+                .parse::<u32>()
+                .map_err(|_| "Invalid parent process.".to_string())
+                .and_then(|pid| kapsel::self_update::helper_main(pid, &arguments[2]))
+        } else {
+            Err("Invalid helper arguments.".into())
+        };
+        if let Err(error) = result {
+            eprintln!("{error}");
+            #[cfg(windows)]
+            if let Some(id) = arguments.get(2) {
+                report_update_failure(id, &error);
+            }
+            std::process::exit(1);
+        }
+        return;
+    } else if arguments
+        .first()
+        .is_some_and(|argument| argument == "--update-restart")
+    {
+        if arguments.len() != 3 {
+            std::process::exit(2);
+        }
+        Some((arguments[1].clone(), arguments[2].clone()))
+    } else {
+        None
+    };
+    match arguments.first().map(String::as_str) {
+        Some("--update-restart") => {}
         Some("--version" | "version") => {
             println!("Kapsel {}", env!("CARGO_PKG_VERSION"));
             return;
@@ -117,6 +190,7 @@ fn main() {
                             ui::Runners {
                                 packages: kapsel::packages::execute,
                                 inventory: kapsel::inventory::scan,
+                                self_update: Some(kapsel::self_update::check),
                             },
                             window,
                             cx,
@@ -131,10 +205,35 @@ fn main() {
                     cx.new(|cx| Root::new(view, window, cx))
                 },
             );
-            if let Err(error) = opened {
-                eprintln!("Cannot open the Kapsel window: {error}");
-                cx.quit();
-                return;
+            let handle = match opened {
+                Ok(handle) => handle,
+                Err(error) => {
+                    eprintln!("Cannot open the Kapsel window: {error}");
+                    cx.quit();
+                    return;
+                }
+            };
+            if let Some((stage, id)) = &restart {
+                let (stage, id) = (stage.clone(), id.clone());
+                if handle
+                    .update(cx, |_, window, _| {
+                        window.on_next_frame(move |_, cx| {
+                            if let Err(error) =
+                                kapsel::self_update::acknowledge_restart(&stage, &id)
+                            {
+                                eprintln!(
+                                    "Updated application cannot acknowledge startup: {error}"
+                                );
+                                cx.quit();
+                            }
+                        });
+                    })
+                    .is_err()
+                {
+                    eprintln!("Cannot schedule updated application startup acknowledgement.");
+                    cx.quit();
+                    return;
+                }
             }
             cx.activate(true);
         });

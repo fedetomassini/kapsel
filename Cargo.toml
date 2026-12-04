@@ -2,7 +2,7 @@
 name = "kapsel"
 version = "1.6.5"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 publish = false
 license = "MIT"
 authors = ["Federico Tomassini"]
@@ -36,6 +36,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 url = "2.5"
 unicode-width = "=0.2.3"
+sha2 = "=0.10.9"
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 gpui = { version = "=0.2.2", optional = true }
 gpui-component = { version = "=0.5.1", optional = true }
 image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }

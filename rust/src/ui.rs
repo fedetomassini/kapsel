@@ -11,6 +11,8 @@ mod operations;
 mod preferences;
 #[path = "ui/quick_search.rs"]
 mod quick_search;
+#[path = "ui/self_update.rs"]
+mod self_update;
 
 use gpui::{
     App, ClipboardItem, Context, Entity, FocusHandle, Focusable, KeyBinding, ScrollHandle,
@@ -67,9 +69,11 @@ pub(crate) struct Runners {
     pub(crate) packages:
         fn(&kapsel::packages::PackageCommand) -> Result<kapsel::packages::ProcessResult, String>,
     pub(crate) inventory: inventory::Scanner,
+    pub(crate) self_update: Option<self_update::Checker>,
 }
 
 pub struct CatalogView {
+    updates: self_update::Updates,
     inventory: inventory::Inventory,
     inventory_scanner: inventory::Scanner,
     applications: Vec<Application>,
@@ -178,7 +182,8 @@ impl CatalogView {
             }
         });
         Self::start_inventory_clock(cx);
-        Self {
+        let mut view = Self {
+            updates: self_update::Updates::new(runners.self_update),
             inventory: inventory::Inventory::default(),
             inventory_scanner: runners.inventory,
             applications,
@@ -219,7 +224,11 @@ impl CatalogView {
             cleanup: log_cleanup::CleanupState::default(),
             log_directory,
             package_runner: runners.packages,
+        };
+        if view.updates.startup_enabled() {
+            view.start_app_check(cx);
         }
+        view
     }
 
     fn refilter(&mut self, cx: &mut Context<Self>) {
@@ -249,7 +258,7 @@ impl CatalogView {
     }
 
     fn focus_search(&mut self, _: &FocusSearch, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pending_operation.is_some() || self.cleanup.plan.is_some() {
+        if self.updates.open || self.pending_operation.is_some() || self.cleanup.plan.is_some() {
             return;
         }
         // Find focuses the active search surface; it must never focus behind the overlay.
@@ -262,7 +271,11 @@ impl CatalogView {
     }
 
     fn focus_catalog(&mut self, _: &FocusCatalog, window: &mut Window, _: &mut Context<Self>) {
-        if self.quick_open || self.pending_operation.is_some() || self.cleanup.plan.is_some() {
+        if self.updates.open
+            || self.quick_open
+            || self.pending_operation.is_some()
+            || self.cleanup.plan.is_some()
+        {
             return;
         }
         window.focus(&self.list_focus);
@@ -360,6 +373,19 @@ impl CatalogView {
                             .text_color(rgb(MUTED))
                             .child("Applications"),
                     ),
+            )
+            .child(
+                control(
+                    "about-kapsel",
+                    if self.updates.available() {
+                        "Update available"
+                    } else {
+                        "About / Updates"
+                    },
+                    self.updates.available(),
+                )
+                .mr_2()
+                .on_click(cx.listener(|this, _, window, cx| this.open_about(window, cx))),
             )
             .child(
                 control("quick-search", "Search · Ctrl+K", false)
@@ -1192,6 +1218,7 @@ impl Render for CatalogView {
             .when(self.cleanup.plan.is_some(), |view| {
                 view.child(self.cleanup_confirmation(cx))
             })
+            .when(self.updates.open, |view| view.child(self.about_overlay(cx)))
     }
 }
 

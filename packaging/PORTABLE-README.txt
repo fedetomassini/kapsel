@@ -1,4 +1,4 @@
-Kapsel - portable candidate (unsigned; approval is a separate release gate)
+Kapsel - Windows x64 portable (unsigned)
 ====================================================================
 
 Extract the ENTIRE ZIP into a private, writable folder before running kapsel.exe.
@@ -28,18 +28,19 @@ Providers must already be installed/configured separately. Kapsel does not
 bundle them or install them automatically. Provider downloads, caches, installed
 applications, elevation and temporary system files are outside this Data folder.
 
-This candidate is unsigned. Windows SmartScreen or enterprise policy may block
+This build is unsigned. Windows SmartScreen or enterprise policy may block
 execution. Do not disable Defender, SmartScreen or enterprise protections.
 The adjacent ZIP SHA-256 file verifies integrity against a trusted reference,
 not publisher identity or absence of malware.
 
 PACKAGE-AUDIT.json records checks and unresolved reviews at build time. License
-texts and provenance are bundled, including exceptional published declarations.
-A local candidate is NOT an approved stable release. Only an accompanying
-maintainer-reviewed RELEASE-APPROVAL.json for this exact ZIP SHA-256 can record
-later approval and clean-machine evidence. That record is not a digital signature
-or a substitute for obtaining the ZIP/checksum from a trusted release page.
-Do not assume that a successful build alone grants distribution approval.
-No automatic updater, shortcuts, PATH registration or installer is provided.
+texts and provenance are consolidated in THIRD-PARTY-NOTICES.txt, including
+exceptional published declarations. Open it with a text viewer.
+No license directory is generated at startup. This is a plain attribution
+document, not a separate archive or licensing approval system.
+Download the complete ZIP from the official GitHub Releases page.
+Kapsel checks for updates when opened; disable this in About > Updates if desired.
+About > Updates also offers manual checks and confirmed portable apply/restart.
+No silent installation, shortcuts, PATH registration or installer is provided.
 
 Documentation and support: https://github.com/fedetomassini/kapsel

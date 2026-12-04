@@ -6,6 +6,65 @@ mod brand;
 mod theme;
 mod ui {
     include!("../../rust/src/ui.rs");
+    pub fn show_self_update(
+        view: &gpui::Entity<CatalogView>,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) {
+        view.update(cx, |view, cx| {
+            view.open_about(window, cx);
+            view.start_app_check(cx);
+        });
+    }
+    pub fn self_update_check_step(
+        view: &gpui::Entity<CatalogView>,
+        step: usize,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> bool {
+        view.update(cx, |view, cx| match step {
+            0 => {
+                view.open_about(window, cx);
+                view.request_operation(kapsel::packages::Action::Install, window, cx);
+                assert!(view.updates.open && view.pending_operation.is_none());
+                true
+            }
+            1 | 3 | 5 => {
+                crate::SELF_UPDATE_MODE.store(
+                    match step {
+                        1 => 0,
+                        3 => 1,
+                        _ => 2,
+                    },
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+                view.start_app_check(cx);
+                assert!(view.updates.checking);
+                assert!(
+                    view.updates.release.is_none(),
+                    "Do not leave stale update actions enabled"
+                );
+                true
+            }
+            2 => !view.updates.checking && view.updates.release.is_some(),
+            4 => {
+                !view.updates.checking
+                    && view.updates.release.is_none()
+                    && view.updates.status.contains("No newer")
+            }
+            6 => {
+                !view.updates.checking
+                    && view.updates.release.is_none()
+                    && view.updates.status.contains("Simulated offline")
+            }
+            7 => {
+                view.close_about(window, cx);
+                assert!(!view.updates.open && !view.operation_running);
+                true
+            }
+            _ => unreachable!(),
+        })
+    }
     pub fn check_favorites(view: &gpui::Entity<CatalogView>, cx: &mut gpui::App) {
         view.update(cx, |view, cx| {
             let firefox = view
@@ -450,6 +509,21 @@ use kapsel::{
 
 static INVENTORY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static PACKAGE_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static SELF_UPDATE_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn simulate_self_update() -> Result<Option<kapsel::self_update::Release>, String> {
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    match SELF_UPDATE_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => Ok(None),
+        2 => Err("Simulated offline: no update conclusion can be made.".into()),
+        _ => Ok(Some(kapsel::self_update::Release {
+            version: "2.0.0".into(),
+            notes: "Simulated Kapsel release.\n\nNo network or real package providers used.".into(),
+            asset_url: "https://github.com/fedetomassini/kapsel/releases/download/v2.0.0/kapsel-2.0.0-windows-x64-msvc-portable.zip".into(),
+            sha256: "a".repeat(64), size: 10 * 1024 * 1024,
+        })),
+    }
+}
 
 fn simulate_inventory(
     provider: kapsel::packages::Provider,
@@ -655,6 +729,17 @@ fn main() {
         None
     };
     for argument in std::env::args().skip(1) {
+        if let Some(scenario) = argument.strip_prefix("--self-update-scenario=") {
+            SELF_UPDATE_MODE.store(
+                match scenario {
+                    "available" => 0,
+                    "current" => 1,
+                    "offline" => 2,
+                    _ => panic!("Unknown simulated self-update scenario"),
+                },
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
         if let Some(scenario) = argument.strip_prefix("--activity-scenario=") {
             let mode = match scenario {
                 "restart" => 0,
@@ -757,6 +842,12 @@ fn main() {
                             ui::Runners {
                                 packages: simulate,
                                 inventory: simulate_inventory,
+                                self_update: std::env::args()
+                                    .any(|arg| {
+                                        arg == "--check-self-update"
+                                            || arg.starts_with("--self-update-scenario=")
+                                    })
+                                    .then_some(simulate_self_update),
                             },
                             window,
                             cx,
@@ -906,6 +997,43 @@ fn main() {
                     .unwrap();
                 }
                 println!("SHORTCUT_CHECKS_PASSED");
+                cx.update(|cx| cx.quit()).unwrap();
+            })
+            .detach();
+        } else if std::env::args().any(|arg| arg.starts_with("--self-update-scenario=")) {
+            let view = test_view.unwrap();
+            cx.spawn(async move |cx| {
+                wait_for_frame(test_window, cx).await;
+                cx.update_window(test_window.into(), |_, window, cx| {
+                    ui::show_self_update(&view, window, cx)
+                })
+                .unwrap();
+            })
+            .detach();
+        } else if std::env::args().any(|arg| arg == "--check-self-update") {
+            let view = test_view.unwrap();
+            cx.spawn(async move |cx| {
+                wait_for_frame(test_window, cx).await;
+                for step in 0..8 {
+                    let started = std::time::Instant::now();
+                    loop {
+                        let ready = cx
+                            .update_window(test_window.into(), |_, window, cx| {
+                                ui::self_update_check_step(&view, step, window, cx)
+                            })
+                            .unwrap();
+                        if ready {
+                            break;
+                        }
+                        assert!(
+                            started.elapsed().as_secs() < 10,
+                            "Self-update UI step {step} timed out"
+                        );
+                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
+                    }
+                    wait_for_frame(test_window, cx).await;
+                }
+                println!("SELF_UPDATE_UI_CHECKS_PASSED");
                 cx.update(|cx| cx.quit()).unwrap();
             })
             .detach();

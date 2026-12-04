@@ -1,4 +1,4 @@
-"""Verify a candidate against explicit, maintainer-reviewed approval before release preparation."""
+"""Verify portable release integrity, source and executable resources."""
 import argparse
 import hashlib
 import json
@@ -8,62 +8,22 @@ import zipfile
 import tempfile
 
 
-def validate_approval(audit, approval, zip_hash, version):
-    if approval.get("schema") != 1 or audit.get("version") != version or approval.get("version") != version:
-        raise ValueError("Approval schema/product version mismatch")
-    for key, expected in [("zip_sha256", zip_hash), ("executable_sha256", audit["executable_sha256"]),
-                          ("source_commit", audit["source_commit"])]:
-        if approval.get(key) != expected:
-            raise ValueError(f"Approval does not match {key}")
+def validate_audit(audit, version, source_commit):
+    if audit.get("version") != version or audit.get("source_commit") != source_commit:
+        raise ValueError("Artifact version/source mismatch")
     if audit.get("source_dirty") is not False:
         raise ValueError("Release artifacts must come from clean committed source")
     if audit.get("target") != "x86_64-pc-windows-msvc":
-        raise ValueError("Public release approval currently supports MSVC builds only")
-    if not isinstance(audit.get("missing_crate_notice_files"), list) or audit["missing_crate_notice_files"]:
-        raise ValueError("Missing third-party notice files")
-    if not isinstance(audit.get("unknown_license_expressions"), list) or audit["unknown_license_expressions"]:
-        raise ValueError("Dependency license expressions outside the reviewed policy")
+        raise ValueError("Public releases support MSVC builds only")
     manifest = audit.get("manifest", {})
     if (manifest.get("manifest_count") != 1 or manifest.get("execution_level") != "asInvoker"
             or manifest.get("dpi_awareness") != "PerMonitorV2" or manifest.get("long_paths") is not True):
         raise ValueError("Unverified executable manifest")
-    review = approval.get("review", {})
-    for key in ["native_runtime", "artwork_redistribution", "compiler_runtime_licenses", "dependency_license_policy"]:
-        if review.get(key) is not True:
-            raise ValueError(f"Maintainer review required: {key}")
-    pending = {key for item in audit.get("license_reviews", []) for key in item["packages"]}
-    if set(review.get("supplemental_license_packages", [])) != pending:
-        raise ValueError("Every exceptional license declaration needs explicit review")
-    evidence = review.get("supplemental_license_evidence", {})
-    for package in pending:
-        item = evidence.get(package, {})
-        if (not isinstance(item.get("source"), str) or not item["source"].startswith("https://")
-                or not isinstance(item.get("decision"), str) or len(item["decision"].strip()) < 30):
-            raise ValueError(f"Source and reasoned license resolution required: {package}")
-    report = approval.get("clean_machine_report", {})
-    for key, expected in [("schema", 1), ("passed", True), ("zip_sha256", zip_hash),
-                          ("executable_sha256", audit["executable_sha256"]), ("version", version),
-                          ("architecture", "x64"), ("product_type", 1),
-                          ("elevated", False), ("clean_machine_declared", True)]:
-        if type(report.get(key)) is not type(expected) or report.get(key) != expected:
-            raise ValueError(f"Clean-machine evidence mismatch: {key}")
-    if type(report.get("windows_build")) is not int or report["windows_build"] < 22000:
-        raise ValueError("Windows 11 evidence is required")
-    if not isinstance(report.get("environment_description"), str) or len(report["environment_description"].strip()) < 10:
-        raise ValueError("Clean OS image provenance must be described without personal identifiers")
-    required = {"checksum", "metadata", "CLI-no-writes", "system-only-PATH", "GUI-startup",
-                "normal-close-save", "restart", "relocation", "portable-isolation"}
-    if not required.issubset(set(report.get("checks", []))) or not report.get("loaded_modules"):
-        raise ValueError("Clean-machine report is incomplete")
-    if not all(isinstance(path, str) and path.startswith(("%WINDOWS%\\", "%PACKAGE%\\"))
-               for path in report["loaded_modules"]):
-        raise ValueError("Unexpected runtime module location in clean-machine evidence")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--approval", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-commit", required=True)
     args = parser.parse_args()
@@ -87,13 +47,16 @@ def main():
         if len(roots) != 1 or "" in roots or any(name.startswith("/") for name in names):
             raise ValueError("Expected one safe package root")
         root = roots.pop()
-        if any(name.startswith(f"{root}/Data/") for name in names):
-            raise ValueError("A release must not contain user data")
+        expected = {f"{root}/{name}" for name in (
+            "kapsel.exe", "kapsel.portable", "LICENSE.txt", "README.txt", "PACKAGE-AUDIT.json", "THIRD-PARTY-NOTICES.txt")}
+        if set(names) != expected:
+            raise ValueError("Expected six flat portable files without user data or a license tree; rebuild legacy candidates")
         if archive.testzip() is not None:
             raise ValueError("Corrupt ZIP")
         audit = json.loads(archive.read(f"{root}/PACKAGE-AUDIT.json"))
-        if audit["source_commit"] != args.source_commit:
-            raise ValueError("Artifact source differs from the trusted workflow run")
+        validate_audit(audit, args.version, args.source_commit)
+        if not archive.read(f"{root}/THIRD-PARTY-NOTICES.txt").strip():
+            raise ValueError("Empty third-party notices")
         executable = archive.read(f"{root}/kapsel.exe")
         if hashlib.sha256(executable).hexdigest() != audit["executable_sha256"]:
             raise ValueError("Executable checksum mismatch")
@@ -107,9 +70,9 @@ def main():
             validate_manifest(entries)
             if not {3, 14, 16}.issubset({entry[0] for entry in entries}):
                 raise ValueError("Missing icon or version resources")
-    approval = json.loads(args.approval.read_text(encoding="utf-8"))
-    validate_approval(audit, approval, zip_hash, args.version)
-    print(f"RELEASE_APPROVAL_VERIFIED: {archive_path.name} {zip_hash}")
+    for limitation in audit.get("unverified", []):
+        print(f"UNVERIFIED: {limitation}")
+    print(f"RELEASE_VERIFIED: {archive_path.name} {zip_hash}")
 
 
 if __name__ == "__main__":

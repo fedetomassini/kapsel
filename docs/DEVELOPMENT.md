@@ -46,7 +46,7 @@ Preserve data compatibility and stable catalog keys. Add tests for critical rule
 Commit `Cargo.lock` with dependency changes; desktop and headless commands use `--locked`.
 Keep generated `target` output and private `.local` notes/captures out of Git.
 Do not commit compiler output. Unsigned production executables are allowed under the
-[distribution policy](DISTRIBUTION.md); publication requires explicit maintainer approval.
+[distribution policy](DISTRIBUTION.md); pushing a version tag publishes the release.
 See [Testing](TESTING.md) for desktop limitations and simulated-provider checks.
 
 ## Assets

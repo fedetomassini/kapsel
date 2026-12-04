@@ -1,5 +1,27 @@
 # Testing
 
+## Kapsel Self-Update
+
+Portable Python tests check that attribution texts survive collection and joining into a plain
+document, and verify package source identity, manifest and hashes without manual approval records.
+
+Headless tests cover stable numeric version selection, trusted URLs/digests, unsafe/duplicate/linked
+ZIP entries, modified executables, separate startup-check settings, managed-file replacement/rollback,
+preservation of private Data/unrelated files and locked executables. Dependencies use Rust 1.89+;
+production automation remains pinned to its configured MSVC toolchain.
+
+With an isolated absolute `KAPSEL_DATA_DIRECTORY`, run the injected native fixture with
+`--check-self-update` to check About, modal operation guards and newer/current/offline transitions.
+`--self-update-scenario=available|current|offline` opens the corresponding simulated panel for visual
+inspection; it does not contact GitHub or apply a package. Other fixtures keep updater networking off.
+Inspect at the minimum window size, including Escape/focus, disabled apply and plain-text release notes.
+
+Real helper handoff validation must use disposable ordinary-user portable fixtures, not a real
+installation: cover no permit (failed save), successful acknowledgement, restart failure/rollback,
+locked target and tampered ZIP. Neither a developer-machine run nor a fixture declaring MSVC proves
+clean-Windows compatibility. Live public download/apply remains
+unverified until a published release containing the updater is available.
+
 `npm run check` runs format checking, headless tests, native target checking, Clippy, documentation
 tooling tests, catalog lint, generated catalog checks and local documentation validation.
 Compilation does not establish interactive UI correctness.
@@ -23,9 +45,9 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 ## Critical Checks
 
 `npm run test:portable` runs Python 3.11+ archive allowlist, checksum, unsafe-path, overwrite-refusal
-and notice-inventory checks, manifest requirements, pinned supplement checksums and release-approval
-rejection of mismatched/incomplete evidence. Rust tests also cover executable-relative portable path resolution and
-invalid marker/data rejection. Extract local candidates to a private directory for GUI save/restart
+and notice-inventory checks, manifest requirements, pinned supplement checksums and rejection
+of mismatched source or remote asset bytes. Rust tests also cover executable-relative portable path resolution and
+invalid marker/data rejection. Extract local packages to a private directory for GUI save/restart
 tests; verify that a separate working directory and preference override cannot redirect portable data.
 No clean-machine or license certification is implied by a successful local package build.
 The packaging step also verifies preservation of all non-manifest resource bytes on the normalized

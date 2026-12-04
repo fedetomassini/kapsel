@@ -59,5 +59,7 @@ testing requires a deliberate manual confirmation.
 [Security](SECURITY.md) · [Distribution](../docs/DISTRIBUTION.md) · [Changelog](CHANGELOG.md)
 
 Unsigned production executables can be built locally; see [Distribution](../docs/DISTRIBUTION.md).
-No installer, automated portable release package or automatic self-update is currently provided.
+Pushing a version tag builds and publishes the portable ZIP, checksum and changelog. **About / Updates**
+supports startup checks (on by default, can be disabled), manual checks and confirmed portable
+download/apply/restart; nothing installs silently. No installer is provided.
 Product metadata does not replace a code signature. Preserve required third-party notices.

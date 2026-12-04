@@ -54,6 +54,23 @@ Example:
  "Window":{"Left":100,"Top":80,"Width":1280,"Height":800,"Maximized":false}}
 ```
 
+## Kapsel Update Checks
+
+**About / Updates** stores the startup-check setting in `update-settings.json` beside
+`preferences.json` (portable: `Data/update-settings.json`; otherwise the normal/overridden
+preferences directory). Legacy preference documents and their schema/unknown fields are untouched.
+The small sidecar uses `{"schema":1,"check_on_startup":true}`. A missing file enables startup
+checking by default; an explicit `false` disables it. Damaged, ambiguous,
+linked, oversized, unknown-field or unsupported settings cause no startup network request;
+unsupported/damaged existing documents are not rewritten by the toggle.
+An explicit toggle writes a synced same-directory temporary file and replaces only this sidecar,
+after rechecking for external changes. Help/version do not read or write update settings.
+
+There is no mirror URL, token or “skip TLS/checksum” setting. Only stable releases from
+`fedetomassini/kapsel` and an explicit GitHub HTTPS/CDN allowlist are accepted. Enterprise proxies
+requiring integrated authentication may prevent checking/downloading; Kapsel does not send automatic
+Windows credentials or bypass certificate errors.
+
 ## Logs
 
 Each confirmed operation writes unique stdout/stderr files to `%LOCALAPPDATA%\Kapsel\Logs`.

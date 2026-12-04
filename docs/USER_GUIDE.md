@@ -72,6 +72,58 @@ Review the confirmation, including exact command, agreement flags and elevation 
 Cancel with Escape, or deliberately confirm. The provider downloads files and manages its installer.
 Kapsel does not elevate itself, bypass enterprise controls or automatically retry.
 
+## About and Kapsel Updates
+
+**About / Updates** in the title bar shows the current Kapsel version and checks its own releases,
+separately from the catalog's **Check for updates** (which queries winget/Chocolatey packages).
+Checks run in the background against the official GitHub repository's latest stable release.
+Unpublished releases, offline/rate-limit errors and missing/unsupported assets do not mean “up to date.”
+If a newer release is found, the title-bar button highlights **Update available** and About shows
+its release notes as plain text.
+
+Startup checking is **on by default**. Set **Startup check: Off** to disable contacting GitHub once per
+launch; it never downloads or installs automatically. GitHub receives the ordinary HTTPS request,
+including IP address and a versioned Kapsel User-Agent; no favorites, logs, credentials or telemetry
+payload are sent. Manual checks remain available.
+
+Open the bundled `THIRD-PARTY-NOTICES.txt` beside `kapsel.exe` with a text viewer.
+The package contains one plain notice document, not an extracted `licenses/` tree.
+Opening Kapsel does not generate notice files/directories; development builds
+may not include the bundled document. Kapsel's own `LICENSE.txt` remains separate.
+
+For an ordinary-user, writable **portable** installation named `kapsel.exe`:
+
+1. Choose **Download update**. Kapsel verifies the complete MSVC ZIP against the size/SHA-256
+   digest provided by GitHub's HTTPS API, and validates package paths, audit metadata and executable.
+2. Choose **Apply and restart**, then confirm **Save, apply and restart**.
+3. Kapsel saves preferences and closes normally. An ordinary-user copy of the existing executable
+   waits for that process to exit, replaces only managed application files, and starts the new build.
+
+Application `Data`, the existing portable marker and unrelated top-level files are not replaced.
+Applying is blocked while provider, inventory, log-maintenance or preference-save work is active.
+Failed preference saves authorize no replacement. Locked files are never forced; no installer or
+other Kapsel instance is killed and no automatic elevation is attempted.
+If replacement fails, changed managed files are rolled back. If the new process exits before
+acknowledging GUI startup, the old managed files are restored and the old application is restarted.
+A new process that remains running without acknowledgement is **not** forcibly terminated or
+overwritten: inspect its helper log and backup manually.
+
+Staging, helper logs and the previous managed files remain in `.kapsel-update-<id>` beside Kapsel;
+they are not log-cleanup candidates. Keep backups until the new version is working. The managed
+consolidated notice file is managed with the application. Legacy `licenses/` directories are left
+untouched, including any user-created files inside them; they are never silently deleted.
+This is not crash/power-loss recovery or a guarantee that a later application failure will roll back.
+If a recovery file itself is locked, rollback continues for other managed files (the executable first);
+the helper reports incomplete recovery and keeps the remaining backup for manual restoration.
+Nonportable, elevated, development and simulator installations cannot apply updates in place;
+use **GitHub Releases** to obtain the complete ZIP instead.
+
+HTTPS authenticates the GitHub origin and the API digest detects changed bytes; it is **not an
+independent publisher signature** and does not protect against compromise of the repository/account.
+Unsigned-build/SmartScreen limitations still apply. A first manual replacement is required for
+older Kapsel builds that do not contain this updater. Until an approved release is actually published,
+checking cannot offer a public downloadable update.
+
 ## Activity
 
 Activity is available from the toolbar or context menu. It opens automatically when an operation
