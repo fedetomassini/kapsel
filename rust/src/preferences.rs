@@ -115,6 +115,15 @@ impl Preferences {
     }
 
     pub fn save(&self, provider: Provider, window: Option<WindowState>) -> Result<(), String> {
+        self.save_snapshot(provider, window).map(|_| ())
+    }
+
+    /// Retain the exact committed snapshot if an update handoff fails and the app must remain open.
+    pub fn save_snapshot(
+        &self,
+        provider: Provider,
+        window: Option<WindowState>,
+    ) -> Result<Self, String> {
         storage::save(self, provider, window)
     }
 }
@@ -213,7 +222,7 @@ pub fn read_favorites(path: &Path) -> Result<BTreeSet<String>, String> {
 }
 
 // Reject duplicate JSON properties recursively: rewriting ambiguous input could lose user data.
-fn parse_json(source: &str) -> Result<Value, String> {
+pub(crate) fn parse_json(source: &str) -> Result<Value, String> {
     use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
     struct Unique(Value);
     impl<'de> Deserialize<'de> for Unique {

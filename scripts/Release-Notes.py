@@ -1,4 +1,4 @@
-"""Generate release notes from the exact candidate source's versioned changelog and portable guide."""
+"""Generate release notes from the tagged source's changelog and portable README."""
 import argparse
 from pathlib import Path
 import re
@@ -26,13 +26,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not re.fullmatch(r"[a-f0-9]{40}", args.source_commit):
-        raise ValueError("Expected an exact candidate source commit")
+        raise ValueError("Expected an exact source commit")
     documents = [
         subprocess.run(["git", "show", f"{args.source_commit}:{path}"], check=True,
                        capture_output=True, text=True, encoding="utf-8").stdout
-        for path in [".github/CHANGELOG.md", "packaging/RELEASE-NOTES.md"]
+        for path in [".github/CHANGELOG.md", "packaging/PORTABLE-README.txt"]
     ]
-    notes = changelog_entry(documents[0], args.version) + "\n\n---\n\n" + documents[1].strip() + "\n"
+    notes = (changelog_entry(documents[0], args.version)
+             + "\n\n---\n\n### Portable use\n\n```text\n" + documents[1].strip() + "\n```\n")
     args.output.write_text(notes, encoding="utf-8")
 
 

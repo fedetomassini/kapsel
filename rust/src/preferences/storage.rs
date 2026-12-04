@@ -94,7 +94,7 @@ pub(super) fn save(
     preferences: &Preferences,
     provider: Provider,
     window: Option<WindowState>,
-) -> Result<(), String> {
+) -> Result<Preferences, String> {
     if !cfg!(windows) {
         return Err("Preference writes are supported only on Windows.".into());
     }
@@ -161,7 +161,13 @@ pub(super) fn save(
     if temporary.exists() {
         let _ = fs::remove_file(&temporary);
     }
-    result
+    result.map(|()| Preferences {
+        provider: Some(provider),
+        window: window.or(preferences.window),
+        document,
+        source: Some(bytes),
+        ..preferences.clone()
+    })
 }
 
 #[cfg(windows)]
@@ -343,6 +349,26 @@ mod tests {
             assert!(restarted.save(Provider::Winget, None).is_err());
             assert_eq!(fs::read(fixture.path()).unwrap(), b"external edit");
         }
+    }
+
+    #[test]
+    fn saved_snapshot_can_resume_after_aborted_update_without_accepting_external_edits() {
+        let fixture = Fixture::new();
+        fs::write(
+            fixture.path(),
+            br#"{"FavoriteKeys":["Unknown.Key"],"Extra":{"keep":true}}"#,
+        )
+        .unwrap();
+        let session = load(&fixture.path()).unwrap();
+        let saved = session
+            .save_snapshot(Provider::Winget, Some(state()))
+            .unwrap();
+        let saved = saved.save_snapshot(Provider::Chocolatey, None).unwrap();
+        assert!(saved.favorites.contains("unknown.key"));
+        let external = br#"{"FavoriteKeys":["External.Key"],"Extra":{"keep":"external"}}"#;
+        fs::write(fixture.path(), external).unwrap();
+        assert!(saved.save(Provider::Winget, Some(state())).is_err());
+        assert_eq!(fs::read(fixture.path()).unwrap(), external);
     }
 
     #[test]

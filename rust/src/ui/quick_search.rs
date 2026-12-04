@@ -3,7 +3,11 @@ use gpui::{EntityInputHandler, Keystroke, MouseButton, rgba};
 
 impl CatalogView {
     pub(super) fn toggle_quick_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pending_operation.is_some() || self.cleanup.plan.is_some() || self.cleanup.busy {
+        if self.updates.open
+            || self.pending_operation.is_some()
+            || self.cleanup.plan.is_some()
+            || self.cleanup.busy
+        {
             return;
         }
         if self.quick_open {
@@ -50,6 +54,16 @@ impl CatalogView {
     ) {
         let normalized_key = keystroke.key.to_ascii_lowercase();
         let key = normalized_key.as_str();
+        if self.updates.open {
+            if key == "escape" {
+                self.close_about(window, cx);
+            }
+            if keystroke.modifiers.control || matches!(key, "escape") {
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            return;
+        }
         if self.cleanup.plan.is_some() {
             if key == "escape" {
                 self.cancel_log_cleanup(cx);

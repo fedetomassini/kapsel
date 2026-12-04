@@ -15,6 +15,11 @@ pub(super) struct PendingOperation {
 
 impl CatalogView {
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.updates.installing && self.updates.handoff.is_none() {
+            self.feedback = Some("Wait for update preparation to finish.".into());
+            cx.notify();
+            return false;
+        }
         if !self.operation_running && !self.cleanup.busy && !self.inventory.busy {
             return true;
         }
@@ -39,6 +44,8 @@ impl CatalogView {
         cx: &mut Context<Self>,
     ) {
         if self.operation_running
+            || self.updates.open
+            || self.updates.installing
             || self.inventory.busy
             || self.pending_operation.is_some()
             || self.cleanup.busy
@@ -105,6 +112,8 @@ impl CatalogView {
 
     pub(super) fn start_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.operation_running
+            || self.updates.open
+            || self.updates.installing
             || self.inventory.busy
             || self.cleanup.busy
             || self.cleanup.plan.is_some()

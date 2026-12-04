@@ -5,6 +5,21 @@ Dates identify source milestones in UTC; they do not announce a downloadable bin
 
 ## 1.6.5 - 2026-12-03
 
+### Kapsel Updates
+
+- Add **About / Updates** with current version, stable-release checking, plain-text changelog,
+  an update-available indicator and startup checking (on by default, can be disabled), separate from provider package updates.
+- Download only the official Windows x64 MSVC portable ZIP over validated GitHub HTTPS origins.
+  Check the API-provided SHA-256/size, bounded archive contents, audit/executable identity and safe paths.
+- Add confirmed ordinary-user portable apply/restart. Save preferences before issuing a helper permit;
+  wait for the original process to exit, replace only managed files and retain a previous-version backup.
+- Roll back partial replacements and early restart failures. Never replace `Data`, force locked files,
+  kill a provider/other running app or elevate. Preserve normal legacy preferences and unknown data.
+- Keep startup-check settings in a separate, bounded sidecar. Fail closed on unsupported/damaged settings,
+  missing public releases/digests, unsupported installations and active-operation/save guards.
+- Add archive/settings/rollback regressions and injected newer/current/offline About scenarios.
+  Use patched ZIP decoding with Rust 1.89+; Windows HTTPS uses WinHTTP's certificate validation.
+
 ### Activity
 
 - Redesign the Activity panel with labeled semantic colors for running, completed, no changes,
@@ -23,22 +38,28 @@ Dates identify source milestones in UTC; they do not announce a downloadable bin
 
 ### Release Automation and Tooling
 
-- Extend the main-only portable release workflow with opt-in public publication, exact-tag
-  confirmation and same-version concurrency control; draft creation remains the default.
-- Recheck approval, draft source, existing tag and complete remote asset set. Download and hash-check
-  the uploaded ZIP, checksum and approval record before publishing the verified release by ID.
-- Allow resuming a matching draft without overwriting assets or already-published releases.
-- Add publication regressions for rejected approvals, changed remote bytes, incomplete uploads/
-  downloads and mismatched tags/source. Document the candidate/review/publication procedure.
-- Generate GitHub Release notes from the exact candidate source's versioned changelog entry,
+- Consolidate third-party texts, attribution and provenance into one `THIRD-PARTY-NOTICES.txt`,
+  included beside the executable. Join the collected texts under source labels; no notice
+  directory is generated at startup and legacy notice directories are never silently removed.
+- Remove manual license approvals and custom notice inventories, section hashes, reversible
+  encodings and license-expression policy gates. Retain attribution texts and source supplements;
+  known missing upstream notices remain documented, not fictitiously resolved.
+- Publish from a version tag in one workflow: build the MSVC/static-CRT ZIP, verify it, upload the
+  ZIP/checksum and publish with versioned changelog. No candidate-run IDs or approval forms.
+- Remove the separate candidate workflow and packaging mode; local and CI builds use the same
+  portable package layout and filename.
+- Verify uploaded bytes before publication; never overwrite existing releases/assets. An internal
+  draft is only automatic staging within the same run, not a manual approval step.
+- Retain regressions for changed remote bytes, incomplete uploads/downloads and mismatched tags/source.
+- Generate GitHub Release notes from the exact tagged source's versioned changelog entry,
   followed by portable-use instructions; reject missing or ambiguous version entries.
 - Add `npm run clean:dist` to remove generated distribution files without an extra dependency.
 
 Versions in Cargo/npm are synchronized at **1.6.5**; the Windows numeric file version is **1.6.5.0**.
 No preference schema, catalog key or provider execution policy changes. Activity still shows the latest
 operation in the current session, not persistent history or live output. Signing remains optional.
-Publication automation does not constitute release approval: exact-artifact licensing/runtime/artwork
-reviews and clean Windows evidence are still required. This entry does not announce a published binary.
+Unperformed clean-Windows/native-runtime tests remain documented limitations, not manual publication
+gates. This entry does not announce a published binary.
 
 ## 1.6.1 - 2026-12-02
 

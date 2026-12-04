@@ -8,18 +8,20 @@ import unittest
 import zipfile
 import copy
 import json
+import sys
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
 SPEC = importlib.util.spec_from_file_location("portable", ROOT / "scripts/Package-Portable.py")
 portable = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(portable)
 RESOURCE_SPEC = importlib.util.spec_from_file_location("resources", ROOT / "scripts/windows_resources.py")
 resources = importlib.util.module_from_spec(RESOURCE_SPEC)
 RESOURCE_SPEC.loader.exec_module(resources)
-APPROVAL_SPEC = importlib.util.spec_from_file_location("approval", ROOT / "scripts/Verify-PortableRelease.py")
-approval = importlib.util.module_from_spec(APPROVAL_SPEC)
-APPROVAL_SPEC.loader.exec_module(approval)
+VERIFY_SPEC = importlib.util.spec_from_file_location("verification", ROOT / "scripts/Verify-PortableRelease.py")
+verification = importlib.util.module_from_spec(VERIFY_SPEC)
+VERIFY_SPEC.loader.exec_module(verification)
 PUBLISH_SPEC = importlib.util.spec_from_file_location("publish", ROOT / "scripts/Publish-PortableRelease.py")
 publication = importlib.util.module_from_spec(PUBLISH_SPEC)
 PUBLISH_SPEC.loader.exec_module(publication)
@@ -29,6 +31,25 @@ NOTES_SPEC.loader.exec_module(notes)
 
 
 class PortableArchiveTests(unittest.TestCase):
+    def test_notice_text_keeps_attribution_from_all_sources_and_encodings(self):
+        sources = {
+            "licenses/a/LICENSE": b"Copyright fixture\r\nPermission is hereby granted.\r\n",
+            "licenses/b/LICENSE": "\ufeffCopyright \u00a9 fixture\n".encode(),
+            "licenses/c/LICENSE": "Copyright \u00e1 fixture".encode("utf-16"),
+            "licenses/c/LICENSE-BE": b"\xfe\xff" + "Copyright \u00e1 fixture".encode("utf-16-be"),
+            "licenses/d/LICENSE": b"\x80\xffbinary-encoded fixture",
+            "licenses/rust/COPYRIGHT.html": b"<html><body>Full attribution and permission text</body></html>",
+        }
+        data = portable.notice_text(sources)
+        self.assertEqual(portable.notice_text(dict(reversed(list(sources.items())))), data)
+        text = data.decode("utf-8")
+        for name in sources:
+            self.assertIn(name, text)
+        self.assertIn("Copyright fixture\r\nPermission is hereby granted.", text)
+        self.assertEqual(text.count("Copyright á fixture"), 2)
+        self.assertIn("\x80ÿbinary-encoded fixture", text)
+        self.assertIn("<html><body>Full attribution and permission text</body></html>", text)
+
     def test_release_notes_select_only_the_requested_dated_version_and_refuse_ambiguity(self):
         changelog = ("# Changelog\n\n## 1.6.5 - 2026-12-03\n\n### Activity\n\nNew activity.\n\n"
                      "## 1.6.1 - 2026-12-02\n\nOld packaging.\n")
@@ -41,25 +62,22 @@ class PortableArchiveTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 notes.changelog_entry(text, version)
 
-    def test_publication_requires_approval_matching_remote_bytes_and_unpublished_source(self):
+    def test_publication_requires_verified_remote_bytes_and_unpublished_source(self):
         with tempfile.TemporaryDirectory(prefix="kapsel-publication-") as directory:
             base = Path(directory)
             (base / "candidate.zip").write_bytes(b"archive fixture")
             (base / "candidate.zip.sha256").write_bytes(b"checksum fixture")
-            record = base / "approval.json"
-            record.write_bytes(b"approval fixture")
             release_notes = base / "notes.md"
             release_notes.write_text("Versioned changelog fixture.\n", encoding="utf-8")
             files = {"candidate.zip": b"archive fixture",
-                     "candidate.zip.sha256": b"checksum fixture",
-                     "RELEASE-APPROVAL.json": b"approval fixture"}
+                      "candidate.zip.sha256": b"checksum fixture"}
             original = {"databaseId": 17, "isDraft": True, "tagName": "v1.6.1",
                         "body": "Versioned changelog fixture.\r\n",
                         "targetCommitish": "c" * 40,
                         "assets": [{"name": name, "state": "uploaded"} for name in files]}
-            for scenario in ["valid", "valid-annotated-tag", "approval-failed", "published", "wrong-source", "wrong-tag",
+            for scenario in ["valid", "valid-annotated-tag", "verification-failed", "published", "wrong-source", "wrong-tag",
                              "missing-asset", "extra-asset", "incomplete-upload",
-                             "wrong-existing-tag", "wrong-bytes", "wrong-checksum", "wrong-approval", "missing-download",
+                             "wrong-existing-tag", "missing-tag", "wrong-bytes", "wrong-checksum", "missing-download",
                              "wrong-notes"]:
                 release = copy.deepcopy(original)
                 calls = []
@@ -81,23 +99,24 @@ class PortableArchiveTests(unittest.TestCase):
                 def remote(*command):
                     calls.append(command)
                     if "Verify-PortableRelease.py" in command[1]:
-                        if scenario == "approval-failed":
-                            raise ValueError("Approval refused")
+                        if scenario == "verification-failed":
+                            raise ValueError("Verification failed")
                         return ""
                     if command[:3] == ("gh", "release", "view"):
                         return json.dumps(release)
                     if command[:2] == ("git", "ls-remote"):
                         if scenario == "valid-annotated-tag":
                             return f"{'a' * 40}\trefs/tags/v1.6.1\n{'c' * 40}\trefs/tags/v1.6.1^{{}}\n"
-                        return f"{'d' * 40}\trefs/tags/v1.6.1\n" if scenario == "wrong-existing-tag" else ""
+                        if scenario == "missing-tag":
+                            return ""
+                        return f"{'d' * 40 if scenario == 'wrong-existing-tag' else 'c' * 40}\trefs/tags/v1.6.1\n"
                     if command[:3] == ("gh", "release", "download"):
                         destination = Path(command[command.index("--dir") + 1])
                         for name, data in files.items():
-                            if scenario == "missing-download" and name == "RELEASE-APPROVAL.json":
+                            if scenario == "missing-download" and name == "candidate.zip":
                                 continue
                             altered = {"wrong-bytes": "candidate.zip",
-                                       "wrong-checksum": "candidate.zip.sha256",
-                                       "wrong-approval": "RELEASE-APPROVAL.json"}.get(scenario)
+                                        "wrong-checksum": "candidate.zip.sha256"}.get(scenario)
                             (destination / name).write_bytes(b"tampered" if name == altered else data)
                         return ""
                     self.assertEqual(command[:4], ("gh", "api", "--method", "PATCH"))
@@ -108,11 +127,11 @@ class PortableArchiveTests(unittest.TestCase):
 
                 with self.subTest(scenario=scenario), mock.patch.object(publication, "run", side_effect=remote):
                     if scenario in {"valid", "valid-annotated-tag"}:
-                        publication.publish(base, record, "1.6.1", "c" * 40, "owner/project", release_notes)
+                        publication.publish(base, "1.6.1", "c" * 40, "owner/project", release_notes)
                         self.assertEqual(sum(command[:2] == ("gh", "api") for command in calls), 1)
                     else:
                         with self.assertRaises(ValueError):
-                            publication.publish(base, record, "1.6.1", "c" * 40, "owner/project", release_notes)
+                            publication.publish(base, "1.6.1", "c" * 40, "owner/project", release_notes)
                         self.assertFalse(any(command[:2] == ("gh", "api") for command in calls),
                                          "A rejected draft must never be published")
 
@@ -145,60 +164,21 @@ class PortableArchiveTests(unittest.TestCase):
             finally:
                 portable.ROOT = original_root
 
-    def test_release_gate_requires_exact_clean_machine_evidence_and_every_review(self):
+    def test_release_checks_source_and_integrity_without_manual_approval_records(self):
         audit = {
             "version": "1.6.1", "source_commit": "c" * 40, "source_dirty": False,
             "target": "x86_64-pc-windows-msvc", "executable_sha256": "e" * 64,
-            "missing_crate_notice_files": [], "license_reviews": [{"packages": ["example-1.0.0"]}],
-            "unknown_license_expressions": [],
             "manifest": {"manifest_count": 1, "execution_level": "asInvoker",
                          "dpi_awareness": "PerMonitorV2", "long_paths": True},
         }
-        evidence = {
-            "schema": 1, "passed": True, "zip_sha256": "a" * 64,
-            "executable_sha256": "e" * 64, "version": "1.6.1",
-            "elevated": False, "clean_machine_declared": True, "windows_build": 26100,
-            "architecture": "x64", "product_type": 1,
-            "environment_description": "Fresh disposable Windows 11 VM test fixture",
-            "checks": ["checksum", "metadata", "CLI-no-writes", "system-only-PATH", "GUI-startup",
-                       "normal-close-save", "restart", "relocation", "portable-isolation"],
-            "loaded_modules": ["%WINDOWS%\\System32\\kernel32.dll"],
-        }
-        approved = {
-            "schema": 1, "version": "1.6.1", "source_commit": "c" * 40,
-            "zip_sha256": "a" * 64, "executable_sha256": "e" * 64,
-            "review": {"native_runtime": True, "artwork_redistribution": True,
-                       "compiler_runtime_licenses": True, "dependency_license_policy": True,
-                       "supplemental_license_packages": ["example-1.0.0"],
-                       "supplemental_license_evidence": {"example-1.0.0": {
-                           "source": "https://example.invalid/license",
-                           "decision": "Test fixture reviewed declaration, not a real release approval."
-                       }}},
-            "clean_machine_report": evidence,
-        }
-        approval.validate_approval(audit, approved, "a" * 64, "1.6.1")
-        invalid = []
-        for key, value in [("zip_sha256", "b" * 64), ("passed", False), ("elevated", True),
-                           ("elevated", 0), ("clean_machine_declared", False), ("checks", [])]:
-            candidate = copy.deepcopy(approved)
-            candidate["clean_machine_report"][key] = value
-            invalid.append(candidate)
-        candidate = copy.deepcopy(approved)
-        candidate["review"]["supplemental_license_packages"] = []
-        invalid.append(candidate)
-        candidate = copy.deepcopy(approved)
-        candidate["review"]["native_runtime"] = False
-        invalid.append(candidate)
-        for candidate in invalid:
-            with self.assertRaises(ValueError):
-                approval.validate_approval(audit, candidate, "a" * 64, "1.6.1")
-        for key, value in [("source_dirty", True), ("target", "x86_64-pc-windows-gnu"),
-                           ("missing_crate_notice_files", ["missing"]), ("manifest", {}),
-                           ("unknown_license_expressions", ["GPL-3.0-only"])]:
+        verification.validate_audit(audit, "1.6.1", "c" * 40)
+        for key, value in [("source_commit", "d" * 40), ("version", "1.6.2"),
+                           ("source_dirty", True), ("target", "x86_64-pc-windows-gnu"),
+                           ("manifest", {})]:
             candidate = copy.deepcopy(audit)
             candidate[key] = value
             with self.assertRaises(ValueError):
-                approval.validate_approval(candidate, approved, "a" * 64, "1.6.1")
+                verification.validate_audit(candidate, "1.6.1", "c" * 40)
 
     def test_pe_imports_use_section_addresses_and_reject_wrong_architecture(self):
         data = bytearray(0x400)
@@ -247,7 +227,7 @@ class PortableArchiveTests(unittest.TestCase):
                     portable.write_archive(output, "kapsel-test", {path: b"bad"})
                 self.assertFalse(output.exists())
 
-    def test_notice_inventory_keeps_text_and_reports_missing_without_local_paths(self):
+    def test_notice_collection_keeps_attribution_and_reports_missing_without_local_paths(self):
         with tempfile.TemporaryDirectory(prefix="kapsel-notices-") as directory:
             root = Path(directory)
             source = root / "example"
@@ -267,8 +247,11 @@ class PortableArchiveTests(unittest.TestCase):
             ]}
             files, unresolved = portable.collect_notices(metadata)
             self.assertEqual(unresolved, ["missing-1.0.0"])
-            self.assertEqual(set(files), {"licenses/crates/example-1.0.0/LICENSE-MIT", "licenses/dependencies.json"})
-            self.assertNotIn(str(root), files["licenses/dependencies.json"].decode())
+            self.assertEqual(set(files), {"licenses/crates/example-1.0.0/LICENSE-MIT",
+                                         "licenses/crates/example-1.0.0/package.txt",
+                                         "licenses/crates/missing-1.0.0/package.txt"})
+            self.assertIn(b"Declared license: MIT", files["licenses/crates/example-1.0.0/package.txt"])
+            self.assertNotIn(str(root), portable.notice_text(files).decode())
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Build an explicitly local portable candidate. Uses only Python's standard library and Cargo."""
+"""Build a portable ZIP and checksum using Python's standard library and Cargo."""
 import argparse
 import hashlib
 import json
@@ -19,34 +19,10 @@ SYSTEM_DLLS = {
     "dcomp.dll", "dwmapi.dll", "dwrite.dll", "dxgi.dll", "gdi32.dll", "icuuc.dll",
     "imm32.dll", "ole32.dll", "oleaut32.dll", "propsys.dll", "shell32.dll",
     "ktmw32.dll", "crypt32.dll", "ncrypt.dll", "secur32.dll", "msvcrt.dll",
-    "ucrtbase.dll", "shcore.dll", "shlwapi.dll", "version.dll", "winmm.dll",
+    "ucrtbase.dll", "shcore.dll", "shlwapi.dll", "version.dll", "winmm.dll", "winhttp.dll",
 }
 NOTICE_NAME = re.compile(r"^(licen[cs]e|copying|notice|copyright)(?:[._-].*)?$", re.I)
-# Reviewed package-level choices; an unfamiliar expression must not become release-approved
-# merely because a file named LICENSE happens to exist.
-LICENSE_CHOICES = {
-    "MIT": "MIT", "Apache-2.0": "Apache-2.0", "Unicode-3.0": "Unicode-3.0",
-    "BSD-3-Clause": "BSD-3-Clause", "BSD-2-Clause": "BSD-2-Clause",
-    "Zlib": "Zlib", "ISC": "ISC", "0BSD": "0BSD", "CC0-1.0": "CC0-1.0",
-    "MIT OR Apache-2.0": "MIT", "Apache-2.0 OR MIT": "MIT", "MIT/Apache-2.0": "MIT",
-    "Apache-2.0/MIT": "MIT", "Apache-2.0 / MIT": "MIT", "MIT / Apache-2.0": "MIT",
-    "Unlicense OR MIT": "MIT", "Unlicense/MIT": "MIT",
-    "MIT OR Apache-2.0 OR Zlib": "MIT", "Zlib OR Apache-2.0 OR MIT": "MIT",
-    "MIT OR Zlib OR Apache-2.0": "MIT", "Apache-2.0 OR ISC OR MIT": "MIT",
-    "BSD-3-Clause OR Apache-2.0": "BSD-3-Clause",
-    "BSD-2-Clause OR Apache-2.0 OR MIT": "MIT", "0BSD OR MIT OR Apache-2.0": "MIT",
-    "CC0-1.0 OR MIT-0 OR Apache-2.0": "CC0-1.0", "CC0-1.0 OR Apache-2.0": "CC0-1.0",
-    "Apache-2.0 OR BSL-1.0": "Apache-2.0",
-    "Apache-2.0 WITH LLVM-exception": "Apache-2.0 WITH LLVM-exception",
-    "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT": "MIT",
-    "(MIT OR Apache-2.0) AND Unicode-3.0": "MIT AND Unicode-3.0",
-    "(Apache-2.0 OR MIT) AND BSD-3-Clause": "MIT AND BSD-3-Clause",
-    "Apache-2.0 AND ISC": "Apache-2.0 AND ISC",
-}
-LICENSE_OVERRIDES = {
-    "mac-0.1.1": "Apache-2.0",
-    "winapi-x86_64-pc-windows-gnu-0.4.0": "Apache-2.0",
-}
+NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 
 def command(*args):
@@ -131,7 +107,6 @@ def write_archive(output, name, files):
 
 def collect_notices(metadata, supplements=None):
     files = {}
-    inventory = []
     missing = []
     supplements = supplements or {"files": []}
     supplemental = {}
@@ -169,28 +144,37 @@ def collect_notices(metadata, supplements=None):
             notices.append(relative)
         if not notices and identity not in supplemental:
             missing.append(identity)
-        inventory.append({
-            "name": package["name"], "version": package["version"],
-            "license": package["license"], "source": package["source"],
-            "selected_license": LICENSE_OVERRIDES.get(identity, LICENSE_CHOICES.get(package["license"])),
-            "repository": package["repository"], "notice_files": notices,
-            "supplementary_notice_files": supplemental.get(identity, []),
-        })
-    files["licenses/dependencies.json"] = (json.dumps(inventory, indent=2) + "\n").encode()
+        files[f"licenses/crates/{identity}/package.txt"] = (
+            f"{identity}\nDeclared license: {package['license']}\n"
+            f"Repository: {package['repository'] or 'not specified'}\n"
+        ).encode("utf-8")
     if supplements["files"]:
         files["licenses/supplemental/provenance.json"] = (json.dumps(supplements, indent=2) + "\n").encode()
     return files, missing
 
 
+def notice_text(files):
+    """Join attribution texts without a custom archive format or section manifest."""
+    sections = ["Kapsel third-party notices\n==========================\n"]
+    for name, content in sorted(files.items()):
+        if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = content.decode("utf-16")
+        else:
+            try:
+                text = content.decode("utf-8")
+            except UnicodeDecodeError:
+                # Retain every byte's character value rather than replacing undecodable content.
+                text = content.decode("latin-1")
+        sections.append(f"\n===== {name} =====\n\n{text}\n")
+    return "".join(sections).encode("utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", action="store_true", help="Required: not a certified public release")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if not args.candidate:
-        parser.error("Only --candidate packaging is available until license and clean-machine review")
     if os.name != "nt":
-        parser.error("Build portable candidates on Windows")
+        parser.error("Build portable packages on Windows")
     host = next(line.removeprefix("host: ") for line in command("rustc", "-vV").splitlines() if line.startswith("host: "))
     if host not in ("x86_64-pc-windows-gnu", "x86_64-pc-windows-msvc"):
         parser.error("Only native Windows x64 builds are currently supported")
@@ -198,7 +182,7 @@ def main():
     if json.loads((ROOT / "package.json").read_text())["version"] != version:
         raise ValueError("Cargo/npm version mismatch")
     if os.environ.get("CARGO_BUILD_TARGET", host) != host:
-        parser.error("Cross-compilation is not supported by this candidate packager")
+        parser.error("Cross-compilation is not supported by this packager")
     messages = command("cargo", "build", "--locked", "--release", "--target", host, "--bin", "kapsel",
                        "--message-format=json-render-diagnostics")
     artifacts = [json.loads(line) for line in messages.splitlines() if line.startswith("{")]
@@ -244,37 +228,33 @@ def main():
         "licenses/apps/manifest.json": (ROOT / "assets/apps/manifest.json").read_bytes(),
         "licenses/fonts/LICENSE-Font-Awesome.txt": (ROOT / "assets/fonts/LICENSE-Font-Awesome.txt").read_bytes(),
     })
+    notice_sources = {name: content for name, content in files.items() if name.startswith("licenses/")}
+    if missing:
+        raise ValueError(f"Missing dependency notice sources: {', '.join(missing)}")
+    files = {name: content for name, content in files.items() if not name.startswith("licenses/")}
+    files[NOTICES_NAME] = notice_text(notice_sources)
     report = {
-        "version": version, "target": host, "status": "LOCAL CANDIDATE - NOT RELEASE APPROVED",
+        "version": version, "target": host, "status": "UNSIGNED PORTABLE",
         "source_commit": command("git", "rev-parse", "HEAD").strip(),
         "source_dirty": bool(command("git", "status", "--porcelain").strip()),
         "executable_sha256": hashlib.sha256(files["kapsel.exe"]).hexdigest(),
         "direct_imports": imports,
         "manifest": manifest_report,
-        "missing_crate_notice_files": missing,
-        "license_reviews": supplements.get("review_required", []),
-        "unknown_license_expressions": sorted({
-            package["license"] or "UNDECLARED" for package in metadata["packages"]
-            if package["id"] != metadata["resolve"]["root"] and package["license"] not in LICENSE_CHOICES
-        }),
         "unverified": [
             "Clean Windows 11 x64 startup without a development toolchain",
             "Transitive and dynamically loaded native DLL requirements",
             "Dependency license obligations, native bundled components and artwork redistribution review",
             "Compiler-runtime/native licensing review beyond collected Rust notices",
             "Authenticode is not applied; SmartScreen/enterprise policy may block execution",
-        ],
+        ] + [f"{', '.join(item['packages'])}: {item['reason']}" for item in supplements.get("review_required", [])],
     }
     files["PACKAGE-AUDIT.json"] = (json.dumps(report, indent=2) + "\n").encode()
-    name = f"kapsel-{version}-windows-x64-{host.rsplit('-', 1)[1]}-portable-candidate"
+    name = f"kapsel-{version}-windows-x64-{host.rsplit('-', 1)[1]}-portable"
     output = args.output.resolve() / f"{name}.zip"
     # Keep extracted paths short; the ZIP filename already carries target/toolchain/status.
     digest = write_archive(output, f"kapsel-{version}", files)
     print(json.dumps({"zip": str(output), "sha256": digest, "entries": len(files),
-                      "missing_crate_notices": len(missing),
-                      "license_reviews": report["license_reviews"],
-                      "unknown_license_expressions": report["unknown_license_expressions"],
-                      "manifest": manifest_report, "status": report["status"]}, indent=2))
+                       "manifest": manifest_report, "status": report["status"]}, indent=2))
 
 
 if __name__ == "__main__":

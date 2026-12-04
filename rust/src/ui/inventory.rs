@@ -154,6 +154,9 @@ impl CatalogView {
     }
 
     pub(super) fn refresh_inventory(&mut self, cx: &mut Context<Self>) {
+        if self.updates.installing {
+            return;
+        }
         if self.inventory.busy
             || self.operation_running
             || self.pending_operation.is_some()

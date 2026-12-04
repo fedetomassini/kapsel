@@ -59,7 +59,7 @@ impl CatalogView {
             return false;
         }
         if self.preferences.saved {
-            return true;
+            return self.authorize_update_close(cx);
         }
         let Some(session) = self.preferences.session.clone() else {
             return true;
@@ -71,7 +71,7 @@ impl CatalogView {
         let handle = window.window_handle();
         let task = cx
             .background_executor()
-            .spawn(async move { session.save(provider, state) });
+            .spawn(async move { session.save_snapshot(provider, state) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = cx.update_window(handle, |_, window, cx| {
@@ -79,11 +79,13 @@ impl CatalogView {
                     .update(cx, |this, cx| {
                         this.preferences.saving = false;
                         match result {
-                            Ok(()) => {
+                            Ok(session) => {
+                                this.preferences.session = Some(session);
                                 this.preferences.saved = true;
-                                true
+                                this.authorize_update_close(cx)
                             }
                             Err(error) => {
+                                this.update_save_failed();
                                 this.preferences.error = Some(error);
                                 cx.notify();
                                 false

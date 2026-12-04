@@ -15,6 +15,18 @@ The package worker never accesses controls. A queued result is consumed on the U
 elapsed-time updates do not imply download percentage. Only one provider may run at a time.
 Closing is refused while it runs. Kapsel never kills the active installer.
 
+## Kapsel Self-Update
+
+Kapsel's own release checks and portable updater are separate from package-provider inventory and
+execution (`rust/src/self_update`, `rust/src/ui/self_update.rs`). GitHub HTTPS metadata supplies the
+exact stable-release URL/size/digest; explicit CDN redirects, response/ZIP limits, non-linked paths and
+a file allowlist bound the external inputs. The native helper waits on the original parent process
+handle, and cannot replace anything without the permit written after a successful preference save.
+Only managed application files, including the consolidated notice text, are transacted, with
+reverse-order rollback and startup acknowledgement; legacy notice directories are not managed.
+`Data` and unrelated top-level paths are never enumerated for replacement. No running app/provider is
+forcibly killed. This is not an independently signed update channel or power-loss recovery.
+
 ## Package Safety
 
 Package IDs allow ASCII letters, digits, dots, underscores, plus and hyphen, starting with a letter
