@@ -32,6 +32,21 @@ pub(super) struct Inventory {
 }
 
 impl Inventory {
+    pub(super) fn installed(
+        &self,
+        provider: Provider,
+        id: &str,
+    ) -> Option<&kapsel::inventory::Package> {
+        let state = self.state(provider);
+        if self.busy || state.error.is_some() {
+            return None;
+        }
+        let snapshot = state.snapshot.as_ref()?;
+        snapshot
+            .fresh()
+            .then(|| snapshot.installed.packages.get(&id.to_ascii_lowercase()))
+            .flatten()
+    }
     pub(super) fn candidate(
         &self,
         provider: Provider,
@@ -47,7 +62,7 @@ impl Inventory {
         for state in &mut self.providers {
             if state.snapshot.is_some() {
                 state.error = Some(
-                    "Software may have changed. Refresh required before another update.".into(),
+                    "Software may have changed. Refresh required before another update or uninstall.".into(),
                 );
             }
         }
@@ -64,6 +79,24 @@ impl Inventory {
 }
 
 impl CatalogView {
+    pub(super) fn ensure_inventory(&mut self, cx: &mut Context<Self>) {
+        let state = self.inventory.state(self.provider);
+        if state.error.is_some()
+            || state
+                .snapshot
+                .as_ref()
+                .is_none_or(|snapshot| !snapshot.fresh())
+        {
+            self.refresh_inventory(cx);
+        }
+    }
+    pub(super) fn installed_package(
+        &self,
+        app: &Application,
+    ) -> Option<&kapsel::inventory::Package> {
+        self.inventory
+            .installed(self.provider, self.provider_id(app)?)
+    }
     pub(super) fn cancel_inventory(&mut self) {
         if let Some(cancel) = &self.inventory.cancel {
             cancel.store(true, Ordering::Relaxed);
@@ -217,11 +250,11 @@ impl CatalogView {
                 % 86400;
             let age = snapshot.started.elapsed().as_secs();
             let updates = match &snapshot.updates {
-                Ok(list) => format!("{} update rows", list.packages.len()),
+                Ok(list) => format!("Updates: {}", list.packages.len()),
                 Err(error) => format!("Updates unavailable: {error}"),
             };
             format!(
-                "{}: {} installed rows · {updates} · checked {:02}:{:02} UTC ({age}s ago){}",
+                "{} · Installed: {} · {updates} · checked {:02}:{:02} UTC ({age}s ago){}",
                 self.provider.name(),
                 snapshot.installed.packages.len(),
                 seconds / 3600,
@@ -236,13 +269,23 @@ impl CatalogView {
         });
         div().flex().flex_col().gap_2()
             .child(div().flex().gap_2().items_center()
-                .children([(View::All, "Catalog"), (View::Installed, "Installed"), (View::Updates, "Updates")].into_iter().map(|(view, label)|
-                    control(label, label, self.inventory.view == view).on_click(cx.listener(move |this, _, _, cx| {
-                        this.inventory.view = view;
-                        this.refilter(cx);
-                    }))))
+                .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child("Provider"))
+                .children([Provider::Winget, Provider::Chocolatey].into_iter().map(|provider| {
+                    control(provider.name(), provider.name(), self.provider == provider)
+                        .disabled(self.operation_running || self.inventory.busy || self.preferences.saving)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if this.operation_running || this.inventory.busy || this.preferences.saving {
+                                return;
+                            }
+                            this.provider = provider;
+                            this.refilter(cx);
+                            this.ensure_inventory(cx);
+                        }))
+                }))
                 .child(div().flex_1())
                 .child(Button::new("refresh-inventory")
+                    .icon(UiIcon::Refresh)
+                    .loading_icon(UiIcon::Refresh)
                     .label(if self.inventory.busy { "Checking…" } else { "Check for updates" })
                     .primary()
                     .loading(self.inventory.busy)

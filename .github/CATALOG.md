@@ -4,7 +4,7 @@
 
 This catalog is generated from the validated `src/applications.json` source.
 
-**254 applications across 9 categories.**
+**255 applications across 9 categories.**
 
 ## Browsers
 
@@ -268,6 +268,7 @@ This catalog is generated from the validated `src/applications.json` source.
 | Joplin | Joplin is an open-source note-taking and to-do application with Markdown support. | Yes | `Joplin.Joplin` | `joplin` | [Open](https://joplinapp.org/) |
 | JPEG View | JPEGView is a lean, fast and highly configurable viewer/editor for JPEG, BMP, PNG, WEBP, TGA, GIF, JXL, HEIC, HEIF, AVIF and TIFF images with a minimal GUI. | Yes | `sylikc.JPEGView` | `jpegview` | [Open](https://github.com/sylikc/jpegview) |
 | KeePassXC | KeePassXC is an open-source password manager compatible with KeePass databases. | Yes | `KeePassXCTeam.KeePassXC` | `keepassxc` | [Open](https://keepassxc.org/) |
+| Klakk | Klakk plays mechanical keyboard sounds as you type in Windows applications, with selectable sound packs, volume and audio output. Proprietary software with a 3-day trial; continued use requires a paid license. | No | `Klakk.Klakk` | `klakk` | [Open](https://tryklakk.com/en/windows/) |
 | MSEdgeRedirect | A Tool to Redirect News, Search, Widgets, Weather, and More to your default browser. | Yes | `rcmaehl.MSEdgeRedirect` | `msedgeredirect` | [Open](https://github.com/rcmaehl/MSEdgeRedirect) |
 | MSI Afterburner | MSI Afterburner is a graphics card overclocking utility with advanced features. | No | `Guru3D.Afterburner` | `msiafterburner` | [Open](https://www.msi.com/Landing/afterburner) |
 | NanaZip | NanaZip is a fast and efficient file compression and decompression tool. | Yes | `M2Team.NanaZip` | `nanazip` | [Open](https://github.com/M2Team/NanaZip) |

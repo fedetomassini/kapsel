@@ -629,6 +629,15 @@
 		"winget": "sylikc.JPEGView",
 		"foss": true
 	},
+	"klakk": {
+		"category": "Utilities",
+		"choco": "klakk",
+		"content": "Klakk",
+		"description": "Klakk plays mechanical keyboard sounds as you type in Windows applications, with selectable sound packs, volume and audio output. Proprietary software with a 3-day trial; continued use requires a paid license.",
+		"link": "https://tryklakk.com/en/windows/",
+		"winget": "Klakk.Klakk",
+		"foss": false
+	},
 	"klite": {
 		"category": "Multimedia Tools",
 		"choco": "k-litecodecpack-standard",

@@ -44,6 +44,19 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 
 ## Critical Checks
 
+The injected `--check-icons` renderer also decodes every embedded interface SVG and checks for
+visible pixels. Inspect the actual monochrome buttons/sidebar at minimum window size; application
+logos retain their existing device-size/cache regressions. No icon downloads occur during normal builds.
+
+The injected `--check-inventory` suite checks installed-app detection at startup without pressing
+Check for updates, automatic discovery for an unchecked provider and reuse of fresh provider results.
+Other native suites wait for their injected startup scan before exercising package actions.
+It also covers uninstall confirmation/cancellation, unchecked,
+failed and expired observations, provider isolation, pins/update-source failure, invalidated
+confirmation, simulated failure and a fresh confirmed retry, then success/inventory refresh.
+Only the injected runner is used. Command tests cover exact uninstall arguments and reject
+Chocolatey's special `all` target; no real uninstall is part of automated verification.
+
 `npm run test:portable` runs Python 3.11+ archive allowlist, checksum, unsafe-path, overwrite-refusal
 and notice-inventory checks, manifest requirements, pinned supplement checksums and rejection
 of mismatched source or remote asset bytes. Rust tests also cover executable-relative portable path resolution and

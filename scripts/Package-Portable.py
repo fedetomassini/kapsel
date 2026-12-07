@@ -227,6 +227,8 @@ def main():
         "licenses/apps/LICENSE-SVGL.txt": (ROOT / "assets/apps/LICENSE-SVGL.txt").read_bytes(),
         "licenses/apps/manifest.json": (ROOT / "assets/apps/manifest.json").read_bytes(),
         "licenses/fonts/LICENSE-Font-Awesome.txt": (ROOT / "assets/fonts/LICENSE-Font-Awesome.txt").read_bytes(),
+        "licenses/ui/LICENSE-LUCIDE.txt": (ROOT / "assets/ui/LICENSE-LUCIDE.txt").read_bytes(),
+        "licenses/ui/NOTICE.md": (ROOT / "assets/ui/NOTICE.md").read_bytes(),
     })
     notice_sources = {name: content for name, content in files.items() if name.startswith("licenses/")}
     if missing:

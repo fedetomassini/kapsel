@@ -6,6 +6,15 @@ mod brand;
 mod theme;
 mod ui {
     include!("../../rust/src/ui.rs");
+    pub async fn wait_for_inventory(view: &gpui::Entity<CatalogView>, cx: &mut gpui::AsyncApp) {
+        for _ in 0..200 {
+            if cx.update(|cx| !view.read(cx).inventory.busy).unwrap() {
+                return;
+            }
+            gpui::Timer::after(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("Injected startup inventory timed out");
+    }
     pub fn show_self_update(
         view: &gpui::Entity<CatalogView>,
         window: &mut gpui::Window,
@@ -110,6 +119,18 @@ mod ui {
             match step {
                 0 => {
                     view.inspect_application(firefox, cx);
+                    assert!(
+                        view.installed_package(&view.applications[firefox])
+                            .is_some(),
+                        "Startup must detect installed apps without clicking Check for updates"
+                    );
+                    view.ensure_inventory(cx);
+                    assert!(!view.inventory.busy, "Do not repeat a fresh startup scan");
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(
+                        view.pending_operation.is_none(),
+                        "Already-detected applications cannot start another installation"
+                    );
                     view.refresh_inventory(cx);
                     assert!(view.inventory.busy);
                     assert!(!view.allow_close(cx));
@@ -149,6 +170,11 @@ mod ui {
                     );
                     view.request_operation(kapsel::packages::Action::Upgrade, window, cx);
                     assert!(view.pending_operation.is_none());
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(
+                        view.pending_operation.is_none(),
+                        "Failed inventory cannot authorize removal"
+                    );
                     crate::INVENTORY_MODE.store(0, std::sync::atomic::Ordering::Relaxed);
                     view.refresh_inventory(cx);
                     true
@@ -188,6 +214,14 @@ mod ui {
                         view.inventory_label(&view.applications[firefox])
                             .contains(expected)
                     );
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert_eq!(
+                        view.pending_operation.is_some(),
+                        step == 6,
+                        "Expired observations must block uninstall; update pins must not"
+                    );
+                    view.quick_keys(&gpui::Keystroke::parse("escape").unwrap(), window, cx);
+                    assert!(view.pending_operation.is_none() && !view.operation_running);
                     crate::INVENTORY_MODE.store(
                         if step == 5 { 3 } else { 4 },
                         std::sync::atomic::Ordering::Relaxed,
@@ -210,13 +244,28 @@ mod ui {
                         view.visible.contains(&firefox),
                         "An update-query failure must not discard inventory"
                     );
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(
+                        view.pending_operation.is_some(),
+                        "Installed evidence survives update-source failure"
+                    );
+                    view.quick_keys(&gpui::Keystroke::parse("escape").unwrap(), window, cx);
                     view.provider = kapsel::packages::Provider::Chocolatey;
                     assert!(
                         view.update_candidate(&view.applications[firefox]).is_none(),
                         "Do not reuse winget evidence for Chocolatey"
                     );
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(
+                        view.pending_operation.is_none(),
+                        "Never reuse another provider's evidence"
+                    );
                     crate::INVENTORY_MODE.store(0, std::sync::atomic::Ordering::Relaxed);
-                    view.refresh_inventory(cx);
+                    view.ensure_inventory(cx);
+                    assert!(
+                        view.inventory.busy,
+                        "An unchecked provider must scan when selected"
+                    );
                     true
                 }
                 8 => {
@@ -226,6 +275,15 @@ mod ui {
                     assert!(view.update_candidate(&view.applications[firefox]).is_some());
                     view.provider = kapsel::packages::Provider::Winget;
                     assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    view.ensure_inventory(cx);
+                    assert!(
+                        !view.inventory.busy,
+                        "A fresh provider snapshot can be reused"
+                    );
+                    assert!(
+                        view.installed_package(&view.applications[firefox])
+                            .is_some()
+                    );
                     view.refresh_inventory(cx);
                     true
                 }
@@ -234,8 +292,79 @@ mod ui {
                         return false;
                     }
                     assert!(view.update_candidate(&view.applications[firefox]).is_some());
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(view.pending_operation.is_some());
                     view.inventory.invalidate();
+                    view.start_operation(window, cx);
+                    assert!(!view.operation_running && view.pending_operation.is_none());
                     assert!(view.update_candidate(&view.applications[firefox]).is_none());
+                    assert!(view.allow_close(cx));
+                    view.refresh_inventory(cx);
+                    true
+                }
+                10 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    crate::PACKAGE_MODE.store(2, std::sync::atomic::Ordering::Relaxed);
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(view.pending_operation.is_some() && !view.operation_running);
+                    view.start_operation(window, cx);
+                    assert!(view.operation_running && !view.allow_close(cx));
+                    let operation = view.activity.operation.as_ref().unwrap();
+                    assert_eq!(operation.action, kapsel::packages::Action::Uninstall);
+                    assert!(
+                        operation
+                            .command
+                            .starts_with("winget uninstall --id Mozilla.Firefox --exact")
+                    );
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(
+                        view.pending_operation.is_none(),
+                        "No overlap while uninstalling"
+                    );
+                    true
+                }
+                11 => {
+                    if view.operation_running || view.inventory.busy {
+                        return false;
+                    }
+                    assert_eq!(
+                        view.activity.result.as_ref().unwrap().outcome,
+                        kapsel::packages::Outcome::Failed
+                    );
+                    assert!(
+                        view.installed_package(&view.applications[firefox])
+                            .is_some()
+                    );
+                    assert!(
+                        view.pending_operation.is_none(),
+                        "A failed uninstall must not retry automatically"
+                    );
+                    crate::PACKAGE_MODE.store(1, std::sync::atomic::Ordering::Relaxed);
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(
+                        view.pending_operation.is_some(),
+                        "Retry still requires a new confirmation"
+                    );
+                    view.start_operation(window, cx);
+                    true
+                }
+                12 => {
+                    if view.operation_running || view.inventory.busy {
+                        return false;
+                    }
+                    assert_eq!(
+                        view.activity.result.as_ref().unwrap().outcome,
+                        kapsel::packages::Outcome::Completed
+                    );
+                    assert!(
+                        view.installed_package(&view.applications[firefox])
+                            .is_none(),
+                        "Refresh must remove a package no longer reported as installed"
+                    );
+                    view.request_operation(kapsel::packages::Action::Uninstall, window, cx);
+                    assert!(view.pending_operation.is_none());
                     assert!(view.allow_close(cx));
                     true
                 }
@@ -545,8 +674,13 @@ fn simulate_inventory(
         "firefox"
     };
     let mode = INVENTORY_MODE.load(std::sync::atomic::Ordering::Relaxed);
+    let installed = if mode == 5 {
+        String::new()
+    } else {
+        format!("{id}|130.0\n")
+    };
     Ok(Snapshot {
-        installed: parse_chocolatey(&format!("{id}|130.0\n"), false)?,
+        installed: parse_chocolatey(&installed, false)?,
         updates: if mode == 4 {
             Err("Simulated update-source failure".into())
         } else {
@@ -568,7 +702,7 @@ fn simulate_inventory(
     })
 }
 
-fn simulate(_command: &PackageCommand) -> Result<ProcessResult, String> {
+fn simulate(command: &PackageCommand) -> Result<ProcessResult, String> {
     println!("SIMULATED_PACKAGE_STARTED");
     let mode = PACKAGE_MODE.load(std::sync::atomic::Ordering::Relaxed);
     std::thread::sleep(std::time::Duration::from_secs(4));
@@ -617,6 +751,9 @@ fn simulate(_command: &PackageCommand) -> Result<ProcessResult, String> {
         4 => (Outcome::AlreadyInstalled, -1978335135),
         _ => (Outcome::RestartRequired, 3010),
     };
+    if command.action == kapsel::packages::Action::Uninstall && outcome == Outcome::Completed {
+        INVENTORY_MODE.store(5, std::sync::atomic::Ordering::Relaxed);
+    }
     Ok(ProcessResult {
         outcome,
         exit_code,
@@ -656,6 +793,26 @@ fn check_logo_rasterization() {
             let mut checked = 0;
             for path in paths {
                 let (directory, file) = path.rsplit_once('/').unwrap();
+                if directory == "icons" {
+                    let source = Resource::Embedded(path.clone());
+                    let (load, _) = cx
+                        .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
+                        .unwrap();
+                    let image = load.await.unwrap_or_else(|error| panic!("{path}: {error}"));
+                    assert_eq!((image.size(0).width.0, image.size(0).height.0), (48, 48));
+                    assert!(
+                        image
+                            .as_bytes(0)
+                            .unwrap()
+                            .as_chunks::<4>()
+                            .0
+                            .iter()
+                            .any(|pixel| pixel[3] > 0),
+                        "Empty UI icon: {path}"
+                    );
+                    checked += 1;
+                    continue;
+                }
                 let sizes: &[f32] = if directory == "branding" {
                     &[24., 34.]
                 } else {
@@ -877,6 +1034,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
+                ui::wait_for_inventory(&view, cx).await;
                 cx.update(|cx| ui::check_favorites(&view, cx)).unwrap();
                 let restarted = kapsel::preferences::load(&path).unwrap();
                 assert!(restarted.favorites.contains("firefox"));
@@ -892,7 +1050,8 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
-                for step in 0..10 {
+                ui::wait_for_inventory(&view, cx).await;
+                for step in 0..13 {
                     let started = std::time::Instant::now();
                     loop {
                         let ready = cx
@@ -919,6 +1078,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
+                ui::wait_for_inventory(&view, cx).await;
                 for step in 0..7 {
                     let started = std::time::Instant::now();
                     loop {
@@ -955,6 +1115,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
+                ui::wait_for_inventory(&view, cx).await;
                 let steps = [
                     ("ctrl-f", false, "", "", false),
                     ("text:7zip", false, "7zip", "", false),
@@ -1004,6 +1165,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
+                ui::wait_for_inventory(&view, cx).await;
                 cx.update_window(test_window.into(), |_, window, cx| {
                     ui::show_self_update(&view, window, cx)
                 })
@@ -1014,6 +1176,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
+                ui::wait_for_inventory(&view, cx).await;
                 for step in 0..8 {
                     let started = std::time::Instant::now();
                     loop {
@@ -1041,6 +1204,7 @@ fn main() {
             let view = test_view.unwrap();
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
+                ui::wait_for_inventory(&view, cx).await;
                 for step in 0..18 {
                     let started = std::time::Instant::now();
                     loop {

@@ -1,5 +1,8 @@
 #[path = "brand/apps.rs"]
 mod apps;
+#[path = "brand/icons.rs"]
+mod icons;
+pub use icons::UiIcon;
 
 use gpui::{AssetSource, Div, Img, SharedString, div, img, prelude::*, px, rgb};
 use image::{GrayImage, ImageEncoder, Rgba, RgbaImage, imageops::FilterType};
@@ -45,6 +48,9 @@ fn rasterize_mark(pixels: u32) -> gpui::Result<Vec<u8>> {
 pub struct Branding;
 impl AssetSource for Branding {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
+        if let Some((_, bytes)) = icons::ASSETS.iter().find(|(name, _)| *name == path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
+        }
         if path == "branding/logo.png" {
             return Ok(Some(Cow::Borrowed(
                 include_bytes!("../../assets/logo.png").as_slice(),
@@ -87,6 +93,9 @@ impl AssetSource for Branding {
     }
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
         let mut paths = Vec::new();
+        if matches!(path, "" | "icons") {
+            paths.extend(icons::ASSETS.iter().map(|(path, _)| (*path).into()));
+        }
         if matches!(path, "" | "branding") {
             paths.push("branding/logo.png".into());
         }

@@ -57,6 +57,11 @@ when needed with `python scripts/Prepare-Brand.py` (optional Pillow tooling, not
 Keep the original and bundled third-party assets/notices. Shortcuts to the executable use its icon;
 shortcuts to `kapsel.cmd` require selecting the ICO explicitly.
 JetBrains Mono is used only if already installed; no font is downloaded automatically.
+Interface icons live in `assets/ui`: a small pinned Lucide SVG selection with its upstream license
+and provenance. `rust/src/brand/icons.rs` supplies typed paths and embedded bytes to the existing
+GPUI icon/button renderer. Monochrome masks inherit control colors; text labels remain visible.
+These are separate from full-color application logos and require no additional crate or icon font.
+The portable packager includes the Lucide notice/license in the plain third-party document.
 Kapsel's approved mark remains the original PNG-derived white artwork, not a claimed vector redraw.
 Title-bar/sidebar variants are resized on demand to the current device-pixel dimensions with
 Lanczos filtering of alpha coverage; white RGB is preserved to avoid dark transparent-edge halos.

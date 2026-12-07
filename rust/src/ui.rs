@@ -1,3 +1,4 @@
+use crate::brand::UiIcon;
 use std::collections::{BTreeMap, BTreeSet};
 #[path = "ui/activity.rs"]
 mod activity;
@@ -20,7 +21,7 @@ use gpui::{
     actions, div, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Selectable,
+    ActiveTheme, Disableable, Icon, Selectable,
     button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
     menu::{ContextMenuExt, PopupMenuItem},
@@ -228,6 +229,7 @@ impl CatalogView {
         if view.updates.startup_enabled() {
             view.start_app_check(cx);
         }
+        view.refresh_inventory(cx);
         view
     }
 
@@ -384,11 +386,13 @@ impl CatalogView {
                     },
                     self.updates.available(),
                 )
+                .icon(UiIcon::Info)
                 .mr_2()
                 .on_click(cx.listener(|this, _, window, cx| this.open_about(window, cx))),
             )
             .child(
                 control("quick-search", "Search · Ctrl+K", false)
+                    .icon(UiIcon::Search)
                     .mr_2()
                     .on_click(
                         cx.listener(|this, _, window, cx| this.toggle_quick_search(window, cx)),
@@ -396,6 +400,7 @@ impl CatalogView {
             )
             .child(
                 control("toggle-details", "Details", self.show_details)
+                    .icon(UiIcon::Details)
                     .mr_3()
                     .tooltip("Show or hide details · Ctrl+I")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -432,7 +437,8 @@ impl CatalogView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let selected = self.filter.category.as_deref() == category
-            && (category.is_some() || !self.favorites_only);
+            && (category.is_some()
+                || (!self.favorites_only && self.inventory.view == inventory::View::All));
         let category = category.map(str::to_owned);
         let label = category
             .clone()
@@ -456,6 +462,12 @@ impl CatalogView {
                     .child(
                         div()
                             .text_color(rgb(if selected { ACCENT } else { TEXT }))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .when(category.is_none(), |view| {
+                                view.child(Icon::new(UiIcon::Catalog).size(px(16.)))
+                            })
                             .child(label),
                     )
                     .child(
@@ -470,6 +482,7 @@ impl CatalogView {
                 this.filter.category.clone_from(&category);
                 if category.is_none() {
                     this.favorites_only = false;
+                    this.inventory.view = inventory::View::All;
                 }
                 this.refilter(cx);
             }))
@@ -513,14 +526,55 @@ impl CatalogView {
                     .overflow_y_scroll()
                     .child(self.navigation_item(0, None, self.applications.len(), cx))
                     .child(
+                        control(
+                            "sidebar-installed",
+                            "Installed",
+                            self.inventory.view == inventory::View::Installed,
+                        )
+                        .icon(UiIcon::Installed)
+                        .w_full()
+                        .mt_2()
+                        .justify_start()
+                        .tooltip("Show catalog applications detected by the selected provider")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.inventory.view = inventory::View::Installed;
+                            this.favorites_only = false;
+                            this.filter.category = None;
+                            this.refilter(cx);
+                            this.ensure_inventory(cx);
+                        })),
+                    )
+                    .child(
+                        control(
+                            "sidebar-updates",
+                            "Updates",
+                            self.inventory.view == inventory::View::Updates,
+                        )
+                        .icon(UiIcon::Refresh)
+                        .w_full()
+                        .mt_2()
+                        .justify_start()
+                        .tooltip("Show available updates reported by the selected provider")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.inventory.view = inventory::View::Updates;
+                            this.favorites_only = false;
+                            this.filter.category = None;
+                            this.refilter(cx);
+                            this.ensure_inventory(cx);
+                        })),
+                    )
+                    .child(
                         control("favorites", "Favorites", self.favorites_only)
+                            .icon(UiIcon::Favorite)
                             .w_full()
+                            .mt_2()
                             .justify_start()
                             .disabled(self.favorites_error.is_some())
                             .tooltip("Show favorite applications")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.favorites_only = !this.favorites_only;
                                 this.filter.category = None;
+                                this.inventory.view = inventory::View::All;
                                 this.refilter(cx);
                             })),
                     )
@@ -635,11 +689,39 @@ impl CatalogView {
                                     .child(self.visible.len().to_string()),
                             ),
                     )
-                    .when(has_filters, |view| {
-                        view.child(control("reset-filters", "Reset filters", false).on_click(
-                            cx.listener(|this, _, window, cx| this.reset_filters(window, cx)),
-                        ))
-                    }),
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .items_center()
+                            .when(has_filters, |view| {
+                                view.child(
+                                    control("reset-filters", "Reset filters", false)
+                                        .icon(UiIcon::Reset)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.reset_filters(window, cx)
+                                        })),
+                                )
+                            })
+                            .child(
+                                control(
+                                    "activity",
+                                    if self.operation_running {
+                                        "Activity · Running"
+                                    } else {
+                                        "Activity"
+                                    },
+                                    self.activity_open,
+                                )
+                                .icon(UiIcon::Activity)
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.activity_open = !this.activity_open;
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                    ),
             )
             .child(
                 div()
@@ -662,8 +744,8 @@ impl CatalogView {
                             })),
                     ),
             )
-            .child(self.package_controls(cx))
             .child(self.inventory_controls(cx))
+            .child(self.package_controls(cx))
     }
 
     fn application_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -854,11 +936,20 @@ impl CatalogView {
                             && !this.inventory.busy
                             && !this.preferences.saving,
                         this.update_candidate(app).is_some(),
+                        this.installed_package(app).is_some(),
                         this.favorites.contains(&app.key.to_lowercase()),
                         this.preferences.session.is_some() && !this.preferences.saving,
                     )
                 });
-                let Ok((name, provider, enabled, can_update, favorite, can_favorite)) = state
+                let Ok((
+                    name,
+                    provider,
+                    enabled,
+                    can_update,
+                    can_uninstall,
+                    favorite,
+                    can_favorite,
+                )) = state
                 else {
                     return menu;
                 };
@@ -880,13 +971,18 @@ impl CatalogView {
                 for action in [
                     kapsel::packages::Action::Install,
                     kapsel::packages::Action::Upgrade,
+                    kapsel::packages::Action::Uninstall,
                 ] {
                     let owner = context_owner.clone();
                     menu = menu.item(
                         PopupMenuItem::new(format!("{}…", action.label()))
                             .disabled(
                                 !enabled
-                                    || (action == kapsel::packages::Action::Upgrade && !can_update),
+                                    || (action == kapsel::packages::Action::Install
+                                        && can_uninstall)
+                                    || (action == kapsel::packages::Action::Upgrade && !can_update)
+                                    || (action == kapsel::packages::Action::Uninstall
+                                        && !can_uninstall),
                             )
                             .on_click(move |_, window, cx| {
                                 let _ = owner.update(cx, |this, cx| {
@@ -1229,6 +1325,7 @@ fn control(id: &'static str, label: &'static str, selected: bool) -> Button {
         .h(px(30.))
         .px_3()
         .rounded(px(4.))
+        .text_color(rgb(if selected { ACCENT } else { TEXT }))
         .child(
             div()
                 .text_size(px(12.))

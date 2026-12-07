@@ -1,6 +1,6 @@
 {
   "name": "kapsel",
-  "version": "1.6.5",
+  "version": "1.6.6",
   "private": true,
   "license": "MIT",
   "description": "Native Windows application catalog and package manager.",

@@ -28,12 +28,14 @@ impl Provider {
 pub enum Action {
     Install,
     Upgrade,
+    Uninstall,
 }
 impl Action {
     pub fn label(self) -> &'static str {
         match self {
             Self::Install => "Install",
             Self::Upgrade => "Update",
+            Self::Uninstall => "Uninstall",
         }
     }
 }
@@ -47,6 +49,9 @@ pub struct PackageCommand {
 impl PackageCommand {
     pub fn new(provider: Provider, action: Action, id: &str) -> Result<Self, String> {
         if id.is_empty()
+            || (provider == Provider::Chocolatey
+                && action == Action::Uninstall
+                && id.eq_ignore_ascii_case("all"))
             || !id.as_bytes()[0].is_ascii_alphanumeric()
             || !id
                 .bytes()
@@ -57,8 +62,18 @@ impl PackageCommand {
         let verb = match action {
             Action::Install => "install",
             Action::Upgrade => "upgrade",
+            Action::Uninstall => "uninstall",
         };
         let args = match provider {
+            Provider::Winget if action == Action::Uninstall => vec![
+                verb,
+                "--id",
+                id,
+                "--exact",
+                "--silent",
+                "--disable-interactivity",
+                "--accept-source-agreements",
+            ],
             Provider::Winget => vec![
                 verb,
                 "--id",
@@ -108,8 +123,9 @@ pub enum Outcome {
 }
 pub fn classify(provider: Provider, action: Action, code: i32) -> Outcome {
     match (provider, action, code) {
-        (Provider::Winget, _, -1978335189 | -1978335153)
+        (Provider::Winget, Action::Install | Action::Upgrade, -1978335189 | -1978335153)
         | (Provider::Chocolatey, Action::Upgrade, 2) => Outcome::Unchanged,
+        (Provider::Winget, Action::Uninstall, -1978335212) => Outcome::Unchanged,
         (Provider::Winget, Action::Install, -1978335135) => Outcome::AlreadyInstalled,
         (Provider::Chocolatey, _, 1641 | 3010) => Outcome::RestartRequired,
         (_, _, 0) => Outcome::Completed,
@@ -210,8 +226,37 @@ mod tests {
                 .arguments,
             ["install", "7zip", "-y"]
         );
+        assert_eq!(
+            PackageCommand::new(Provider::Winget, Action::Uninstall, "Mozilla.Firefox")
+                .unwrap()
+                .arguments,
+            [
+                "uninstall",
+                "--id",
+                "Mozilla.Firefox",
+                "--exact",
+                "--silent",
+                "--disable-interactivity",
+                "--accept-source-agreements"
+            ]
+        );
+        assert_eq!(
+            PackageCommand::new(Provider::Chocolatey, Action::Uninstall, "firefox")
+                .unwrap()
+                .arguments,
+            ["uninstall", "firefox", "-y"]
+        );
         for id in ["", "--all", "foo bar", "a;shutdown", "a\"b", "../foo"] {
             assert!(PackageCommand::new(Provider::Winget, Action::Install, id).is_err());
+            for provider in [Provider::Winget, Provider::Chocolatey] {
+                assert!(PackageCommand::new(provider, Action::Uninstall, id).is_err());
+            }
+        }
+        for id in ["all", "ALL"] {
+            assert!(
+                PackageCommand::new(Provider::Chocolatey, Action::Uninstall, id).is_err(),
+                "Chocolatey's special all target must never remove the whole package set"
+            );
         }
         let pinned_target =
             PackageCommand::upgrade_to(Provider::Winget, "Mozilla.Firefox", "131.0").unwrap();
@@ -285,6 +330,33 @@ mod tests {
                 Outcome::RestartRequired,
             ),
             (Provider::Winget, Action::Install, 3010, Outcome::Failed),
+            (Provider::Winget, Action::Uninstall, 0, Outcome::Completed),
+            (
+                Provider::Chocolatey,
+                Action::Uninstall,
+                0,
+                Outcome::Completed,
+            ),
+            (
+                Provider::Winget,
+                Action::Uninstall,
+                -1978335212,
+                Outcome::Unchanged,
+            ),
+            (
+                Provider::Winget,
+                Action::Uninstall,
+                -1978335189,
+                Outcome::Failed,
+            ),
+            (Provider::Chocolatey, Action::Uninstall, 2, Outcome::Failed),
+            (
+                Provider::Chocolatey,
+                Action::Uninstall,
+                3010,
+                Outcome::RestartRequired,
+            ),
+            (Provider::Winget, Action::Uninstall, 1, Outcome::Failed),
         ] {
             assert_eq!(classify(provider, action, code), expected);
         }
