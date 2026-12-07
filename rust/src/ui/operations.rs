@@ -1,5 +1,6 @@
 use super::activity::{ActivityTab, Operation};
 use super::*;
+use crate::theme::DANGER;
 use gpui::{MouseButton, Timer, rgba};
 use kapsel::packages::{Action, PackageCommand, Provider};
 use std::{
@@ -66,6 +67,12 @@ impl CatalogView {
             Provider::Chocolatey => app.choco_id.as_deref(),
         };
         let Some(id) = id else { return };
+        if action == Action::Install && self.installed_package(app).is_some() {
+            self.feedback =
+                Some("This application is already detected as installed by this provider.".into());
+            cx.notify();
+            return;
+        }
         let target = if action == Action::Upgrade {
             let Some(candidate) = self.update_candidate(app) else {
                 self.feedback = Some(
@@ -76,10 +83,21 @@ impl CatalogView {
                 return;
             };
             Some((id.to_owned(), candidate.available.clone().unwrap()))
+        } else if action == Action::Uninstall {
+            let Some(installed) = self.installed_package(app) else {
+                self.feedback = Some(
+                    "Check installed applications first. Uninstall requires a fresh, exact provider match.".into(),
+                );
+                cx.notify();
+                return;
+            };
+            Some((id.to_owned(), installed.installed.clone()))
         } else {
             None
         };
-        let command = if let Some((_, version)) = &target {
+        let command = if let Some((_, version)) = &target
+            && action == Action::Upgrade
+        {
             PackageCommand::upgrade_to(self.provider, id, version)
         } else {
             PackageCommand::new(self.provider, action, id)
@@ -97,6 +115,8 @@ impl CatalogView {
                             candidate.installed,
                             candidate.available.as_deref().unwrap()
                         )
+                    } else if action == Action::Uninstall {
+                        format!("{} (installed {})", app.name, target.as_ref().unwrap().1)
                     } else {
                         app.name.clone()
                     },
@@ -125,14 +145,20 @@ impl CatalogView {
             return;
         };
         if let Some((id, target)) = &pending.target
-            && self
-                .inventory
-                .candidate(pending.command.provider, id)
-                .and_then(|package| package.available.as_deref())
-                != Some(target.as_str())
+            && (match pending.command.action {
+                Action::Upgrade => self
+                    .inventory
+                    .candidate(pending.command.provider, id)
+                    .and_then(|package| package.available.as_deref()),
+                Action::Uninstall => self
+                    .inventory
+                    .installed(pending.command.provider, id)
+                    .map(|package| package.installed.as_str()),
+                Action::Install => None,
+            }) != Some(target.as_str())
         {
             self.feedback =
-                Some("The update result expired or changed. Refresh and confirm again.".into());
+                Some("The provider result expired or changed. Refresh and confirm again.".into());
             cx.notify();
             return;
         }
@@ -214,86 +240,70 @@ impl CatalogView {
             Provider::Winget => app.winget_id.is_some(),
             Provider::Chocolatey => app.choco_id.is_some(),
         });
+        let installed = app.is_some_and(|app| self.installed_package(app).is_some());
+        let updatable = app.is_some_and(|app| self.update_candidate(app).is_some());
         div()
             .flex()
             .flex_col()
             .gap_2()
+            .p_3()
+            .bg(rgb(SIDEBAR))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(6.))
             .child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(MUTED))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(rgb(TEXT))
                     .truncate()
                     .child(app.map_or_else(
                         || "Select an application".into(),
-                        |app| format!("Actions for {}", app.name),
+                        |app| app.name.clone(),
                     )),
             )
+            .child(div().text_size(px(11.)).text_color(rgb(MUTED)).truncate()
+                .child(app.map_or_else(|| "Select a catalog application to see its actions.".into(),
+                    |app| self.inventory_label(app))))
             .child(
                 div()
                     .flex()
                     .gap_2()
                     .items_center()
-                    .children([Provider::Winget, Provider::Chocolatey].into_iter().map(
-                        |provider| {
-                            control(provider.name(), provider.name(), self.provider == provider)
-                                .disabled(
-                                    self.operation_running
-                                        || self.inventory.busy
-                                        || self.preferences.saving,
-                                )
-                                .when(self.operation_running, |button| button.opacity(0.45))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.operation_running
-                                        || this.inventory.busy
-                                        || this.preferences.saving
-                                    {
-                                        return;
-                                    }
-                                    this.provider = provider;
-                                    this.refilter(cx);
-                                }))
-                        },
-                    ))
-                    .child(div().flex_1())
                     .children(
-                        [Action::Install, Action::Upgrade]
+                        [Action::Install, Action::Upgrade, Action::Uninstall]
                             .into_iter()
                             .map(|action| {
+                                let disabled = self.operation_running
+                                    || self.inventory.busy
+                                    || self.cleanup.busy
+                                    || self.preferences.saving
+                                    || !supported
+                                    || match action {
+                                        Action::Install => installed,
+                                        Action::Upgrade => !updatable,
+                                        Action::Uninstall => !installed,
+                                    };
                                 Button::new(action.label())
                                     .label(action.label())
+                                    .icon(match action {
+                                        Action::Install => UiIcon::Install,
+                                        Action::Upgrade => UiIcon::Update,
+                                        Action::Uninstall => UiIcon::Uninstall,
+                                    })
                                     .when(action == Action::Install, |button| button.primary())
+                                    .when(action == Action::Install && installed,
+                                        |button| button.tooltip("Already detected as installed by this provider. Use Update or Uninstall."))
                                     .when(action == Action::Upgrade, |button| button.tooltip("Check for updates first. Update requires fresh, matching installed and available versions with no pin."))
+                                    .when(action == Action::Uninstall, |button| button.ghost().text_color(rgb(DANGER))
+                                        .tooltip("Uninstall the selected application using this provider. Check installed applications first; confirmation is required."))
                                     .h(px(34.))
-                                    .disabled(
-                                        self.operation_running
-                                            || self.inventory.busy
-                                            || (action == Action::Upgrade
-                                                && app.is_none_or(|app| {
-                                                    self.update_candidate(app).is_none()
-                                                }))
-                                            || self.cleanup.busy
-                                            || self.preferences.saving
-                                            || !supported,
-                                    )
-                                    .when(
-                                        self.operation_running
-                                            || self.cleanup.busy
-                                            || self.preferences.saving
-                                            || !supported,
-                                        |button| button.opacity(0.45),
-                                    )
+                                    .disabled(disabled)
+                                    .when(disabled, |button| button.opacity(0.45))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.request_operation(action, window, cx)
                                     }))
                             }),
-                    )
-                    .child(
-                        control("activity", "Activity", self.activity_open).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.activity_open = !this.activity_open;
-                                cx.notify();
-                            },
-                        )),
                     ),
             )
     }
@@ -309,14 +319,20 @@ impl CatalogView {
             .child(div().track_focus(&self.operation_focus).w(px(580.)).p_5().rounded(px(8.))
                 .bg(rgb(BACKGROUND)).border_1().border_color(rgb(BORDER)).flex().flex_col().gap_4()
                 .child(div().text_size(px(18.)).child(format!("{} {}?", pending.command.action.label(), pending.name)))
-                .child(div().text_size(px(13.)).child("This changes software on your computer. The provider downloads files and runs its installer. Source/package agreements are accepted by this command. Elevation may be required; Kapsel does not elevate itself or bypass policy."))
+                .child(div().text_size(px(13.)).child(if pending.command.action == Action::Uninstall {
+                    "This removes the selected application using the shown provider. The uninstaller may remove its settings or data; Kapsel cannot restore them. Dependencies are not explicitly requested for removal. Elevation may be required; Kapsel does not elevate itself or bypass policy."
+                } else {
+                    "This changes software on your computer. The provider downloads files and runs its installer. Source/package agreements are accepted by this command. Elevation may be required; Kapsel does not elevate itself or bypass policy."
+                }))
                 .child(div().p_3().bg(rgb(SURFACE)).text_size(px(12.)).child(pending.command.display()))
                 .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child("You cannot close Kapsel while the provider is active. No automatic retry or forced installer termination."))
                 .child(div().flex().gap_3()
                     .child(control("cancel-package", "Cancel · Esc", false).on_click(cx.listener(|this, _, window, cx| {
                         this.pending_operation = None; window.focus(&this.list_focus); cx.notify();
                     })))
-                    .child(control("confirm-package", "Confirm · Ctrl+Enter", true).on_click(cx.listener(|this, _, window, cx| {
+                    .child(control("confirm-package", if pending.command.action == Action::Uninstall { "Uninstall · Ctrl+Enter" } else { "Confirm · Ctrl+Enter" }, true)
+                        .when(pending.command.action == Action::Uninstall, |button| button.danger())
+                        .on_click(cx.listener(|this, _, window, cx| {
                         this.start_operation(window, cx);
                     })))))
     }

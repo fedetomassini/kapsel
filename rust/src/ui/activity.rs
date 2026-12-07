@@ -118,7 +118,7 @@ impl ActivityState {
             None => (
                 "No operations yet",
                 Tone::Neutral,
-                "Select an application and confirm Install or Update to see its activity here.",
+                "Select an application and confirm Install, Update or Uninstall to see its activity here.",
             ),
         }
     }

@@ -3,6 +3,45 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.6 - 2026-12-06
+
+### Uninstall Applications
+
+- Add Uninstall to the selected application's toolbar and context menu for winget and Chocolatey.
+- Require a fresh, exact installed-provider match and a separate destructive confirmation showing
+  application, observed version, provider and command. Recheck the observation before execution.
+- Run the provider's uninstaller without a shell, forced termination, automatic retries or dependency
+  removal flags. Preserve Kapsel favorites/settings; the provider may remove the target app's data.
+- Reuse Activity output/exit-code reporting and refresh inventory after completion.
+
+### Installed Application Detection
+
+- Detect installed applications in the background when Kapsel opens, without requiring a manual
+  Check for updates click. Use the remembered provider; scan an unchecked provider when selected.
+- Refresh missing, failed or expired results on provider/tab changes and reuse fresh cached
+  snapshots. Keep Check for updates as an explicit refresh. Discovery never installs or removes software.
+- Add Installed and Updates to the sidebar. All applications returns to the catalog
+  and Favorites opens catalog favorites instead of accidentally retaining the installed-only view.
+
+### Navigation and Actions
+
+- Add embedded Lucide SVG icons to library navigation, package actions, refresh/search, Activity
+  and title-bar controls. Keep text labels, inherited state colors and existing application logos;
+  no icon font, runtime download or new dependency.
+- Remove the duplicate Catalog / Installed / Updates toolbar controls. Separate provider selection
+  and update checking from the selected application's action card.
+- Show the application name and detected status above Install / Update / Uninstall.
+  Keep Uninstall visually subdued until destructive confirmation; disable Install for freshly
+  detected installed packages in both the card and context menu.
+- Move Activity beside the view heading and retain spacing between the sidebar library entries.
+
+### Catalog
+
+- Add Klakk under Utilities with WinGet ID `Klakk.Klakk` and Chocolatey ID `klakk`.
+  Mark it as proprietary software with a 3-day trial and a paid license required for continued use.
+
+Real-provider installation/removal and clean-Windows validation were not performed for this version.
+
 ## 1.6.5 - 2026-12-03
 
 ### Kapsel Updates

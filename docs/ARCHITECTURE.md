@@ -32,7 +32,10 @@ forcibly killed. This is not an independently signed update channel or power-los
 Package IDs allow ASCII letters, digits, dots, underscores, plus and hyphen, starting with a letter
 or digit. Arguments are passed separately, not concatenated into a shell command.
 The confirmation captures the selected application and command before execution.
-Install and Update share the same guard and confirmation path from toolbar and context menu.
+Install, Update and Uninstall share the same guard and confirmation path from toolbar and context menu.
+Uninstall requires a fresh exact installed-provider observation, rechecked on confirmation; it does
+not depend on the available-update result or request dependency removal. Destructive confirmation
+warns that the target application's data may be removed by its uninstaller.
 Unknown nonzero codes fail; documented unchanged/already-installed/restart codes stay distinct.
 
 stdout and stderr redirect to separate unique local files. UI Activity displays result metadata and
@@ -72,7 +75,10 @@ Inventory rules parse provider observations and match exact case-insensitive IDs
 identifier prefixes. Duplicate/truncated identifiers are excluded. Version ordering is provider-owned;
 Kapsel checks consistency and validates explicit target arguments without inventing a comparator.
 Snapshots are per provider, memory-only and expire after five minutes. Failure preserves previous
-data for review but disables upgrades. Package execution invalidates all provider snapshots.
+data for review but disables upgrades/uninstalls. Package execution invalidates all provider snapshots.
+The GUI starts background discovery for the restored provider on creation. Provider/tab changes
+refresh only absent, failed or expired snapshots; fresh cached snapshots are reused. The explicit
+Check for updates action always refreshes. CLI help/version do not create the GUI or start discovery.
 
 Discovery runs through a separate injected read-only adapter: winget list/upgrade listing and
 Chocolatey 2+ list/outdated. Output goes into an isolated temporary directory and is bounded on read;

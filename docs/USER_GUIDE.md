@@ -10,6 +10,11 @@ compiler prerequisites. There is no app installer or PATH-wrapper installer.
 Search by name, description, stable key or provider identifier. Combine category and FOSS filters.
 Select an app to inspect details. Use **Add favorite** / **Remove favorite** in Details or the row's
 right-click menu. **Favorites** filters immediately and combines with the other filters.
+**Installed** in the sidebar opens the selected provider's detected catalog applications, clearing
+the previous category/favorites selection. Search and FOSS filters still apply. **All applications**
+returns to the catalog; **Favorites** returns to the catalog's favorite applications.
+**Updates** in the sidebar shows available updates reported by the selected provider.
+These library views replace the previous Catalog / Installed / Updates toolbar buttons.
 
 `Ctrl+K` opens floating search across the whole catalog. Arrows select, Enter reveals the app,
 and Escape or clicking outside cancels. Accepting resets workspace filters to reveal the result.
@@ -29,23 +34,24 @@ If preferences cannot be read safely, the app shows a warning and does not overw
 If saving fails, retry or choose **Close without saving**. A change made by another instance/editor
 is not silently replaced when detected. See [Configuration](CONFIGURATION.md) for storage and limits.
 
-## Install or Update
+## Install, Update or Uninstall
 
 ### Installed Applications and Available Updates
 
-Choose winget or Chocolatey, then **Check for updates**. This visible primary button checks both
-installed packages and available updates; it also appears in an empty Updates view.
-Selecting the **Updates** tab alone does not start a query: it shows the last report, or an unchecked
-empty state. There are no automatic startup/tab-selection queries.
-**Installed** and **Updates** filter the
+Kapsel checks the remembered provider in the background when the window opens, so installed
+applications are detected without pressing **Check for updates**. Switching to an unchecked provider
+or opening a library view with missing, failed or expired results starts a read-only
+refresh. Fresh results are reused rather than queried again on every click.
+**Check for updates** still forces a refresh of installed packages and available updates.
+**Installed** and **Updates** in the sidebar filter the
 catalog using that provider's verified identifiers; search, category and FOSS filters still apply.
 The counts in the check summary refer to provider rows, not all software installed in Windows.
-Nothing is checked automatically at startup. Queries can access configured provider sources.
+Queries can access configured provider sources but never install, update or uninstall software.
 
 Rows/details show installed and available versions. The summary shows provider, UTC check time,
 age, query errors and omitted output. **No update reported** is not a guarantee of being current;
 **Not detected** is not proof that software is absent. Unsupported or failed queries remain unknown.
-Old results are retained after a failed refresh but cannot enable an update.
+Old results are retained after a failed refresh but cannot enable an update or uninstall.
 
 Results expire five minutes after a check starts. Update requires a fresh matching installed version
 and a verified unpinned target. The confirmation names both versions and pins the command to that
@@ -54,7 +60,7 @@ or enables unknown-version upgrades. After any package operation, results are in
 selected provider is checked again. Provider applicability/policy checks still apply at execution.
 
 **Cancel check** stops only the read-only query. Query processes have a 90-second limit per command
-and bounded output; installers are never subject to this cancellation/timeout. Close, install/update,
+and bounded output; installers are never subject to this cancellation/timeout. Close, install/update/uninstall,
 provider switching and log cleanup are blocked during a check.
 
 Current limits: winget's default `winget` source only, English/Spanish table headers, and no use of
@@ -64,13 +70,33 @@ Unsupported formats/encodings fail explicitly. Package versions with unsupported
 remain review-only. Kapsel does not accept source agreements during discovery; complete required
 source setup separately in the provider.
 
-Select an application and provider in the persistent toolbar. Choose Install or Update, or
+Select an application and provider in the persistent toolbar. Choose Install, Update or Uninstall, or
 right-click an application and choose the corresponding action. Unavailable IDs and busy actions
 are disabled. The menu acts on the clicked app, not a previously inspected row.
+Provider selection and Check for updates sit below search. The selected application's actions
+have their own card with its name and detected status. Install is disabled when a fresh observation
+already detects that application as installed with the chosen provider.
+Activity is a separate control beside the view heading, not a package action.
 
 Review the confirmation, including exact command, agreement flags and elevation implications.
 Cancel with Escape, or deliberately confirm. The provider downloads files and manages its installer.
 Kapsel does not elevate itself, bypass enterprise controls or automatically retry.
+
+### Uninstall
+
+After automatic detection (or **Check for updates**), select a detected application and choose **Uninstall** in the toolbar
+or its right-click menu. A fresh, exact installed match from the chosen provider is required.
+Update-source failures and update pins do not prevent removal if installed inventory is still valid.
+Review the app, observed version, provider and exact command, then explicitly confirm or cancel.
+Expired, invalidated or changed observations require another check and confirmation.
+
+Uninstall removes the selected catalog application, not Kapsel itself. It uses `winget uninstall`
+or `choco uninstall`; Kapsel does not request dependency/all-package removal, kill the uninstaller
+or restart Windows. The provider/uninstaller may remove the application's settings or data;
+Kapsel cannot undo that. Your Kapsel favorites and preferences are not deleted.
+Closing and overlapping operations stay blocked until the provider finishes. Activity records
+its result/logs and inventory refreshes afterward; success means provider-reported success,
+not an independent verification that all application files were removed.
 
 ## About and Kapsel Updates
 
