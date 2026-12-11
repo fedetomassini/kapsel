@@ -1,6 +1,6 @@
 {
   "name": "kapsel",
-  "version": "1.6.6",
+  "version": "1.6.7",
   "private": true,
   "license": "MIT",
   "description": "Native Windows application catalog and package manager.",
@@ -23,7 +23,7 @@
     "icons:fetch": "node scripts/Sync-AppIcons.mjs --fetch",
     "package:portable": "python scripts/Package-Portable.py",
     "clean:dist": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "test:portable": "python -m unittest discover -s tests/Tooling -p test_portable.py",
+    "test:portable": "python -m unittest discover -s tests/Tooling -p \"test_*.py\"",
     "check:source": "cargo fmt --all -- --check && npm test && npm run validate && npm run analyze",
     "check:docs": "npm run test:tooling && npm run catalog:lint && npm run docs:catalog:check && npm run icons:check && npm run docs:check",
     "check": "npm run check:source && npm run check:docs"

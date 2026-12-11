@@ -549,12 +549,12 @@ mod ui {
                         "Long logs must be vertically scrollable"
                     );
                     assert_eq!(view.activity.preview.len(), kapsel::logs::PREVIEW_LIMIT);
-                    assert!(view.activity.preview.starts_with("Long simulated output"));
+                    assert!(view.activity.preview.ends_with("Final simulated output"));
                     assert!(
                         view.activity
                             .copyable_preview()
                             .unwrap()
-                            .starts_with("Long simulated output")
+                            .ends_with("Final simulated output")
                     );
                     assert!(
                         std::fs::metadata(&view.activity.result.as_ref().unwrap().stdout)
@@ -590,6 +590,156 @@ mod ui {
                     assert!(view.activity.result.is_none());
                     assert!(view.activity.copyable_preview().is_none());
                     assert!(view.allow_close(cx));
+                    true
+                }
+                18 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    crate::PACKAGE_MODE.store(8, std::sync::atomic::Ordering::Relaxed);
+                    crate::STREAM_PHASE.store(0, std::sync::atomic::Ordering::Release);
+                    crate::STREAM_WRITTEN.store(0, std::sync::atomic::Ordering::Release);
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    view.start_operation(window, cx);
+                    assert!(view.operation_running);
+                    true
+                }
+                19 => {
+                    if view.activity.logs.is_none() {
+                        return false;
+                    }
+                    assert!(view.operation_running && view.activity.result.is_none());
+                    assert!(
+                        !view.allow_close(cx),
+                        "Live preview must not unlock provider guards"
+                    );
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
+                    true
+                }
+                20 => {
+                    if view.activity.loading || !view.activity.preview.contains("Live first") {
+                        return false;
+                    }
+                    assert!(view.operation_running && view.activity.copyable_preview().is_some());
+                    view.activity.paused = true;
+                    crate::STREAM_PHASE.store(1, std::sync::atomic::Ordering::Release);
+                    true
+                }
+                21 => {
+                    if crate::STREAM_WRITTEN.load(std::sync::atomic::Ordering::Acquire) < 1
+                        || view.activity.reading
+                    {
+                        return false;
+                    }
+                    assert_eq!(
+                        view.activity.preview, "Live first\n",
+                        "Pause must freeze preview only"
+                    );
+                    assert!(view.operation_running, "Pause must not stop the provider");
+                    view.select_activity_tab(activity::ActivityTab::Stderr, cx);
+                    true
+                }
+                22 => {
+                    if view.activity.loading {
+                        return false;
+                    }
+                    assert!(view.activity.preview.contains("Live diagnostics"));
+                    assert!(view.operation_running && view.activity.result.is_none());
+                    // Manual tab changes read a snapshot even while automatic refresh is paused.
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
+                    view.activity.paused = false;
+                    true
+                }
+                23 => {
+                    if view.activity.loading {
+                        return false;
+                    }
+                    assert!(view.activity.truncated);
+                    assert!(view.activity.preview.ends_with("Live second\n"));
+                    assert!(view.activity.copyable_preview().is_some());
+                    view.activity_open = false;
+                    crate::STREAM_PHASE.store(2, std::sync::atomic::Ordering::Release);
+                    true
+                }
+                24 => {
+                    if crate::STREAM_WRITTEN.load(std::sync::atomic::Ordering::Acquire) < 2
+                        || view.activity.reading
+                    {
+                        return false;
+                    }
+                    assert!(
+                        view.activity.preview.ends_with("Live second\n"),
+                        "Hidden Activity must not poll"
+                    );
+                    view.activity_open = true;
+                    cx.notify();
+                    true
+                }
+                25 => {
+                    if !view.activity.preview.ends_with("Live third\n") {
+                        return false;
+                    }
+                    assert!(view.operation_running);
+                    view.activity.paused = true;
+                    true
+                }
+                26 => {
+                    // Simulate inspection after the latest snapshot has actually been painted.
+                    view.activity
+                        .scroll
+                        .set_offset(gpui::point(gpui::px(0.), gpui::px(-30.)));
+                    crate::STREAM_PHASE.store(3, std::sync::atomic::Ordering::Release);
+                    true
+                }
+                27 => {
+                    if view.operation_running || view.activity.loading || view.activity.reading {
+                        return false;
+                    }
+                    assert!(
+                        view.activity.preview.ends_with("Live final\n"),
+                        "Completion must refresh even a paused preview"
+                    );
+                    assert_eq!(
+                        view.activity.result.as_ref().unwrap().outcome,
+                        kapsel::packages::Outcome::Completed
+                    );
+                    assert_eq!(
+                        view.activity.scroll.offset().y,
+                        gpui::px(-30.),
+                        "The final snapshot must preserve the user's inspection position"
+                    );
+                    true
+                }
+                28 => {
+                    if view.inventory.busy {
+                        return false;
+                    }
+                    crate::PACKAGE_MODE.store(9, std::sync::atomic::Ordering::Relaxed);
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    view.start_operation(window, cx);
+                    true
+                }
+                29 => {
+                    if view.operation_running || view.activity.logs.is_none() {
+                        return false;
+                    }
+                    assert!(view.activity.error.is_some() && view.activity.result.is_none());
+                    view.select_activity_tab(activity::ActivityTab::Stdout, cx);
+                    true
+                }
+                30 => {
+                    if view.activity.loading {
+                        return false;
+                    }
+                    assert!(
+                        view.activity
+                            .preview
+                            .contains("Simulated package operation")
+                    );
+                    assert!(
+                        view.activity.copyable_preview().is_some(),
+                        "Keep created logs readable after launch failure"
+                    );
                     true
                 }
                 _ => unreachable!(),
@@ -638,6 +788,8 @@ use kapsel::{
 
 static INVENTORY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static PACKAGE_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static STREAM_PHASE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static STREAM_WRITTEN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static SELF_UPDATE_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 fn simulate_self_update() -> Result<Option<kapsel::self_update::Release>, String> {
@@ -702,10 +854,15 @@ fn simulate_inventory(
     })
 }
 
-fn simulate(command: &PackageCommand) -> Result<ProcessResult, String> {
+fn simulate(
+    command: &PackageCommand,
+    report_logs: &dyn Fn(kapsel::packages::ProcessLogs),
+) -> Result<ProcessResult, String> {
     println!("SIMULATED_PACKAGE_STARTED");
     let mode = PACKAGE_MODE.load(std::sync::atomic::Ordering::Relaxed);
-    std::thread::sleep(std::time::Duration::from_secs(4));
+    if !matches!(mode, 8 | 10) {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+    }
     let path = std::env::var_os("KAPSEL_DATA_DIRECTORY")
         .map(std::path::PathBuf::from)
         .ok_or("Fixture requires an isolated KAPSEL_DATA_DIRECTORY.")?;
@@ -724,10 +881,13 @@ fn simulate(command: &PackageCommand) -> Result<ProcessResult, String> {
     if mode != 7 {
         let text = if mode == 6 {
             format!(
-                "Long simulated output\n{}\n{}",
+                "Long simulated output\n{}\n{}\n{}\nFinal simulated output",
                 "column ".repeat(300),
-                "line: simulated output, no software changed.\n".repeat(1800)
+                "line: simulated output, no software changed.\n".repeat(1800),
+                "column ".repeat(300),
             )
+        } else if matches!(mode, 8 | 10) {
+            "Live first\n".into()
         } else {
             "Simulated package operation; no software changed.".into()
         };
@@ -744,8 +904,68 @@ fn simulate(command: &PackageCommand) -> Result<ProcessResult, String> {
         },
     )
     .map_err(|e| e.to_string())?;
+    report_logs(kapsel::packages::ProcessLogs {
+        stdout: stdout.clone(),
+        stderr: stderr.clone(),
+    });
+    if mode == 9 {
+        return Err("Simulated launch failure after creating logs.".into());
+    }
+    if mode == 8 {
+        use std::io::Write;
+        for phase in 1..=3 {
+            let started = std::time::Instant::now();
+            while STREAM_PHASE.load(std::sync::atomic::Ordering::Acquire) < phase {
+                if started.elapsed().as_secs() > 20 {
+                    return Err("Live-output fixture phase timed out.".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let text = match phase {
+                1 => format!("{}\nLive second\n", "growing output\n".repeat(6000)),
+                2 => "Live third\n".into(),
+                _ => "Live final\n".into(),
+            };
+            std::fs::OpenOptions::new()
+                .append(true)
+                .open(&stdout)
+                .and_then(|mut file| file.write_all(text.as_bytes()))
+                .map_err(|e| e.to_string())?;
+            if phase == 1 {
+                std::fs::write(
+                    &stderr,
+                    "Live diagnostics; informational, not an exit status.",
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            STREAM_WRITTEN.store(phase, std::sync::atomic::Ordering::Release);
+        }
+    }
+    if mode == 10 {
+        use std::io::Write;
+        for step in 1..=12 {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            std::fs::OpenOptions::new()
+                .append(true)
+                .open(&stdout)
+                .and_then(|mut file| {
+                    writeln!(
+                        file,
+                        "Live simulated output {step}/12; no software changed."
+                    )
+                })
+                .map_err(|e| e.to_string())?;
+            std::fs::write(
+                &stderr,
+                format!(
+                    "Informational diagnostic snapshot {step}; outcome comes from the exit code."
+                ),
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
     let (outcome, exit_code) = match mode {
-        1 | 6 | 7 => (Outcome::Completed, 0),
+        1 | 6 | 7 | 8 | 10 => (Outcome::Completed, 0),
         2 => (Outcome::Failed, 1),
         3 => (Outcome::Unchanged, -1978335189),
         4 => (Outcome::AlreadyInstalled, -1978335135),
@@ -907,6 +1127,7 @@ fn main() {
                 "runner-error" => 5,
                 "long-output" => 6,
                 "missing-log" => 7,
+                "live" => 10,
                 _ => panic!("Unknown simulated activity scenario"),
             };
             PACKAGE_MODE.store(mode, std::sync::atomic::Ordering::Relaxed);
@@ -1205,7 +1426,7 @@ fn main() {
             cx.spawn(async move |cx| {
                 wait_for_frame(test_window, cx).await;
                 ui::wait_for_inventory(&view, cx).await;
-                for step in 0..18 {
+                for step in 0..31 {
                     let started = std::time::Instant::now();
                     loop {
                         let ready = cx

@@ -68,10 +68,29 @@ def publish(directory, version, source_commit, repository, notes):
         raise ValueError("Invalid release ID")
     # Address the checked release ID, not a potentially replaced tag lookup. Never replace assets.
     published = json.loads(run("gh", "api", "--method", "PATCH",
-                               f"repos/{repository}/releases/{release_id}", "-F", "draft=false"))
+                               f"repos/{repository}/releases/{release_id}", "-F", "draft=false",
+                               "-f", "discussion_category_name=Announcements"))
     if published.get("draft") is not False or published.get("tag_name") != tag:
         raise ValueError("GitHub did not confirm release publication; inspect before retrying")
     print(f"RELEASE_PUBLISHED: {published['html_url']}")
+    discussion_url = published.get("discussion_url", "")
+    match = re.fullmatch(r"https://github\.com/" + re.escape(repository) + r"/discussions/([1-9][0-9]*)",
+                         discussion_url)
+    if not match:
+        raise ValueError("Release published, but no valid linked discussion was returned. Inspect before retrying.")
+    owner, name = repository.split("/")
+    query = """query($owner:String!,$name:String!,$number:Int!){
+      repository(owner:$owner,name:$name){discussion(number:$number){url body category{name}}}}"""
+    response = json.loads(run("gh", "api", "graphql", "-f", f"query={query}",
+                              "-f", f"owner={owner}", "-f", f"name={name}",
+                              "-F", f"number={match[1]}"))
+    discussion = ((response.get("data") or {}).get("repository") or {}).get("discussion") or {}
+    expected_notes = notes.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
+    if (response.get("errors") or discussion.get("url") != discussion_url
+            or (discussion.get("category") or {}).get("name") != "Announcements"
+            or expected_notes not in discussion.get("body", "").replace("\r\n", "\n")):
+        raise ValueError("Release published, but its Announcements category/changelog could not be verified. Inspect before retrying.")
+    print(f"RELEASE_DISCUSSION_VERIFIED: {discussion_url}")
 
 
 def main():

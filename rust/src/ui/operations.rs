@@ -14,6 +14,11 @@ pub(super) struct PendingOperation {
     target: Option<(String, String)>,
 }
 
+enum PackageEvent {
+    Logs(kapsel::packages::ProcessLogs),
+    Finished(Result<kapsel::packages::ProcessResult, String>),
+}
+
 impl CatalogView {
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
         if self.updates.installing && self.updates.handoff.is_none() {
@@ -166,6 +171,8 @@ impl CatalogView {
         self.operation_running = true;
         self.activity.reset_preview();
         self.activity.result = None;
+        self.activity.logs = None;
+        self.activity.paused = false;
         self.activity.tab = ActivityTab::Summary;
         self.activity.elapsed = Duration::ZERO;
         self.activity.error = None;
@@ -178,13 +185,16 @@ impl CatalogView {
         self.feedback = None;
         self.activity_open = true;
         window.focus(&self.list_focus);
-        let (sender, receiver) = mpsc::sync_channel(1);
+        let (sender, receiver) = mpsc::sync_channel(2);
         let started = Instant::now();
         let runner = self.package_runner;
         let worker = std::thread::Builder::new()
             .name("kapsel-package".into())
             .spawn(move || {
-                let _ = sender.send(runner(&pending.command));
+                let result = runner(&pending.command, &|logs| {
+                    let _ = sender.send(PackageEvent::Logs(logs));
+                });
+                let _ = sender.send(PackageEvent::Finished(result));
             });
         if let Err(error) = worker {
             self.operation_running = false;
@@ -196,28 +206,37 @@ impl CatalogView {
         cx.spawn(async move |this, cx| {
             loop {
                 Timer::after(Duration::from_millis(250)).await;
-                let result = match receiver.try_recv() {
-                    Ok(result) => Some(result),
+                let event = match receiver.try_recv() {
+                    Ok(event) => Some(event),
                     Err(mpsc::TryRecvError::Empty) => None,
-                    Err(mpsc::TryRecvError::Disconnected) => Some(Err(
+                    Err(mpsc::TryRecvError::Disconnected) => Some(PackageEvent::Finished(Err(
                         "Worker disconnected. Check the provider and logs before retrying.".into(),
-                    )),
+                    ))),
                 };
-                let complete = result.is_some();
+                let complete = matches!(event, Some(PackageEvent::Finished(_)));
                 if this
                     .update(cx, |this, cx| {
                         this.activity.elapsed = started.elapsed();
-                        if let Some(result) = result {
+                        if let Some(PackageEvent::Logs(logs)) = event {
+                            this.activity.logs = Some(logs);
+                        } else if let Some(PackageEvent::Finished(result)) = event {
                             this.operation_running = false;
                             this.feedback = None;
                             match result {
                                 Ok(result) => {
+                                    this.activity.logs = Some(kapsel::packages::ProcessLogs {
+                                        stdout: result.stdout.clone(),
+                                        stderr: result.stderr.clone(),
+                                    });
                                     this.activity.result = Some(result);
                                 }
                                 Err(error) => this.activity.error = Some(error),
                             }
+                            // Invalidate an in-flight snapshot and load the final bytes, even if paused.
+                            this.refresh_completed_activity(cx);
                             this.refresh_inventory(cx);
                         }
+                        this.refresh_live_activity(cx);
                         cx.notify();
                     })
                     .is_err()

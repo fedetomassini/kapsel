@@ -3,6 +3,39 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.7 - 2026-12-11
+
+### Security
+
+- Resolve CVE-2026-42199 / GHSA-38c5-483c-4qqp by replacing transitive `grid 0.18.0` with
+  `grid 1.0.1`. Keep GPUI's exact Taffy requirement through a documented local manifest-only
+  compatibility patch; preserve upstream source and attribution.
+
+### Live Activity Output
+
+- Make stdout/stderr available while a confirmed provider operation runs. Refresh only the visible
+  stream every 500 ms, with one background read at a time and no installer interruption.
+- Show the latest 64 KiB instead of the beginning of a long log, with an explicit truncation notice.
+  Preserve UTF-8/UTF-16 boundaries and keep the full log unchanged.
+- Add Pause/Resume for preview refresh, follow new output only while scrolled to the bottom,
+  stop periodic reads when hidden, and refresh the final snapshot even when paused.
+- Preserve original operation metadata, numeric outcomes, stale-read guards and readable created
+  logs after launch failure. Live text is not a download-progress estimate.
+
+### Maintenance and Documentation
+
+- Align startup, installed-app discovery, uninstall, portable download/update and support guidance
+  with the shipped native application. Distinguish published releases from source preparation.
+- Refresh catalog maintenance and contribution guidance.
+- Organize community proposals in Discussions and retain issues for actionable reports.
+  Add a manually triggered, read-only provider-metadata evidence workflow for selected candidates;
+  no installer execution or automatic catalog changes.
+- Link each verified release to an Announcements discussion with the same changelog.
+  Verify the discussion URL, category and notes after publication; report partial publication
+  instead of silently succeeding or overwriting an existing release.
+
+Source preparation only; no 1.6.7 binary has been published.
+
 ## 1.6.6 - 2026-12-06
 
 ### Uninstall Applications

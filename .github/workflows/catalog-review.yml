@@ -1,0 +1,56 @@
+name: Catalog candidate review
+on:
+  workflow_dispatch:
+    inputs:
+      discussion:
+        description: App suggestion discussion number
+        required: true
+        type: string
+      winget:
+        description: Exact WinGet ID, or na
+        default: na
+        required: true
+        type: string
+      winget_version:
+        description: Exact published WinGet version (empty when unavailable)
+        type: string
+      chocolatey:
+        description: Exact Chocolatey ID, or na
+        default: na
+        required: true
+        type: string
+      chocolatey_version:
+        description: Exact published Chocolatey version (empty when unavailable)
+        type: string
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Inspect published provider metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_DISCUSSION: ${{ inputs.discussion }}
+          CANDIDATE_WINGET: ${{ inputs.winget }}
+          CANDIDATE_WINGET_VERSION: ${{ inputs.winget_version }}
+          CANDIDATE_CHOCO: ${{ inputs.chocolatey }}
+          CANDIDATE_CHOCO_VERSION: ${{ inputs.chocolatey_version }}
+          CATALOG_REVIEW_OUTPUT: ${{ runner.temp }}/catalog-review.json
+        run: python scripts/Review-CatalogCandidate.py
+      - name: Retain evidence, including failed checks
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: catalog-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/catalog-review.json
+          if-no-files-found: warn
+          retention-days: 14

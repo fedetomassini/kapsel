@@ -1,5 +1,14 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Suggest an application
+    url: https://github.com/fedetomassini/kapsel/discussions/new?category=ideas
+    about: Use Ideas for app suggestions with adoption evidence and published provider packages. Suggestions are not automatically accepted.
+  - name: Questions and community help
+    url: https://github.com/fedetomassini/kapsel/discussions/categories/q-a
+    about: Ask usage questions in Q&A. Use issues for reproducible bugs and existing catalog corrections.
+  - name: Report a security vulnerability privately
+    url: https://github.com/fedetomassini/kapsel/security/advisories/new
+    about: Report suspected compromise privately; do not post executable attachments or sensitive details.
   - name: Documentation and troubleshooting
     url: https://github.com/fedetomassini/kapsel/blob/main/docs/README.md
     about: Read setup, operation, and troubleshooting guides before filing a report.

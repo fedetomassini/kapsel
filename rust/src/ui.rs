@@ -67,8 +67,7 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 pub(crate) struct Runners {
-    pub(crate) packages:
-        fn(&kapsel::packages::PackageCommand) -> Result<kapsel::packages::ProcessResult, String>,
+    pub(crate) packages: kapsel::packages::Runner,
     pub(crate) inventory: inventory::Scanner,
     pub(crate) self_update: Option<self_update::Checker>,
 }
@@ -109,8 +108,7 @@ pub struct CatalogView {
     activity: activity::ActivityState,
     cleanup: log_cleanup::CleanupState,
     log_directory: Result<std::path::PathBuf, String>,
-    package_runner:
-        fn(&kapsel::packages::PackageCommand) -> Result<kapsel::packages::ProcessResult, String>,
+    package_runner: kapsel::packages::Runner,
 }
 
 impl CatalogView {

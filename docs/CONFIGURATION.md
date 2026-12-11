@@ -73,8 +73,11 @@ Windows credentials or bypass certificate errors.
 
 ## Logs
 
-Each confirmed operation writes unique stdout/stderr files to `%LOCALAPPDATA%\Kapsel\Logs`.
-Activity displays the paths and offers bounded on-demand previews after completion.
+Each confirmed operation writes unique stdout/stderr files to portable `Data/Logs` beside the
+executable, or `%LOCALAPPDATA%\Kapsel\Logs` without the portable marker.
+Activity displays the paths. Starting with 1.6.7, its visible output tab refreshes while the provider
+runs; Pause/Resume and scroll position are session-only, not persisted preferences.
+Previews retain the latest 64 KiB of source bytes, not an unbounded transcript.
 Logs are not uploaded or automatically pruned; review them for personal information before sharing.
 Activity offers explicit review/confirmation for native logs older than 30 days. Both filename
 timestamp and last-modified time must be older than the cutoff. Changed/recent/linked/unrelated files

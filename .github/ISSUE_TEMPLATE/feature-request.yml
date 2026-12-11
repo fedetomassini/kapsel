@@ -4,6 +4,13 @@ title: "[Feature]: "
 labels:
   - enhancement
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for Kapsel product improvements, not new application listings.
+        Suggest apps in [Discussions / Ideas](https://github.com/fedetomassini/kapsel/discussions/new?category=ideas).
+        Candidate review is maintainer-led under the
+        [catalog policy](https://github.com/fedetomassini/kapsel/blob/main/docs/CATALOG.md#new-application-selection).
   - type: textarea
     id: problem
     attributes:
@@ -48,7 +55,7 @@ body:
     attributes:
       label: Checklist
       options:
-        - label: This request keeps Kapsel focused on installing and updating curated applications.
+        - label: This is a Kapsel product improvement, not a new application listing or promotional request.
           required: true
         - label: I checked existing issues for the same request.
           required: true

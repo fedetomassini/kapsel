@@ -2,8 +2,14 @@
 
 ## Start
 
-From the checkout, run `npm start` or open `kapsel.cmd`. See [Development](DEVELOPMENT.md) for
-compiler prerequisites. There is no app installer or PATH-wrapper installer.
+Download the complete portable ZIP and checksum from
+[official Releases](https://github.com/fedetomassini/kapsel/releases/latest), verify and extract it,
+then open `kapsel.exe`. Keep `kapsel.portable` beside it for executable-relative `Data` storage.
+The portable app does not require a compiler or Node.js. See [Distribution](DISTRIBUTION.md)
+for unsigned-build and compatibility limitations. There is no app installer or PATH-wrapper installer.
+
+From a source checkout, run `npm start` or open `kapsel.cmd`; see [Development](DEVELOPMENT.md)
+for compiler prerequisites.
 
 ## Browse
 
@@ -70,8 +76,8 @@ Unsupported formats/encodings fail explicitly. Package versions with unsupported
 remain review-only. Kapsel does not accept source agreements during discovery; complete required
 source setup separately in the provider.
 
-Select an application and provider in the persistent toolbar. Choose Install, Update or Uninstall, or
-right-click an application and choose the corresponding action. Unavailable IDs and busy actions
+Select an application and choose a provider below search. Choose Install, Update or Uninstall
+in its action card, or right-click an application and choose the corresponding action. Unavailable IDs and busy actions
 are disabled. The menu acts on the clicked app, not a previously inspected row.
 Provider selection and Check for updates sit below search. The selected application's actions
 have their own card with its name and detected status. Install is disabled when a fresh observation
@@ -84,8 +90,8 @@ Kapsel does not elevate itself, bypass enterprise controls or automatically retr
 
 ### Uninstall
 
-After automatic detection (or **Check for updates**), select a detected application and choose **Uninstall** in the toolbar
-or its right-click menu. A fresh, exact installed match from the chosen provider is required.
+After automatic detection (or **Check for updates**), select a detected application and choose
+**Uninstall** in its action card or its right-click menu. A fresh, exact installed match from the chosen provider is required.
 Update-source failures and update pins do not prevent removal if installed inventory is still valid.
 Review the app, observed version, provider and exact command, then explicitly confirm or cancel.
 Expired, invalidated or changed observations require another check and confirmation.
@@ -147,8 +153,8 @@ use **GitHub Releases** to obtain the complete ZIP instead.
 HTTPS authenticates the GitHub origin and the API digest detects changed bytes; it is **not an
 independent publisher signature** and does not protect against compromise of the repository/account.
 Unsigned-build/SmartScreen limitations still apply. A first manual replacement is required for
-older Kapsel builds that do not contain this updater. Until an approved release is actually published,
-checking cannot offer a public downloadable update.
+older Kapsel builds that do not contain this updater. Only published stable releases are discoverable;
+source branches, tags still building and unpublished drafts are not downloadable updates.
 
 ## Activity
 
@@ -161,16 +167,30 @@ Labeled color states distinguish running (blue), completed (green), restart requ
 does not cancel the provider. Summary separates the result explanation, command and log paths.
 **Copy command** copies text only and never executes it.
 
-After completion, select **Output · stdout** or **Diagnostics · stderr** to preview a file; **Summary**
-returns to the result. Preview reads the first 64 KiB on demand, never edits the log, and reports
-empty, missing or unreadable files. UTF-8 and BOM-marked UTF-16 are supported; invalid/other encoded
-bytes may appear as replacement characters. Logs may contain private information; nothing is uploaded.
-The log viewport uses monospace text with scrolling. **Reload** explicitly rereads the selected log;
+Starting with **1.6.7** (currently source preparation), select **Output · stdout** or **Diagnostics · stderr**
+as soon as the operation's log files have been created, including while the provider runs.
+Published 1.6.6 only offers on-demand previews after completion.
+**Summary** returns to the operation metadata. The visible stream refreshes every 500 ms while running,
+with at most one disk read in progress. **Pause** / **Resume** controls preview refresh only, never the provider.
+An already-started read may finish after Pause or Hide.
+Switching tabs or **Reload** still reads a snapshot while paused. Hiding Activity or selecting Summary
+stops periodic reads; completion requests one final snapshot even if paused or hidden.
+
+Preview reads the **latest 64 KiB** of source bytes, never edits the log, and reports empty, missing or
+unreadable files. Earlier output remains in the full local log. UTF-8 and BOM-marked UTF-16 are supported;
+partial characters at the tail's left edge are skipped. Invalid/other encodings or an incomplete character
+still being written can temporarily appear as replacement characters. Logs may contain private information;
+nothing is uploaded. Providers may buffer output or show an external prompt, so an empty/unchanged preview
+is not proof that an operation is stalled.
+
+The log viewport uses monospace text with scrolling. New output follows the bottom only if you were
+already there; scroll upward to inspect text without being pulled back, or Pause to freeze a snapshot.
+**Reload** explicitly rereads the selected log;
 **Copy preview** copies only displayed log content, not an error/empty-state message. A truncated
 preview is clearly marked, and copying it does not copy the rest of the file. **Copy log path**
 copies the selected stream's path. stderr can contain informational diagnostics: its presence alone
 does not determine failure. The provider's numeric result classification remains authoritative.
-There is no live output stream or download percentage yet.
+This is a bounded live file preview, not an interactive terminal or a download-percentage estimate.
 Do not close Kapsel during an operation; closing is blocked until the provider exits.
 Check hidden installer/UAC windows if an operation takes a long time. The app never kills installers.
 

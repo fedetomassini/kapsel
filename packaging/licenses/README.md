@@ -17,8 +17,8 @@ Open the document beside `kapsel.exe` with a text viewer; the app generates noth
 - Some supplements come from a workspace root or published package rather than the crate archive;
   their actual provenance is retained in `supplements.json`.
 - Native/bundled code notices are collected conservatively. This is not an exhaustive legal review.
-- Font Awesome's OFL terms and SVGL's license/attribution remain included. A source-code license
-  does not grant trademark permission from individual brand owners.
+- Font Awesome's OFL terms, SVGL's MIT license and Lucide's ISC/inherited Feather MIT notices remain
+  included. A source-code license does not grant trademark permission from individual brand owners.
 - Rust notices describe the installed toolchain, not arbitrary external MinGW/linker distributions.
 
 The ZIP checksum protects package integrity, not publisher identity or legal compliance.
