@@ -140,8 +140,18 @@ pub struct ProcessResult {
     pub stderr: PathBuf,
 }
 
+pub struct ProcessLogs {
+    pub stdout: PathBuf,
+    pub stderr: PathBuf,
+}
+
+pub type Runner = fn(&PackageCommand, &dyn Fn(ProcessLogs)) -> Result<ProcessResult, String>;
+
 /// Direct executable invocation: no PowerShell, command shell, automatic elevation or forced timeout.
-pub fn execute(command: &PackageCommand) -> Result<ProcessResult, String> {
+pub fn execute(
+    command: &PackageCommand,
+    report_logs: &dyn Fn(ProcessLogs),
+) -> Result<ProcessResult, String> {
     let executable = command
         .provider
         .resolve()
@@ -168,6 +178,11 @@ pub fn execute(command: &PackageCommand) -> Result<ProcessResult, String> {
         .create_new(true)
         .open(&stderr)
         .map_err(|e| format!("Cannot create stderr log: {e}"))?;
+    // Publish only paths of logs already created; output continues directly to these files.
+    report_logs(ProcessLogs {
+        stdout: stdout.clone(),
+        stderr: stderr.clone(),
+    });
     let exit_code = run_process(&executable, &command.arguments, out, err)?;
     Ok(ProcessResult {
         outcome: classify(command.provider, command.action, exit_code),

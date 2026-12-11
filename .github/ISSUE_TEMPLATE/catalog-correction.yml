@@ -1,0 +1,101 @@
+name: Catalog correction or removal
+description: Correct or request removal of an existing catalog entry. Not for new applications.
+title: "[Catalog correction]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is only for applications already in the Kapsel catalog.
+        Suggest new applications in [Discussions / Ideas](https://github.com/fedetomassini/kapsel/discussions/new?category=ideas).
+        Maintainers select candidates for review; do not use bug/correction forms to bypass this process.
+        Read the [catalog policy](https://github.com/fedetomassini/kapsel/blob/main/docs/CATALOG.md#new-application-selection).
+        Do not attach installers, executables, tracking/referral links or sensitive logs.
+        For a suspected compromise, use [private security reporting](https://github.com/fedetomassini/kapsel/security/advisories/new).
+  - type: dropdown
+    id: request-type
+    attributes:
+      label: Request type
+      options:
+        - Correct an application
+        - Request removal of an application
+        - Reclassify a category or FOSS value
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Application name
+    validations:
+      required: true
+  - type: input
+    id: catalog-key
+    attributes:
+      label: Existing catalog key
+      description: Stable key from src/applications.json; new application requests are out of scope.
+    validations:
+      required: true
+  - type: input
+    id: official-link
+    attributes:
+      label: Official website or repository
+    validations:
+      required: true
+  - type: input
+    id: category
+    attributes:
+      label: Current category and proposed correction
+    validations:
+      required: true
+  - type: input
+    id: winget
+    attributes:
+      label: winget identifier
+      placeholder: Publisher.Package or na
+    validations:
+      required: true
+  - type: input
+    id: choco
+    attributes:
+      label: Chocolatey identifier
+      placeholder: package-name or na
+    validations:
+      required: true
+  - type: dropdown
+    id: foss
+    attributes:
+      label: FOSS
+      options:
+        - "Yes"
+        - "No"
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Evidence for the correction
+      description: Explain the current error, proposed correction and how official links, provider IDs and licensing were checked. Link primary sources; do not run an installer to prove a claim.
+    validations:
+      required: true
+  - type: textarea
+    id: affiliation
+    attributes:
+      label: Relationship to the application
+      description: State whether you are a user, publisher, employee, paid representative or otherwise affiliated. No personal identity documents are needed.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched the current catalog for duplicates.
+          required: true
+        - label: This concerns an existing catalog entry, not an unsolicited new application.
+          required: true
+        - label: I disclosed my affiliation and understand that submitting a request is not acceptance or a security endorsement.
+          required: true
+        - label: The link is controlled by the project or publisher.
+          required: true

@@ -99,10 +99,11 @@ The script does not install/enable Sandbox, change host virtualization or disabl
 After committing the intended version and changelog, create and push its tag:
 
 ```sh
-git tag v1.6.5
-git push origin v1.6.5
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
+Replace `X.Y.Z` with the intended committed product version; never retag a published release.
 Pushing the tag authorizes publication. **Portable release** builds that exact source with pinned
 MSVC/static CRT, runs repository checks, verifies the ZIP/EXE hashes and manifest,
 and publishes the ZIP plus `.zip.sha256` with the selected version's changelog and portable instructions.
@@ -112,6 +113,19 @@ An internal draft stages uploads only: the same run downloads and verifies their
 publishing. Failed verification leaves it unpublished for inspection. Existing releases/assets are
 never overwritten; an interrupted draft must be inspected before an explicit repair or retry.
 Concurrent runs for a tag are serialized. Local builds and branch pushes do not publish anything.
+
+On publication, the same API request creates a linked discussion in the existing **Announcements**
+category. GitHub supplies the release notes as its discussion content; Kapsel verifies the returned
+repository discussion URL, category and notes. The workflow needs `contents: write` and
+`discussions: write`. There is no separate `release: published` trigger (events emitted by the
+workflow token need not trigger another workflow), and no independently maintained second changelog.
+Keep Announcements as an **Announcement** category for maintainer-authored releases; Ideas is for
+app proposals, Q&A for help and General for broader conversation.
+
+Discussion creation/verification is not transactional with release publication. If the release is
+already public but the discussion check fails, the workflow fails explicitly. Inspect that release
+and its discussion before repair; do not retag, overwrite assets or rerun publication blindly.
+This integration applies to future tags built from this source, not older published releases.
 
 Only the six application files are packaged; `Data`, private QA, screenshots, roadmap and build
 intermediates stay out. Signing is optional. Download the complete portable ZIP, not a loose EXE.
@@ -140,7 +154,8 @@ Old `licenses/` directories from earlier packages are left intact, not deleted o
 remain in the installation's `.kapsel-update-*` staging directory for manual recovery. All active
 package/inventory/maintenance tasks and preference-save errors block apply.
 
-Existing downloaded 1.6.5 candidates predate this implementation and will need a first manual
-replacement to acquire the updater. A candidate in Actions is not discoverable through the public
-release API. Creating a release is a separate maintainer action (pushing a version tag);
+Older builds without the updater, including pre-updater development candidates, need a first manual
+replacement with a complete published ZIP. Published 1.6.5 and later releases include the updater.
+Artifacts in Actions are not discoverable through the public release API.
+Creating a release is a separate maintainer action (pushing a version tag);
 checking for updates never publishes anything.

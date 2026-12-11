@@ -1,4 +1,8 @@
-use std::{fs::File, io::Read, path::Path};
+use std::{
+    fs::File,
+    io::{Read, Seek, SeekFrom},
+    path::Path,
+};
 
 pub mod retention;
 
@@ -23,25 +27,64 @@ pub struct LogPreview {
     pub truncated: bool,
 }
 
-/// Read only a regular log file. Never modifies logs or runs a provider.
+/// Read the latest bounded snapshot of a regular log. Never modifies it or runs a provider.
 pub fn read_preview(path: &Path) -> Result<LogPreview, String> {
-    let file = File::open(path).map_err(|error| format!("Cannot open log: {error}"))?;
-    if !file
+    let mut file = File::open(path).map_err(|error| format!("Cannot open log: {error}"))?;
+    let metadata = file
         .metadata()
-        .map_err(|error| format!("Cannot inspect log: {error}"))?
-        .is_file()
-    {
+        .map_err(|error| format!("Cannot inspect log: {error}"))?;
+    if !metadata.is_file() {
         return Err("Log preview requires a regular file.".into());
     }
-    let mut bytes = Vec::new();
-    file.take((PREVIEW_LIMIT + 1) as u64)
+    let length = metadata.len();
+    let start = length.saturating_sub(PREVIEW_LIMIT as u64);
+    let mut prefix = [0; 3];
+    let prefix_len = length.min(3) as usize;
+    file.read_exact(&mut prefix[..prefix_len])
+        .map_err(|error| format!("Cannot read log encoding: {error}"))?;
+    let utf16 = prefix_len >= 2 && matches!(&prefix[..2], [0xff, 0xfe] | [0xfe, 0xff]);
+    // UTF-16 offsets are measured from a two-byte BOM. Do not start inside a code unit.
+    let start = if utf16 && start > 0 {
+        (start + 1) & !1
+    } else {
+        start
+    };
+    file.seek(SeekFrom::Start(start))
+        .map_err(|error| format!("Cannot seek log: {error}"))?;
+    let mut bytes = Vec::with_capacity((length - start) as usize);
+    file.take(length - start)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("Cannot read log: {error}"))?;
-    let truncated = bytes.len() > PREVIEW_LIMIT;
-    bytes.truncate(PREVIEW_LIMIT);
+    let text = if start > 0 && utf16 {
+        let little_endian = prefix[0] == 0xff;
+        // A tail can start at the low half of a surrogate pair.
+        if bytes.len() >= 2 {
+            let first = if little_endian {
+                u16::from_le_bytes([bytes[0], bytes[1]])
+            } else {
+                u16::from_be_bytes([bytes[0], bytes[1]])
+            };
+            if (0xdc00..=0xdfff).contains(&first) {
+                bytes.drain(..2);
+            }
+        }
+        let mut encoded = prefix[..2].to_vec();
+        encoded.extend_from_slice(&bytes);
+        decode(&encoded)
+    } else if start > 0 {
+        // Skip a partial UTF-8 character at the snapshot's left boundary.
+        let skip = bytes
+            .iter()
+            .take(3)
+            .take_while(|byte| **byte & 0xc0 == 0x80)
+            .count();
+        decode(&bytes[skip..])
+    } else {
+        decode(&bytes)
+    };
     Ok(LogPreview {
-        text: decode(&bytes),
-        truncated,
+        text,
+        truncated: start > 0,
     })
 }
 
@@ -111,6 +154,64 @@ mod tests {
             assert_eq!(preview.truncated, length > PREVIEW_LIMIT);
             assert_eq!(std::fs::read(&path).unwrap(), source);
         }
+        let text = format!("{}END", "€".repeat(PREVIEW_LIMIT / 3 + 1));
+        std::fs::write(&path, &text).unwrap();
+        let preview = read_preview(&path).unwrap();
+        assert!(preview.truncated && preview.text.ends_with("END"));
+        assert!(
+            !preview.text.contains('\u{fffd}'),
+            "Do not split a UTF-8 boundary"
+        );
+        assert!(preview.text.len() <= PREVIEW_LIMIT);
+        std::fs::write(&path, vec![0x80; PREVIEW_LIMIT + 10]).unwrap();
+        assert!(
+            read_preview(&path).unwrap().text.contains('\u{fffd}'),
+            "Invalid continuation bytes must not make a nonempty tail look empty"
+        );
+
+        for little_endian in [true, false] {
+            let mut bytes = if little_endian {
+                vec![0xff, 0xfe]
+            } else {
+                vec![0xfe, 0xff]
+            };
+            for unit in "🦀"
+                .repeat(PREVIEW_LIMIT / 4 + 1)
+                .encode_utf16()
+                .chain([b'Z' as u16])
+            {
+                bytes.extend_from_slice(&if little_endian {
+                    unit.to_le_bytes()
+                } else {
+                    unit.to_be_bytes()
+                });
+            }
+            std::fs::write(&path, &bytes).unwrap();
+            let preview = read_preview(&path).unwrap();
+            assert!(preview.truncated && preview.text.ends_with('Z'));
+            assert!(
+                !preview.text.contains('\u{fffd}'),
+                "Do not split a UTF-16 surrogate pair"
+            );
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
+        // Re-read snapshots after appending a split codepoint and after replacing/truncating the file.
+        std::fs::write(&path, [b'A', 0xe2]).unwrap();
+        assert_eq!(read_preview(&path).unwrap().text, "A\u{fffd}");
+        {
+            use std::io::Write;
+            File::options()
+                .append(true)
+                .open(&path)
+                .unwrap()
+                .write_all(&[0x82, 0xac])
+                .unwrap();
+        }
+        assert_eq!(read_preview(&path).unwrap().text, "A€");
+        std::fs::write(&path, "fresh").unwrap();
+        let preview = read_preview(&path).unwrap();
+        assert_eq!(preview.text, "fresh");
+        assert!(!preview.truncated);
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root).unwrap();
     }

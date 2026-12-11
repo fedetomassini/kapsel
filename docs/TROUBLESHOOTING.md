@@ -2,8 +2,29 @@
 
 ## Startup
 
-Run `npm run help` to check compilation and CLI dispatch. Install compiler prerequisites manually
-as described in [Development](DEVELOPMENT.md). No packaged executable is distributed.
+For portable builds, obtain the complete ZIP and checksum from
+[official Releases](https://github.com/fedetomassini/kapsel/releases/latest), verify it and extract all
+files to a private writable folder before opening `kapsel.exe`. Keep the portable marker beside it.
+The build is unsigned; do not disable Defender, SmartScreen or enterprise policy to run it.
+See [Distribution](DISTRIBUTION.md) for limitations and manual replacement instructions.
+
+For source builds, run `npm run help` to check compilation and CLI dispatch. Install compiler
+prerequisites manually as described in [Development](DEVELOPMENT.md).
+
+## Inventory and Updates
+
+Startup discovery checks the remembered provider. A missing provider, unaccepted source agreements
+or an unsupported output format can leave inventory unknown; setup belongs to the provider.
+Use **Check for updates** after resolving provider setup, and review the displayed error.
+Not detected is not proof of absence, and no update reported is not a safety/current-version guarantee.
+
+Install is disabled for a fresh detected installation. Update and Uninstall require fresh exact
+provider evidence; refresh expired results and review the confirmation again.
+Kapsel does not kill an active installer to resolve a stale or slow operation.
+
+**About / Updates** checks Kapsel releases, not application-package updates. Anonymous GitHub rate
+limits, offline errors, missing assets or an unsupported installation can block download/apply.
+See [the update guide](USER_GUIDE.md#about-and-kapsel-updates); do not bypass TLS or hash checks.
 
 ## Provider Failures
 
@@ -15,11 +36,16 @@ Unknown failures stay failures rather than being inferred from localized console
 An operation may wait for an installer or elevation prompt behind another window.
 Kapsel does not forcibly time out or terminate it. Closing stays blocked until the provider exits.
 Do not start another installer blindly while the first may still be running.
+In 1.6.7, select an Activity output tab to see live bounded snapshots. Pause only freezes preview
+refresh; it cannot pause or cancel an installer. Some providers buffer output, so no new text does not
+mean no work is happening. Check hidden prompts and the provider's final exit code.
 
 ## Favorites
 
-Close the app and back up `preferences.json` before manual recovery. A damaged/future-format file
-is not overwritten. Check `KAPSEL_DATA_DIRECTORY` when an isolated profile appears empty.
+Close the app and back up `preferences.json` before manual recovery. Portable preferences are in
+`Data` beside the executable; without the marker they normally use `%LOCALAPPDATA%\Kapsel`.
+A damaged/future-format file is not overwritten. Check `KAPSEL_DATA_DIRECTORY` for nonportable builds
+when an isolated profile appears empty; the portable marker takes precedence over that override.
 Favorite controls are disabled when preferences cannot be loaded safely. Preference repair is not
 available. Edits persist only on normal close; retry a failed save rather than terminating the app.
 

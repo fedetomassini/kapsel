@@ -38,11 +38,20 @@ not depend on the available-update result or request dependency removal. Destruc
 warns that the target application's data may be removed by its uninstaller.
 Unknown nonzero codes fail; documented unchanged/already-installed/restart codes stay distinct.
 
-stdout and stderr redirect to separate unique local files. UI Activity displays result metadata and
-paths, not a live output stream. On-demand preview reads at most 64 KiB plus one detection byte on a
-background executor. A request generation guards against stale reads after a tab/new operation change;
-only the UI thread applies the text. Preview never changes logs. Logs may contain private provider
-output; never upload automatically.
+stdout and stderr redirect to separate unique local files. The worker reports both already-created
+paths before starting the provider, then sends its terminal result through the same bounded two-event
+channel. Failures after log creation retain these paths; numeric outcomes remain authoritative.
+The UI polls lifecycle events without reading disk on the UI thread or piping output through UI memory.
+
+Activity reads a snapshot of the latest 64 KiB plus up to three encoding-prefix bytes on a background
+executor. UTF-16 tails retain the original BOM byte order and align code units/surrogates; UTF-8 tails
+skip a partial leading character. Growing files cannot extend a read beyond its captured length.
+Only a visible output tab refreshes every 500 ms while running; pause, Summary and hidden Activity
+disable periodic reads. Explicit reads and a final completion snapshot remain available.
+At most one read is in flight, including across tab/new-operation changes. A request generation rejects
+stale snapshots and schedules the current selection afterward; only the UI thread applies text.
+Scroll follows new output only when already at the bottom. Preview never changes logs, terminates
+installers or infers outcomes from text. Logs may contain private provider output; never upload automatically.
 Activity presentation/preview state lives in `rust/src/ui/activity.rs`, separate from execution and
 confirmation. The operation snapshot retains its original app, action, provider and command. Preview
 text, read failures and truncation are separate fields; only nonempty loaded text is copyable.

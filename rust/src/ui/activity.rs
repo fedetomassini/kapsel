@@ -2,7 +2,10 @@ use super::*;
 use crate::theme::{DANGER, INFO, WARNING};
 use gpui::rgba;
 use kapsel::packages::{Action, Outcome, Provider};
-use std::{path::Path, time::Duration};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum ActivityTab {
@@ -44,6 +47,7 @@ pub(super) struct Operation {
 pub(super) struct ActivityState {
     pub(super) operation: Option<Operation>,
     pub(super) result: Option<kapsel::packages::ProcessResult>,
+    pub(super) logs: Option<kapsel::packages::ProcessLogs>,
     pub(super) error: Option<String>,
     pub(super) elapsed: Duration,
     pub(super) tab: ActivityTab,
@@ -51,6 +55,9 @@ pub(super) struct ActivityState {
     pub(super) preview_error: Option<String>,
     pub(super) truncated: bool,
     pub(super) loading: bool,
+    pub(super) reading: bool,
+    pub(super) paused: bool,
+    last_read: Option<Instant>,
     request: u64,
     expanded: bool,
     pub(super) scroll: ScrollHandle,
@@ -60,6 +67,7 @@ impl ActivityState {
     pub(super) fn reset_preview(&mut self) {
         self.request += 1;
         self.loading = false;
+        self.last_read = None;
         self.preview.clear();
         self.preview_error = None;
         self.truncated = false;
@@ -124,10 +132,17 @@ impl ActivityState {
     }
 
     fn log_path(&self) -> Option<&Path> {
-        let result = self.result.as_ref()?;
         match self.tab {
-            ActivityTab::Stdout => Some(&result.stdout),
-            ActivityTab::Stderr => Some(&result.stderr),
+            ActivityTab::Stdout => self
+                .logs
+                .as_ref()
+                .map(|logs| logs.stdout.as_path())
+                .or_else(|| self.result.as_ref().map(|result| result.stdout.as_path())),
+            ActivityTab::Stderr => self
+                .logs
+                .as_ref()
+                .map(|logs| logs.stderr.as_path())
+                .or_else(|| self.result.as_ref().map(|result| result.stderr.as_path())),
             ActivityTab::Summary => None,
         }
     }
@@ -164,11 +179,39 @@ impl CatalogView {
     pub(super) fn select_activity_tab(&mut self, tab: ActivityTab, cx: &mut Context<Self>) {
         self.activity.reset_preview();
         self.activity.tab = tab;
+        self.activity.loading = self.activity.log_path().is_some();
+        self.read_activity_preview(cx);
+        cx.notify();
+    }
+
+    pub(super) fn refresh_live_activity(&mut self, cx: &mut Context<Self>) {
+        if self.operation_running
+            && self.activity_open
+            && !self.activity.paused
+            && self
+                .activity
+                .last_read
+                .is_none_or(|time| time.elapsed() >= Duration::from_millis(500))
+        {
+            self.read_activity_preview(cx);
+        }
+    }
+
+    pub(super) fn refresh_completed_activity(&mut self, cx: &mut Context<Self>) {
+        // Reject a snapshot captured before completion without discarding the user's scroll position.
+        self.activity.request += 1;
+        self.read_activity_preview(cx);
+    }
+
+    fn read_activity_preview(&mut self, cx: &mut Context<Self>) {
+        if self.activity.reading {
+            return;
+        }
         let Some(path) = self.activity.log_path().map(Path::to_owned) else {
-            cx.notify();
             return;
         };
-        self.activity.loading = true;
+        self.activity.reading = true;
+        self.activity.last_read = Some(Instant::now());
         let request = self.activity.request;
         let task = cx
             .background_executor()
@@ -176,17 +219,30 @@ impl CatalogView {
         cx.spawn(async move |this, cx| {
             let preview = task.await;
             let _ = this.update(cx, |this, cx| {
-                // Switching tabs or starting another operation invalidates an outstanding read.
+                this.activity.reading = false;
+                // Keep at most one disk read in flight, even across tab/operation changes.
                 if this.activity.request != request {
+                    this.read_activity_preview(cx);
                     return;
                 }
                 this.activity.loading = false;
                 match preview {
                     Ok(preview) => {
+                        let at_bottom = this.activity.scroll.offset().y
+                            <= -this.activity.scroll.max_offset().height + px(1.);
                         this.activity.preview = preview.text;
                         this.activity.truncated = preview.truncated;
+                        this.activity.preview_error = None;
+                        // Follow output only if the user has not scrolled up to inspect older text.
+                        if !this.activity.paused && at_bottom {
+                            this.activity.scroll.scroll_to_bottom();
+                        }
                     }
-                    Err(error) => this.activity.preview_error = Some(error),
+                    Err(error) => {
+                        this.activity.preview.clear();
+                        this.activity.truncated = false;
+                        this.activity.preview_error = Some(error);
+                    }
                 }
                 cx.notify();
             });
@@ -201,7 +257,7 @@ impl CatalogView {
         };
         cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
         self.feedback = Some(if self.activity.truncated {
-            "Copied preview only (first 64 KiB).".into()
+            "Copied preview only (latest 64 KiB).".into()
         } else {
             "Copied log preview.".into()
         });
@@ -248,12 +304,12 @@ impl CatalogView {
                         .child(operation.command.clone()),
                 );
         }
-        if let Some(result) = &self.activity.result {
+        if let Some(logs) = &self.activity.logs {
             content = content.child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(
                 format!(
                     "stdout: {}\nstderr: {}",
-                    result.stdout.display(),
-                    result.stderr.display()
+                    logs.stdout.display(),
+                    logs.stderr.display()
                 ),
             ));
         }
@@ -358,9 +414,15 @@ impl CatalogView {
                 .into_iter()
                 .map(|(tab, id, label)| {
                     control(id, label, self.activity.tab == tab)
-                        .disabled(tab != ActivityTab::Summary && self.activity.result.is_none())
+                        .disabled(
+                            tab != ActivityTab::Summary
+                                && self.activity.logs.is_none()
+                                && self.activity.result.is_none(),
+                        )
                         .when(
-                            tab != ActivityTab::Summary && self.activity.result.is_none(),
+                            tab != ActivityTab::Summary
+                                && self.activity.logs.is_none()
+                                && self.activity.result.is_none(),
                             |button| button.opacity(0.45),
                         )
                         .on_click(
@@ -370,12 +432,40 @@ impl CatalogView {
             )
             .child(div().flex_1());
         if self.activity.tab != ActivityTab::Summary {
+            if self.operation_running {
+                tabs = tabs
+                    .child(badge(
+                        if self.activity.paused {
+                            "Paused"
+                        } else {
+                            "Live"
+                        },
+                        Tone::Info,
+                    ))
+                    .child(
+                        control(
+                            "pause-activity-log",
+                            if self.activity.paused {
+                                "Resume"
+                            } else {
+                                "Pause"
+                            },
+                            false,
+                        )
+                        .tooltip("Pause preview refresh only. The provider keeps running.")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.activity.paused = !this.activity.paused;
+                            this.refresh_live_activity(cx);
+                            cx.notify();
+                        })),
+                    );
+            }
             tabs = tabs
                 .child(
                     control("reload-activity-log", "Reload", false)
-                        .disabled(self.activity.loading || self.activity.result.is_none())
+                        .disabled(self.activity.reading || self.activity.log_path().is_none())
                         .when(
-                            self.activity.loading || self.activity.result.is_none(),
+                            self.activity.reading || self.activity.log_path().is_none(),
                             |button| button.opacity(0.45),
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -409,7 +499,11 @@ impl CatalogView {
             body = body.child(notice(error.clone(), Tone::Danger));
         } else if self.activity.preview.is_empty() {
             body = body.child(notice(
-                "This log is empty. No output was recorded in this stream.",
+                if self.operation_running {
+                    "Waiting for provider output. Providers may buffer text or show prompts in another window."
+                } else {
+                    "This log is empty. No output was recorded in this stream."
+                },
                 Tone::Neutral,
             ));
         } else {
@@ -427,7 +521,7 @@ impl CatalogView {
                 .child(if self.activity.tab == ActivityTab::Stderr {
                     "stderr can contain informational diagnostics. Outcome is based on the provider's exit code."
                 } else {
-                    "Logs may contain private information. Previews are read on demand, not streamed live."
+                    "Logs may contain private information. While running, the visible stream refreshes every 500 ms unless paused."
                 }));
         if let Some(path) = self.activity.log_path() {
             let path = path.to_owned();
@@ -491,7 +585,7 @@ impl CatalogView {
             })
             .when(raw_preview && self.activity.truncated, |panel| {
                 panel.child(notice(
-                    "Showing only the first 64 KiB. The full log is unchanged.",
+                    "Showing only the latest 64 KiB. Earlier output remains in the full log.",
                     Tone::Warning,
                 ))
             })

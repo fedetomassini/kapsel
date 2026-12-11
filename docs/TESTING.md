@@ -19,14 +19,26 @@ Inspect at the minimum window size, including Escape/focus, disabled apply and p
 Real helper handoff validation must use disposable ordinary-user portable fixtures, not a real
 installation: cover no permit (failed save), successful acknowledgement, restart failure/rollback,
 locked target and tampered ZIP. Neither a developer-machine run nor a fixture declaring MSVC proves
-clean-Windows compatibility. Live public download/apply remains
-unverified until a published release containing the updater is available.
+clean-Windows compatibility. Public releases containing the updater are available, but a genuine
+production-release-to-newer-release download/apply/restart remains unverified.
 
 `npm run check` runs format checking, headless tests, native target checking, Clippy, documentation
 tooling tests, catalog lint, generated catalog checks and local documentation validation.
 Compilation does not establish interactive UI correctness.
 
 ## Repository Scope
+
+`npm run test:portable` also discovers the offline candidate-review Python tests.
+They inject provider metadata and check input rejection before networking, duplicate IDs, pinned
+WinGet source evidence, Chocolatey identity/approval, XML entity refusal, origin/redirect/size limits
+and token isolation. They never contact providers or execute installers.
+The candidate-review workflow itself must be exercised separately after merge to `main`;
+unit tests do not establish live-provider compatibility or installer safety.
+
+Portable tooling tests also reject vulnerable grid versions in the full lockfile and exercise
+release/discussion linkage, missing or foreign URLs, wrong categories and mismatched notes.
+No live announcement/release is published by tests. Actual linked publication needs verification
+on an authorized version tag; a partial publish is not automatically retried.
 
 Keep reproducible test sources in Git: `tests/Tooling` validates documentation and logo tooling;
 `tests/Fixtures/package_ui.rs` is the simulated desktop target built by CI. These files are not
@@ -58,7 +70,7 @@ Only the injected runner is used. Command tests cover exact uninstall arguments 
 Chocolatey's special `all` target; no real uninstall is part of automated verification.
 
 `npm run test:portable` runs Python 3.11+ archive allowlist, checksum, unsafe-path, overwrite-refusal
-and notice-inventory checks, manifest requirements, pinned supplement checksums and rejection
+and plain-notice coverage checks, manifest requirements, pinned supplement checksums and rejection
 of mismatched source or remote asset bytes. Rust tests also cover executable-relative portable path resolution and
 invalid marker/data rejection. Extract local packages to a private directory for GUI save/restart
 tests; verify that a separate working directory and preference override cannot redirect portable data.
@@ -66,7 +78,7 @@ No clean-machine or license certification is implied by a successful local packa
 The packaging step also verifies preservation of all non-manifest resource bytes on the normalized
 executable. `scripts/Test-Portable.ps1` requires a truthful clean-machine declaration and standard-user
 Windows 11 x64 execution; do not run it on a development workstation and present the report as clean.
-Candidate/draft workflow definitions and their runtime behavior require separate CI execution.
+Tag-triggered release publication and its internal draft staging require separate CI execution.
 
 - Catalog validation, literal matching, stable keys and combined filters.
 - Legacy/current preferences, malformed/future data and read-only behavior.
@@ -76,6 +88,10 @@ Candidate/draft workflow definitions and their runtime behavior require separate
 - Separate safe command arguments and numeric provider outcomes.
 - Process output redirection without executing a real provider.
 - Bounded read-only log previews, empty/missing logs and Unicode decoding.
+- Live Activity snapshots before provider completion, Pause/Resume, hidden-panel suspension,
+  stream switching, final refresh while paused and retained logs on a post-creation launch failure.
+  Headless cases cover latest-window bounds, split UTF-8 characters, UTF-16 endian/surrogate boundaries,
+  append and truncation/replacement without modifying the log.
 - Cleanup name/age eligibility, inspection without deletion, preservation of changed/recent/unrelated
   files and refusal to delete a log held open for writing.
 - Confirmation cancellation, duplicate-operation prevention and blocked close while busy.
@@ -86,15 +102,16 @@ run `target/debug/examples/package-ui.exe --check-shortcuts` to check Ctrl+F/Ctr
 isolation with GPUI events. This is not a physical-keyboard or accessibility certification.
 Without that flag, set `KAPSEL_DATA_DIRECTORY` to an isolated writable fixture directory before
 manually exercising simulated confirmation and Activity. Never use real preferences as test data.
-With an isolated writable directory set, `--check-logs` runs one simulated operation and checks
+With an isolated writable directory set, `--check-logs` runs simulated operations and checks
 stdout/empty-stderr preview and returning to Summary during a read. It never invokes a real provider.
 This scenario also checks original-provider metadata, stale-read invalidation on a new operation,
 bounded/truncated raw previews, copy eligibility, missing-log errors and runner-failure state.
 For manual Activity inspection, `--activity-scenario=restart`, `completed`, `failed`, `unchanged`,
-`already-installed`, `runner-error`, `long-output` or `missing-log` configures the injected package
+`already-installed`, `runner-error`, `long-output`, `missing-log` or `live` configures the injected package
 runner. Use an isolated absolute `KAPSEL_DATA_DIRECTORY`; confirm an Install in the fixture only.
 Check semantic colors/labels, Summary/Output/Diagnostics, expand/compact at minimum size, scrollbars,
-copy actions and maintenance warnings. Diagnostic text alone must never turn a successful result red.
+copy actions and maintenance warnings. Check live/paused labels, final refresh, scroll-up inspection
+and provider-buffering/empty-output guidance. Diagnostic text alone must never turn a successful result red.
 `--check-retention` creates its own temporary subdirectory under that isolated directory and checks
 review/cancellation, explicit confirmation, duplicate prevention, busy/close guards and preservation
 of an unrelated fixture. It never uses the real log directory or invokes a package provider.
@@ -142,7 +159,8 @@ It also checks expired/pinned candidates, inventory retention after an update-so
 provider isolation and refusal to execute a confirmation invalidated before it is accepted.
 Run it only with an isolated `KAPSEL_DATA_DIRECTORY`, like the other interactive scenarios.
 For visual review, launch the simulator with `--inventory-scenario=fresh`, `offline`, `stale`,
-`pinned` or `updates-error`, then choose **Check for updates**. These are injected scenarios, not
+`pinned` or `updates-error`; the startup scan uses that injected scenario.
+Choose **Check for updates** for an explicit repeat. These are injected scenarios, not
 provider access; the production executable does not expose these options.
 Headless tests cover EN/ES winget columns, Unicode display widths, truncated/duplicate IDs, pins,
 source warnings/secondary tables, strict Chocolatey records, freshness/version conflicts, bounded

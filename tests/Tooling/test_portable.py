@@ -9,6 +9,7 @@ import zipfile
 import copy
 import json
 import sys
+import tomllib
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +32,16 @@ NOTES_SPEC.loader.exec_module(notes)
 
 
 class PortableArchiveTests(unittest.TestCase):
+    def test_layout_dependency_excludes_vulnerable_grid_versions(self):
+        packages = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))["package"]
+        grids = [package for package in packages if package["name"] == "grid"]
+        self.assertTrue(grids, "The desktop dependency graph must be checked, not just headless code")
+        for package in grids:
+            version = tuple(map(int, package["version"].split(".")))
+            self.assertFalse((0, 17, 0) <= version <= (1, 0, 0), "CVE-2026-42199 must not return")
+            self.assertTrue(package["source"].startswith("registry+"))
+            self.assertRegex(package["checksum"], r"^[a-f0-9]{64}$")
+
     def test_notice_text_keeps_attribution_from_all_sources_and_encodings(self):
         sources = {
             "licenses/a/LICENSE": b"Copyright fixture\r\nPermission is hereby granted.\r\n",
@@ -78,7 +89,8 @@ class PortableArchiveTests(unittest.TestCase):
             for scenario in ["valid", "valid-annotated-tag", "verification-failed", "published", "wrong-source", "wrong-tag",
                              "missing-asset", "extra-asset", "incomplete-upload",
                              "wrong-existing-tag", "missing-tag", "wrong-bytes", "wrong-checksum", "missing-download",
-                             "wrong-notes"]:
+                             "wrong-notes", "missing-discussion", "wrong-discussion-origin",
+                             "wrong-category", "wrong-discussion-notes"]:
                 release = copy.deepcopy(original)
                 calls = []
                 if scenario == "published":
@@ -119,21 +131,38 @@ class PortableArchiveTests(unittest.TestCase):
                                         "wrong-checksum": "candidate.zip.sha256"}.get(scenario)
                             (destination / name).write_bytes(b"tampered" if name == altered else data)
                         return ""
+                    if command[:3] == ("gh", "api", "graphql"):
+                        return json.dumps({"data": {"repository": {"discussion": {
+                            "url": "https://github.com/owner/project/discussions/12",
+                            "body": "Unrelated notes" if scenario == "wrong-discussion-notes" else
+                                    "Versioned changelog fixture.\r\n",
+                            "category": {"name": "General" if scenario == "wrong-category" else "Announcements"},
+                        }}}})
                     self.assertEqual(command[:4], ("gh", "api", "--method", "PATCH"))
                     self.assertIn("repos/owner/project/releases/17", command)
                     self.assertIn("draft=false", command)
+                    self.assertIn("discussion_category_name=Announcements", command)
                     return json.dumps({"draft": False, "tag_name": "v1.6.1",
-                                       "html_url": "https://example.invalid/release"})
+                                       "html_url": "https://example.invalid/release",
+                                       "discussion_url": "" if scenario == "missing-discussion" else
+                                       "https://evil.test/discussions/12" if scenario == "wrong-discussion-origin" else
+                                       "https://github.com/owner/project/discussions/12"})
 
                 with self.subTest(scenario=scenario), mock.patch.object(publication, "run", side_effect=remote):
                     if scenario in {"valid", "valid-annotated-tag"}:
                         publication.publish(base, "1.6.1", "c" * 40, "owner/project", release_notes)
-                        self.assertEqual(sum(command[:2] == ("gh", "api") for command in calls), 1)
+                        self.assertEqual(sum(command[:2] == ("gh", "api") for command in calls), 2)
                     else:
                         with self.assertRaises(ValueError):
                             publication.publish(base, "1.6.1", "c" * 40, "owner/project", release_notes)
-                        self.assertFalse(any(command[:2] == ("gh", "api") for command in calls),
-                                         "A rejected draft must never be published")
+                        if scenario in {"missing-discussion", "wrong-discussion-origin",
+                                        "wrong-category", "wrong-discussion-notes"}:
+                            self.assertEqual(sum(command[:4] == ("gh", "api", "--method", "PATCH")
+                                                 for command in calls), 1,
+                                             "Partial publication must not trigger another publish")
+                        else:
+                            self.assertFalse(any(command[:2] == ("gh", "api") for command in calls),
+                                             "A rejected draft must never be published")
 
     def test_manifest_preserves_required_settings_and_rejects_admin_or_duplicates(self):
         manifest = (ROOT / "packaging/kapsel.manifest").read_bytes()

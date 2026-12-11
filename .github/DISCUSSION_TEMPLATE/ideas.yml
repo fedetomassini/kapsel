@@ -1,0 +1,61 @@
+title: "[App suggestion] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest an established Windows application missing from Kapsel.
+        A suggestion is not acceptance or a security endorsement. Do not attach installers.
+        See the [catalog policy](https://github.com/fedetomassini/kapsel/blob/main/docs/CATALOG.md#new-application-selection).
+  - type: input
+    id: name
+    attributes:
+      label: Application name
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Official HTTPS website or source repository
+    validations:
+      required: true
+  - type: textarea
+    id: adoption
+    attributes:
+      label: Independent adoption and usefulness
+      description: Explain the practical gap this fills and provide evidence of sustained community use outside publisher marketing. Stars or a store listing alone are insufficient.
+    validations:
+      required: true
+  - type: textarea
+    id: providers
+    attributes:
+      label: Published provider packages
+      description: Link an exact WinGet community manifest or approved Chocolatey package and its version. At least one is required; raw download links, Store-only listings and packages awaiting moderation are insufficient.
+    validations:
+      required: true
+  - type: textarea
+    id: provenance
+    attributes:
+      label: Publisher, maintenance and license
+      description: Link official release history, license/trial conditions and privacy information. Include known validation warnings; do not execute installers for this proposal.
+    validations:
+      required: true
+  - type: textarea
+    id: affiliation
+    attributes:
+      label: Relationship to the application
+      description: Disclose whether you are a user, publisher, employee, sponsor or paid representative. Do not provide identity documents.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the catalog, discussions, issues and PRs for duplicates or previous decisions.
+          required: true
+        - label: This is an established application with independent adoption, not just a promotional listing.
+          required: true
+        - label: I supplied at least one published supported provider package and disclosed my affiliation.
+          required: true
+        - label: I understand that package approval, scans and this form do not prove safety or guarantee inclusion.
+          required: true

@@ -6,12 +6,15 @@ labels:
 body:
   - type: markdown
     attributes:
-      value: Do not include credentials, private paths, or sensitive machine information.
+      value: |
+        Use this form for reproducible Kapsel bugs, not new application listings.
+        Do not include credentials, private paths, executables or sensitive machine information.
+        Report suspected security vulnerabilities privately, not in a public bug report.
   - type: input
     id: version
     attributes:
       label: Kapsel version
-      placeholder: 1.5.0
+      placeholder: Version shown in About / Updates
     validations:
       required: true
   - type: textarea
