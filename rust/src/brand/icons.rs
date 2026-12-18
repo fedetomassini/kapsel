@@ -15,6 +15,17 @@ pub enum UiIcon {
     Info,
     Details,
     Reset,
+    More,
+    Expand,
+    Compact,
+    Close,
+    Pause,
+    Play,
+    Completed,
+    Failed,
+    Down,
+    Right,
+    Latest,
 }
 
 impl IconNamed for UiIcon {
@@ -32,12 +43,64 @@ impl IconNamed for UiIcon {
             Self::Info => "icons/info.svg",
             Self::Details => "icons/panel-right.svg",
             Self::Reset => "icons/rotate-ccw.svg",
+            Self::More => "icons/ellipsis.svg",
+            Self::Expand => "icons/maximize-2.svg",
+            Self::Compact => "icons/minimize-2.svg",
+            Self::Close => "icons/x.svg",
+            Self::Pause => "icons/pause.svg",
+            Self::Play => "icons/play.svg",
+            Self::Completed => "icons/circle-check.svg",
+            Self::Failed => "icons/circle-x.svg",
+            Self::Down => "icons/chevron-down.svg",
+            Self::Right => "icons/chevron-right.svg",
+            Self::Latest => "icons/arrow-down.svg",
         }
         .into()
     }
 }
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
+    (
+        "icons/ellipsis.svg",
+        include_bytes!("../../../assets/ui/ellipsis.svg"),
+    ),
+    (
+        "icons/maximize-2.svg",
+        include_bytes!("../../../assets/ui/maximize-2.svg"),
+    ),
+    (
+        "icons/minimize-2.svg",
+        include_bytes!("../../../assets/ui/minimize-2.svg"),
+    ),
+    ("icons/x.svg", include_bytes!("../../../assets/ui/x.svg")),
+    (
+        "icons/pause.svg",
+        include_bytes!("../../../assets/ui/pause.svg"),
+    ),
+    (
+        "icons/play.svg",
+        include_bytes!("../../../assets/ui/play.svg"),
+    ),
+    (
+        "icons/circle-check.svg",
+        include_bytes!("../../../assets/ui/circle-check.svg"),
+    ),
+    (
+        "icons/circle-x.svg",
+        include_bytes!("../../../assets/ui/circle-x.svg"),
+    ),
+    (
+        "icons/chevron-down.svg",
+        include_bytes!("../../../assets/ui/chevron-down.svg"),
+    ),
+    (
+        "icons/chevron-right.svg",
+        include_bytes!("../../../assets/ui/chevron-right.svg"),
+    ),
+    (
+        "icons/arrow-down.svg",
+        include_bytes!("../../../assets/ui/arrow-down.svg"),
+    ),
     (
         "icons/layout-grid.svg",
         include_bytes!("../../../assets/ui/layout-grid.svg"),

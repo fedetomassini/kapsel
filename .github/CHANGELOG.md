@@ -3,6 +3,23 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.8 - 2026-12-18
+
+### Activity and interface
+
+- Open Activity from the status bar. Overview shows the package, timing and operation status,
+  with expandable technical details for the command, exit code and log paths.
+- Give live output more room with compact controls, word wrap and a jump to the latest output.
+  The options menu groups copying, reloading and reviewing old logs.
+- Show package actions based on installed and update status. When Update is available,
+  Uninstall is in the adjacent menu. Use the star in Details to manage favorites.
+- Show Federico Tomassini's copyright in About / Updates.
+
+### Uninstall
+
+- Request interactive WinGet removal so supported uninstallers can display confirmation
+  and Windows permission prompts. Kapsel still requires confirmation and does not elevate itself.
+
 ## 1.6.7 - 2026-12-11
 
 ### Security

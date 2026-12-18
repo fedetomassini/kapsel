@@ -24,7 +24,7 @@ use gpui_component::{
     ActiveTheme, Disableable, Icon, Selectable,
     button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
-    menu::{ContextMenuExt, PopupMenuItem},
+    menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
 use kapsel::catalog::{Application, CatalogFilter};
@@ -389,22 +389,24 @@ impl CatalogView {
                 .on_click(cx.listener(|this, _, window, cx| this.open_about(window, cx))),
             )
             .child(
-                control("quick-search", "Search · Ctrl+K", false)
-                    .icon(UiIcon::Search)
+                icon_control("quick-search", UiIcon::Search, "Quick search · Ctrl+K")
                     .mr_2()
                     .on_click(
                         cx.listener(|this, _, window, cx| this.toggle_quick_search(window, cx)),
                     ),
             )
             .child(
-                control("toggle-details", "Details", self.show_details)
-                    .icon(UiIcon::Details)
-                    .mr_3()
-                    .tooltip("Show or hide details · Ctrl+I")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.show_details = !this.show_details;
-                        cx.notify();
-                    })),
+                icon_control(
+                    "toggle-details",
+                    UiIcon::Details,
+                    "Show or hide details · Ctrl+I",
+                )
+                .selected(self.show_details)
+                .mr_3()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.show_details = !this.show_details;
+                    cx.notify();
+                })),
             )
             .child(caption_control(
                 "minimize",
@@ -618,15 +620,7 @@ impl CatalogView {
                                     .mt_1()
                                     .text_size(px(11.))
                                     .text_color(rgb(MUTED))
-                                    .child(format!(
-                                        "{} · {}",
-                                        self.provider.name(),
-                                        if self.operation_running {
-                                            "Running"
-                                        } else {
-                                            "Idle"
-                                        }
-                                    )),
+                                    .child(format!("{} applications", self.applications.len())),
                             ),
                     ),
             )
@@ -694,31 +688,12 @@ impl CatalogView {
                             .items_center()
                             .when(has_filters, |view| {
                                 view.child(
-                                    control("reset-filters", "Reset filters", false)
-                                        .icon(UiIcon::Reset)
+                                    icon_control("reset-filters", UiIcon::Reset, "Reset filters")
                                         .on_click(cx.listener(|this, _, window, cx| {
                                             this.reset_filters(window, cx)
                                         })),
                                 )
-                            })
-                            .child(
-                                control(
-                                    "activity",
-                                    if self.operation_running {
-                                        "Activity · Running"
-                                    } else {
-                                        "Activity"
-                                    },
-                                    self.activity_open,
-                                )
-                                .icon(UiIcon::Activity)
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        this.activity_open = !this.activity_open;
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
+                            }),
                     ),
             )
             .child(
@@ -1066,31 +1041,37 @@ impl CatalogView {
             .gap_5();
         if let Some((index, app)) = app {
             let favorite = self.favorites.contains(&app.key.to_lowercase());
+            let star = icon_control(
+                "toggle-favorite",
+                UiIcon::Favorite,
+                if favorite {
+                    "Remove favorite"
+                } else {
+                    "Add favorite"
+                },
+            )
+            .selected(favorite)
+            .when(favorite, |button| button.text_color(rgb(ACCENT)))
+            .disabled(self.preferences.session.is_none() || self.preferences.saving)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.toggle_favorite(index, cx);
+            }));
             content = content
-                .child(
-                    control(
-                        "toggle-favorite",
-                        if favorite {
-                            "Remove favorite"
-                        } else {
-                            "Add favorite"
-                        },
-                        favorite,
-                    )
-                    .disabled(self.preferences.session.is_none() || self.preferences.saving)
-                    .tooltip("Saved with preferences on normal close")
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.toggle_favorite(index, cx);
-                    })),
-                )
                 .child(
                     div()
                         .flex()
                         .flex_col()
                         .gap_2()
-                        .child(crate::brand::application_icon(
-                            &app.key, &app.name, 48., scale,
-                        ))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .child(crate::brand::application_icon(
+                                    &app.key, &app.name, 48., scale,
+                                ))
+                                .child(star),
+                        )
                         .child(
                             div()
                                 .text_size(px(12.))
@@ -1206,7 +1187,8 @@ impl CatalogView {
             )
     }
 
-    fn status_bar(&self, cx: &App) -> impl IntoElement + use<> {
+    fn status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (status, tone, _) = self.activity.status(self.operation_running);
         div()
             .h(px(28.))
             .flex_shrink_0()
@@ -1225,15 +1207,24 @@ impl CatalogView {
                     .flex()
                     .gap_3()
                     .items_center()
-                    .child(
-                        div()
-                            .text_color(rgb(ACCENT))
-                            .child(if self.operation_running {
-                                "Operation running"
-                            } else {
-                                "Ready"
-                            }),
-                    )
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .when(!self.activity_open, |bar| {
+                        bar.child(div().text_color(rgb(tone.color())).truncate().child(
+                            self.activity.operation.as_ref().map_or_else(
+                                || "Ready".to_string(),
+                                |op| {
+                                    format!(
+                                        "{status} · {} {} · {}",
+                                        op.action.label(),
+                                        op.name,
+                                        self.activity.clock()
+                                    )
+                                },
+                            ),
+                        ))
+                    })
                     .child(self.feedback.clone().unwrap_or_else(|| {
                         format!(
                             "{} of {} applications",
@@ -1242,15 +1233,19 @@ impl CatalogView {
                         )
                     })),
             )
+            .when(self.preferences.favorites_changed, |bar| {
+                bar.child("Favorites changed · Saved on normal close")
+            })
             .child(
-                div()
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_size(px(10.))
-                    .child(if self.preferences.favorites_changed {
-                        "Favorites changed · Saved on normal close"
-                    } else {
-                        "ctrl+f search   ctrl+l list   ctrl+i details"
-                    }),
+                control("activity", "Activity", self.activity_open)
+                    .ghost()
+                    .h(px(26.))
+                    .icon(UiIcon::Activity)
+                    .tooltip("Show or hide the latest operation and logs")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.activity_open = !this.activity_open;
+                        cx.notify();
+                    })),
             )
     }
 }
@@ -1314,6 +1309,15 @@ impl Render for CatalogView {
             })
             .when(self.updates.open, |view| view.child(self.about_overlay(cx)))
     }
+}
+
+fn icon_control(id: &'static str, icon: UiIcon, tooltip: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .compact()
+        .icon(icon)
+        .size(px(28.))
+        .tooltip(tooltip)
 }
 
 fn control(id: &'static str, label: &'static str, selected: bool) -> Button {

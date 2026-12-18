@@ -10,6 +10,7 @@ use std::{
 
 pub(super) struct PendingOperation {
     name: String,
+    package_id: String,
     command: PackageCommand,
     target: Option<(String, String)>,
 }
@@ -110,6 +111,7 @@ impl CatalogView {
         match command {
             Ok(command) => {
                 self.pending_operation = Some(PendingOperation {
+                    package_id: id.to_owned(),
                     name: if let Some(candidate) = self
                         .update_candidate(app)
                         .filter(|_| action == Action::Upgrade)
@@ -173,11 +175,14 @@ impl CatalogView {
         self.activity.result = None;
         self.activity.logs = None;
         self.activity.paused = false;
+        self.activity.technical = false;
         self.activity.tab = ActivityTab::Summary;
         self.activity.elapsed = Duration::ZERO;
         self.activity.error = None;
         self.activity.operation = Some(Operation {
             name: pending.name,
+            package_id: pending.package_id,
+            started: std::time::SystemTime::now(),
             provider: pending.command.provider,
             action: pending.command.action,
             command: pending.command.display(),
@@ -261,9 +266,24 @@ impl CatalogView {
         });
         let installed = app.is_some_and(|app| self.installed_package(app).is_some());
         let updatable = app.is_some_and(|app| self.update_candidate(app).is_some());
+        let disabled = self.operation_running
+            || self.inventory.busy
+            || self.cleanup.busy
+            || self.preferences.saving
+            || !supported;
+        let action = if updatable {
+            Action::Upgrade
+        } else if installed {
+            Action::Uninstall
+        } else {
+            Action::Install
+        };
+        let owner = cx.weak_entity();
+        let selected = self.selected_key.clone();
+        let provider = self.provider;
         div()
             .flex()
-            .flex_col()
+            .items_center()
             .gap_2()
             .p_3()
             .bg(rgb(SIDEBAR))
@@ -272,59 +292,73 @@ impl CatalogView {
             .rounded(px(6.))
             .child(
                 div()
-                    .text_size(px(12.))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(rgb(TEXT))
-                    .truncate()
-                    .child(app.map_or_else(
-                        || "Select an application".into(),
-                        |app| app.name.clone(),
-                    )),
-            )
-            .child(div().text_size(px(11.)).text_color(rgb(MUTED)).truncate()
-                .child(app.map_or_else(|| "Select a catalog application to see its actions.".into(),
-                    |app| self.inventory_label(app))))
-            .child(
-                div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
-                    .gap_2()
-                    .items_center()
-                    .children(
-                        [Action::Install, Action::Upgrade, Action::Uninstall]
-                            .into_iter()
-                            .map(|action| {
-                                let disabled = self.operation_running
-                                    || self.inventory.busy
-                                    || self.cleanup.busy
-                                    || self.preferences.saving
-                                    || !supported
-                                    || match action {
-                                        Action::Install => installed,
-                                        Action::Upgrade => !updatable,
-                                        Action::Uninstall => !installed,
-                                    };
-                                Button::new(action.label())
-                                    .label(action.label())
-                                    .icon(match action {
-                                        Action::Install => UiIcon::Install,
-                                        Action::Upgrade => UiIcon::Update,
-                                        Action::Uninstall => UiIcon::Uninstall,
-                                    })
-                                    .when(action == Action::Install, |button| button.primary())
-                                    .when(action == Action::Install && installed,
-                                        |button| button.tooltip("Already detected as installed by this provider. Use Update or Uninstall."))
-                                    .when(action == Action::Upgrade, |button| button.tooltip("Check for updates first. Update requires fresh, matching installed and available versions with no pin."))
-                                    .when(action == Action::Uninstall, |button| button.ghost().text_color(rgb(DANGER))
-                                        .tooltip("Uninstall the selected application using this provider. Check installed applications first; confirmation is required."))
-                                    .h(px(34.))
-                                    .disabled(disabled)
-                                    .when(disabled, |button| button.opacity(0.45))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.request_operation(action, window, cx)
-                                    }))
-                            }),
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(TEXT))
+                            .truncate()
+                            .child(app.map_or_else(
+                                || "Select an application".into(),
+                                |app| app.name.clone(),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(MUTED))
+                            .truncate()
+                            .child(app.map_or_else(
+                                || "Select a catalog application to see its actions.".into(),
+                                |app| self.inventory_label(app),
+                            )),
                     ),
             )
+            .when(supported && !self.operation_running, |row| {
+                row.child(
+                    Button::new(action.label())
+                        .label(action.label())
+                        .icon(match action {
+                            Action::Install => UiIcon::Install,
+                            Action::Upgrade => UiIcon::Update,
+                            Action::Uninstall => UiIcon::Uninstall,
+                        })
+                        .when(action != Action::Uninstall, |button| button.primary())
+                        .when(action == Action::Uninstall, |button| {
+                            button.ghost().text_color(rgb(DANGER))
+                        })
+                        .h(px(32.))
+                        .disabled(disabled)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.request_operation(action, window, cx)
+                        })),
+                )
+            })
+            .when(installed && updatable && !disabled, |row| {
+                row.child(
+                    icon_control("package-more", UiIcon::More, "More actions")
+                        .dropdown_menu_with_anchor(gpui::Corner::TopRight, move |menu, _, _| {
+                            let owner = owner.clone();
+                            let selected = selected.clone();
+                            menu.item(PopupMenuItem::new("Uninstall…").on_click(
+                                move |_, window, cx| {
+                                    let _ = owner.update(cx, |this, cx| {
+                                        if this.selected_key == selected
+                                            && this.provider == provider
+                                        {
+                                            this.request_operation(Action::Uninstall, window, cx);
+                                        }
+                                    });
+                                },
+                            ))
+                        }),
+                )
+            })
     }
 
     pub(super) fn confirmation(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

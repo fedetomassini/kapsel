@@ -313,11 +313,9 @@ mod ui {
                     assert!(view.operation_running && !view.allow_close(cx));
                     let operation = view.activity.operation.as_ref().unwrap();
                     assert_eq!(operation.action, kapsel::packages::Action::Uninstall);
-                    assert!(
-                        operation
-                            .command
-                            .starts_with("winget uninstall --id Mozilla.Firefox --exact")
-                    );
+                    assert!(operation.command.starts_with(
+                        "winget uninstall --id Mozilla.Firefox --exact --interactive"
+                    ));
                     view.request_operation(kapsel::packages::Action::Install, window, cx);
                     assert!(
                         view.pending_operation.is_none(),

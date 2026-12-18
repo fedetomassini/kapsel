@@ -280,6 +280,8 @@ impl CatalogView {
                     .on_click(cx.listener(|this, _, window, cx| this.close_about(window, cx)))))
             .child(div().text_size(px(14.)).text_color(rgb(ACCENT))
                 .child(format!("Kapsel {} · Windows x64", env!("CARGO_PKG_VERSION"))))
+            .child(div().text_size(px(12.)).text_color(rgb(MUTED))
+                .child("Copyright © 2026 Federico Tomassini"))
             .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
                 "Native Rust + GPUI · Unsigned portable builds. These controls update Kapsel itself, not applications in the catalog."))
             .child(div().flex().gap_2()
