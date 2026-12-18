@@ -38,6 +38,8 @@ impl Tone {
 
 pub(super) struct Operation {
     pub(super) name: String,
+    pub(super) package_id: String,
+    pub(super) started: std::time::SystemTime,
     pub(super) provider: Provider,
     pub(super) action: Action,
     pub(super) command: String,
@@ -60,6 +62,8 @@ pub(super) struct ActivityState {
     last_read: Option<Instant>,
     request: u64,
     expanded: bool,
+    pub(super) technical: bool,
+    wrap: bool,
     pub(super) scroll: ScrollHandle,
 }
 
@@ -82,12 +86,17 @@ impl ActivityState {
         .then_some(self.preview.as_str())
     }
 
-    fn status(&self, running: bool) -> (&'static str, Tone, &'static str) {
+    pub(super) fn clock(&self) -> String {
+        let seconds = self.elapsed.as_secs();
+        format!("{:02}:{:02}", seconds / 60, seconds % 60)
+    }
+
+    pub(super) fn status(&self, running: bool) -> (&'static str, Tone, &'static str) {
         if running {
             return (
                 "Running",
                 Tone::Info,
-                "The provider manages downloads and installer/elevation prompts. Closing and overlapping operations are blocked; the installer is never terminated.",
+                "Check for a separate installer or Windows permission prompt. Keep Kapsel open until the operation finishes.",
             );
         }
         if self.error.is_some() {
@@ -101,7 +110,7 @@ impl ActivityState {
             Some(Outcome::Completed) => (
                 "Completed",
                 Tone::Success,
-                "The provider reported success. Inventory is checked separately; this is not proof that every application is up to date.",
+                "The provider reported success. Check the refreshed inventory to verify the result.",
             ),
             Some(Outcome::Unchanged) => (
                 "No changes",
@@ -121,7 +130,24 @@ impl ActivityState {
             Some(Outcome::Failed) => (
                 "Failed",
                 Tone::Danger,
-                "The provider returned a failure code. Review output and diagnostics before retrying.",
+                match self.result.as_ref().map(|result| result.exit_code as u32) {
+                    Some(0x80070005) => {
+                        "Access denied. Check permissions and system policy before trying again."
+                    }
+                    Some(0x800704c7) => {
+                        "Windows reported that the operation was canceled. Check the installed version before trying again."
+                    }
+                    Some(0x8a150030)
+                        if self.operation.as_ref().is_some_and(|op| {
+                            op.provider == Provider::Winget && op.action == Action::Uninstall
+                        }) =>
+                    {
+                        "WinGet could not remove the application. Check Output and Diagnostics. For MSI errors, see Windows Event Viewer → Application → MsiInstaller."
+                    }
+                    _ => {
+                        "Check Output and Diagnostics for the provider's explanation. Verify the installed version before trying again."
+                    }
+                },
             ),
             None => (
                 "No operations yet",
@@ -271,38 +297,61 @@ impl CatalogView {
             tone,
         ));
         if let Some(operation) = &self.activity.operation {
-            content = content
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_3()
-                        .child(section_label("Command · Latest operation in this session"))
-                        .child(
-                            control("copy-activity-command", "Copy command", false).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    if let Some(operation) = &this.activity.operation {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(
-                                            operation.command.clone(),
-                                        ));
-                                        this.feedback =
-                                            Some("Copied command. Nothing was executed.".into());
-                                        cx.notify();
-                                    }
-                                }),
-                            ),
-                        ),
-                )
-                .child(
-                    div()
-                        .p_3()
-                        .rounded(px(4.))
-                        .bg(rgb(SURFACE))
-                        .text_size(px(12.))
-                        .font_family(cx.theme().mono_font_family.clone())
-                        .child(operation.command.clone()),
-                );
+            let mut metadata = div()
+                .flex()
+                .items_center()
+                .gap_4()
+                .text_size(px(12.))
+                .text_color(rgb(MUTED))
+                .child(format!("Package   {}", operation.package_id));
+            if let Ok(start) = operation.started.duration_since(std::time::UNIX_EPOCH) {
+                let time = |duration: Duration| {
+                    let s = duration.as_secs();
+                    format!("{:02}:{:02}:{:02} UTC", s / 3600 % 24, s / 60 % 60, s % 60)
+                };
+                metadata = metadata.child(format!("Started   {}", time(start)));
+                if !self.operation_running {
+                    metadata = metadata.child(format!(
+                        "Finished   {}",
+                        time(start + self.activity.elapsed)
+                    ));
+                }
+            }
+            content = content.child(metadata).child(
+                div().flex().child(
+                    control("activity-details", "Technical details", false)
+                        .ghost()
+                        .icon(if self.activity.technical {
+                            UiIcon::Down
+                        } else {
+                            UiIcon::Right
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.activity.technical = !this.activity.technical;
+                            cx.notify();
+                        })),
+                ),
+            );
+        }
+        if !self.activity.technical {
+            return content;
+        }
+        if let Some(result) = &self.activity.result {
+            content = content.child(div().text_size(px(12.)).child(format!(
+                "Exit code: {} (0x{:08X})",
+                result.exit_code, result.exit_code
+            )));
+        }
+        if let Some(operation) = &self.activity.operation {
+            content = content.child(section_label("Command")).child(
+                div()
+                    .p_3()
+                    .rounded(px(4.))
+                    .bg(rgb(SURFACE))
+                    .text_size(px(12.))
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .child(operation.command.clone()),
+            );
         }
         if let Some(logs) = &self.activity.logs {
             content = content.child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(
@@ -314,6 +363,87 @@ impl CatalogView {
             ));
         }
         content
+    }
+
+    fn activity_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let owner = cx.weak_entity();
+        icon_control("activity-menu", UiIcon::More, "Activity options").dropdown_menu_with_anchor(
+            gpui::Corner::TopRight,
+            move |mut menu, _, cx| {
+                let Some(view) = owner.upgrade() else {
+                    return menu;
+                };
+                view.update(cx, |this, cx| {
+                    if this.activity.log_path().is_some() {
+                        menu = menu
+                            .item(
+                                PopupMenuItem::new("Copy preview")
+                                    .disabled(this.activity.copyable_preview().is_none())
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.copy_activity_output(cx)),
+                                    ),
+                            )
+                            .item(PopupMenuItem::new("Copy log path").on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    if let Some(path) = this.activity.log_path() {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            path.display().to_string(),
+                                        ));
+                                        this.feedback = Some("Copied log path.".into());
+                                        cx.notify();
+                                    }
+                                },
+                            )));
+                    }
+                    if this.activity.operation.is_some() {
+                        menu = menu.item(PopupMenuItem::new("Copy command").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                if let Some(operation) = &this.activity.operation {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        operation.command.clone(),
+                                    ));
+                                    this.feedback =
+                                        Some("Copied command. Nothing was executed.".into());
+                                    cx.notify();
+                                }
+                            },
+                        )));
+                    }
+                    if this.activity.log_path().is_some() {
+                        menu = menu.separator().item(
+                            PopupMenuItem::new("Word wrap")
+                                .checked(this.activity.wrap)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.activity.wrap = !this.activity.wrap;
+                                    cx.notify();
+                                })),
+                        );
+                        if !this.operation_running || this.activity.paused {
+                            menu = menu.item(
+                                PopupMenuItem::new("Reload")
+                                    .disabled(this.activity.reading)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.select_activity_tab(this.activity.tab, cx)
+                                    })),
+                            );
+                        }
+                    }
+                    if this.activity.operation.is_some() {
+                        menu = menu.separator();
+                    }
+                    menu.item(
+                        PopupMenuItem::new("Review old logs…")
+                            .disabled(
+                                this.operation_running
+                                    || this.inventory.busy
+                                    || this.cleanup.busy
+                                    || this.preferences.saving,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.review_old_logs(cx))),
+                    )
+                })
+            },
+        )
     }
 
     pub(super) fn activity_panel(
@@ -335,152 +465,148 @@ impl CatalogView {
         } else {
             max_height.min(260.)
         };
-        let seconds = self.activity.elapsed.as_secs();
+        let output = self.activity.tab != ActivityTab::Summary;
+        let running = self.operation_running;
+        let paused = self.activity.paused;
+        let operation = self.activity.operation.as_ref();
+        let symbol = match tone {
+            Tone::Success => UiIcon::Completed,
+            Tone::Danger => UiIcon::Failed,
+            Tone::Warning => UiIcon::Refresh,
+            _ => UiIcon::Activity,
+        };
         let mut header = div()
             .flex()
             .items_center()
-            .gap_3()
+            .gap_2()
+            .child(
+                Icon::new(symbol)
+                    .size(px(17.))
+                    .text_color(rgb(tone.color())),
+            )
             .child(
                 div()
-                    .text_size(px(13.))
+                    .text_size(px(14.))
+                    .truncate()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child("Activity"),
-            )
-            .child(badge(label, tone));
-        if let Some(operation) = &self.activity.operation {
+                    .child(operation.map_or_else(
+                        || "Activity".to_string(),
+                        |op| format!("{} · {}", op.action.label(), op.name),
+                    )),
+            );
+        if let Some(operation) = operation {
             header = header
+                .child(badge(label, tone))
+                .child(div().flex_1())
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
                         .text_size(px(12.))
                         .text_color(rgb(MUTED))
-                        .child(format!("{} · {}", operation.action.label(), operation.name)),
-                )
-                .child(badge(operation.provider.name(), Tone::Neutral))
-                .child(badge(
-                    if seconds < 60 {
-                        format!("{seconds}s")
-                    } else {
-                        format!("{}m {:02}s", seconds / 60, seconds % 60)
-                    },
-                    Tone::Neutral,
-                ));
+                        .child(format!(
+                            "{}   ·   {}",
+                            operation.provider.name(),
+                            self.activity.clock()
+                        )),
+                );
         } else {
             header = header.child(div().flex_1());
         }
-        if let Some(result) = &self.activity.result {
-            header = header.child(badge(format!("Exit {}", result.exit_code), tone));
-        }
-        header = header
-            .child(
-                control(
-                    "expand-activity",
-                    if self.activity.expanded {
-                        "Compact"
+        if running && output {
+            header = header.child(
+                icon_control(
+                    "pause-activity-log",
+                    if paused { UiIcon::Play } else { UiIcon::Pause },
+                    if paused {
+                        "Resume live preview"
                     } else {
-                        "Expand"
+                        "Pause preview only. The operation keeps running."
                     },
-                    false,
                 )
-                .disabled(max_height <= 260.)
-                .when(max_height <= 260., |button| button.opacity(0.45))
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.activity.expanded = !this.activity.expanded;
+                    this.activity.paused = !this.activity.paused;
+                    this.refresh_live_activity(cx);
                     cx.notify();
                 })),
-            )
+            );
+        }
+        header = header
+            .child(self.activity_menu(cx))
+            .when(max_height > 260., |bar| {
+                bar.child(
+                    icon_control(
+                        "expand-activity",
+                        if self.activity.expanded {
+                            UiIcon::Compact
+                        } else {
+                            UiIcon::Expand
+                        },
+                        if self.activity.expanded {
+                            "Compact"
+                        } else {
+                            "Expand"
+                        },
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.activity.expanded = !this.activity.expanded;
+                        cx.notify();
+                    })),
+                )
+            })
             .child(
-                control("close-activity", "Hide", false).on_click(cx.listener(|this, _, _, cx| {
+                icon_control(
+                    "close-activity",
+                    UiIcon::Close,
+                    "Hide Activity without canceling the operation",
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.activity_open = false;
                     cx.notify();
                 })),
             );
-        let mut tabs = div()
+        let tabs = div()
             .flex()
             .items_center()
-            .gap_2()
+            .gap_3()
+            .border_b_1()
+            .border_color(rgb(BORDER))
             .children(
                 [
-                    (ActivityTab::Summary, "activity-summary", "Summary"),
-                    (ActivityTab::Stdout, "activity-stdout", "Output · stdout"),
-                    (
-                        ActivityTab::Stderr,
-                        "activity-stderr",
-                        "Diagnostics · stderr",
-                    ),
+                    (ActivityTab::Summary, "activity-summary", "Overview"),
+                    (ActivityTab::Stdout, "activity-stdout", "Output"),
+                    (ActivityTab::Stderr, "activity-stderr", "Diagnostics"),
                 ]
                 .into_iter()
                 .map(|(tab, id, label)| {
-                    control(id, label, self.activity.tab == tab)
-                        .disabled(
-                            tab != ActivityTab::Summary
-                                && self.activity.logs.is_none()
-                                && self.activity.result.is_none(),
-                        )
-                        .when(
-                            tab != ActivityTab::Summary
-                                && self.activity.logs.is_none()
-                                && self.activity.result.is_none(),
-                            |button| button.opacity(0.45),
-                        )
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.select_activity_tab(tab, cx)),
+                    let selected = self.activity.tab == tab;
+                    let disabled = tab != ActivityTab::Summary
+                        && self.activity.logs.is_none()
+                        && self.activity.result.is_none();
+                    div()
+                        .border_b_2()
+                        .border_color(rgb(if selected { ACCENT } else { SIDEBAR }))
+                        .child(
+                            Button::new(id)
+                                .ghost()
+                                .compact()
+                                .label(label)
+                                .h(px(28.))
+                                .text_color(rgb(if selected { TEXT } else { MUTED }))
+                                .disabled(disabled)
+                                .when(disabled, |button| button.opacity(0.45))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.select_activity_tab(tab, cx)
+                                })),
                         )
                 }),
             )
-            .child(div().flex_1());
-        if self.activity.tab != ActivityTab::Summary {
-            if self.operation_running {
-                tabs = tabs
-                    .child(badge(
-                        if self.activity.paused {
-                            "Paused"
-                        } else {
-                            "Live"
-                        },
-                        Tone::Info,
-                    ))
-                    .child(
-                        control(
-                            "pause-activity-log",
-                            if self.activity.paused {
-                                "Resume"
-                            } else {
-                                "Pause"
-                            },
-                            false,
-                        )
-                        .tooltip("Pause preview refresh only. The provider keeps running.")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.activity.paused = !this.activity.paused;
-                            this.refresh_live_activity(cx);
-                            cx.notify();
-                        })),
-                    );
-            }
-            tabs = tabs
-                .child(
-                    control("reload-activity-log", "Reload", false)
-                        .disabled(self.activity.reading || self.activity.log_path().is_none())
-                        .when(
-                            self.activity.reading || self.activity.log_path().is_none(),
-                            |button| button.opacity(0.45),
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.select_activity_tab(this.activity.tab, cx)
-                        })),
-                )
-                .child(
-                    control("copy-activity-output", "Copy preview", false)
-                        .disabled(self.activity.copyable_preview().is_none())
-                        .when(self.activity.copyable_preview().is_none(), |button| {
-                            button.opacity(0.45)
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| this.copy_activity_output(cx))),
-                );
-        }
+            .child(div().flex_1())
+            .when(output && running, |tabs| {
+                tabs.child(if paused {
+                    badge("Preview paused", Tone::Warning)
+                } else {
+                    badge("Live", Tone::Info)
+                })
+            });
         let raw_preview = self.activity.tab != ActivityTab::Summary
             && !self.activity.loading
             && self.activity.preview_error.is_none()
@@ -489,8 +615,12 @@ impl CatalogView {
             .flex()
             .flex_col()
             .gap_2()
-            .when(raw_preview, |view| view.flex_shrink_0())
-            .when(!raw_preview, |view| view.w_full().min_w_0());
+            .when(raw_preview && !self.activity.wrap, |view| {
+                view.flex_shrink_0()
+            })
+            .when(!raw_preview || self.activity.wrap, |view| {
+                view.w_full().min_w_0()
+            });
         if self.activity.tab == ActivityTab::Summary {
             body = body.child(self.activity_summary(cx));
         } else if self.activity.loading {
@@ -512,56 +642,35 @@ impl CatalogView {
                     .font_family(cx.theme().mono_font_family.clone())
                     .text_size(px(12.))
                     .line_height(px(19.))
-                    .whitespace_nowrap()
+                    .when(!self.activity.wrap, |line| line.whitespace_nowrap())
                     .child(self.activity.preview.clone()),
             );
         }
-        let mut footer = div().flex().items_center().gap_3()
+        let footer = div().flex().items_center().gap_3()
             .child(div().flex_1().min_w_0().text_size(px(11.)).text_color(rgb(MUTED))
                 .child(if self.activity.tab == ActivityTab::Stderr {
-                    "stderr can contain informational diagnostics. Outcome is based on the provider's exit code."
+                    "stderr  ·  Diagnostics may include informational messages. Check for private data before sharing."
                 } else {
-                    "Logs may contain private information. While running, the visible stream refreshes every 500 ms unless paused."
-                }));
-        if let Some(path) = self.activity.log_path() {
-            let path = path.to_owned();
-            footer = footer.child(
-                control("copy-activity-path", "Copy log path", false).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(
-                            path.display().to_string(),
-                        ));
-                        this.feedback = Some("Copied log path.".into());
+                    "stdout  ·  Check for private data before sharing logs."
+                }))
+            .when(raw_preview && self.activity.truncated, |row| row.child(badge("Latest 64 KiB only", Tone::Warning)))
+            .when(raw_preview, |row| row.child(
+                icon_control("activity-latest", UiIcon::Latest, "Jump to latest output").h(px(20.))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.activity.scroll.scroll_to_bottom();
                         cx.notify();
-                    },
-                )),
-            );
-        }
-        footer = footer.child(
-            control("review-old-logs", "Review old logs", false)
-                .disabled(
-                    self.operation_running
-                        || self.inventory.busy
-                        || self.cleanup.busy
-                        || self.preferences.saving,
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.review_old_logs(cx))),
-        );
+                    }))));
         div()
             .h(px(height))
             .flex_shrink_0()
             .bg(rgb(SIDEBAR))
-            .border_t_2()
-            .border_color(rgb(if self.activity.operation.is_none() {
-                BORDER
-            } else {
-                tone.color()
-            }))
+            .border_t_1()
+            .border_color(rgb(BORDER))
             .flex()
             .flex_col()
             .px_4()
-            .py_3()
-            .gap_2()
+            .py_2()
+            .gap_1()
             .child(header)
             .child(tabs)
             .when_some(self.cleanup.status.clone(), |panel, (message, tone)| {
@@ -582,12 +691,6 @@ impl CatalogView {
                                 })),
                         ),
                 )
-            })
-            .when(raw_preview && self.activity.truncated, |panel| {
-                panel.child(notice(
-                    "Showing only the latest 64 KiB. Earlier output remains in the full log.",
-                    Tone::Warning,
-                ))
             })
             .child(
                 div()
@@ -613,6 +716,6 @@ impl CatalogView {
                         gpui_component::scroll::ScrollbarAxis::Both,
                     ),
             )
-            .child(footer)
+            .when(output, |panel| panel.child(footer))
     }
 }

@@ -14,7 +14,7 @@ for compiler prerequisites.
 ## Browse
 
 Search by name, description, stable key or provider identifier. Combine category and FOSS filters.
-Select an app to inspect details. Use **Add favorite** / **Remove favorite** in Details or the row's
+Select an app to inspect details. Use the star in Details or the row's
 right-click menu. **Favorites** filters immediately and combines with the other filters.
 **Installed** in the sidebar opens the selected provider's detected catalog applications, clearing
 the previous category/favorites selection. Search and FOSS filters still apply. **All applications**
@@ -48,7 +48,7 @@ Kapsel checks the remembered provider in the background when the window opens, s
 applications are detected without pressing **Check for updates**. Switching to an unchecked provider
 or opening a library view with missing, failed or expired results starts a read-only
 refresh. Fresh results are reused rather than queried again on every click.
-**Check for updates** still forces a refresh of installed packages and available updates.
+The **Check for updates** refresh icon beside the provider forces a refresh of installed packages and available updates.
 **Installed** and **Updates** in the sidebar filter the
 catalog using that provider's verified identifiers; search, category and FOSS filters still apply.
 The counts in the check summary refer to provider rows, not all software installed in Windows.
@@ -80,9 +80,9 @@ Select an application and choose a provider below search. Choose Install, Update
 in its action card, or right-click an application and choose the corresponding action. Unavailable IDs and busy actions
 are disabled. The menu acts on the clicked app, not a previously inspected row.
 Provider selection and Check for updates sit below search. The selected application's actions
-have their own card with its name and detected status. Install is disabled when a fresh observation
-already detects that application as installed with the chosen provider.
-Activity is a separate control beside the view heading, not a package action.
+appear alongside its name and detected status. When **Update** is available, use **…** for
+**Uninstall**. Install is hidden for a fresh installed match with the chosen provider.
+Open **Activity** from the bottom status bar.
 
 Review the confirmation, including exact command, agreement flags and elevation implications.
 Cancel with Escape, or deliberately confirm. The provider downloads files and manages its installer.
@@ -95,6 +95,10 @@ After automatic detection (or **Check for updates**), select a detected applicat
 Update-source failures and update pins do not prevent removal if installed inventory is still valid.
 Review the app, observed version, provider and exact command, then explicitly confirm or cancel.
 Expired, invalidated or changed observations require another check and confirmation.
+
+WinGet removals use `--interactive`. Watch for a separate uninstaller window and a Windows
+administrator prompt. Review any restart options before continuing. Kapsel itself stays unelevated
+when launched normally.
 
 Uninstall removes the selected catalog application, not Kapsel itself. It uses `winget uninstall`
 or `choco uninstall`; Kapsel does not request dependency/all-package removal, kill the uninstaller
@@ -158,22 +162,21 @@ source branches, tags still building and unpublished drafts are not downloadable
 
 ## Activity
 
-Activity is available from the toolbar or context menu. It opens automatically when an operation
+Activity is available from the bottom status bar or context menu. It opens automatically when an operation
 starts and shows the **latest operation in this session**, not a persistent history. Its header keeps
-the original application/action/provider, elapsed time and exit code even if catalog selection changes.
+the original application/action/provider and elapsed time even if catalog selection changes.
 Labeled color states distinguish running (blue), completed (green), restart required (amber), failures
 (red) and no changes (neutral); an already-installed result is informational, not an error.
 **Expand** / **Compact** adjusts the panel while leaving the catalog toolbar accessible; **Hide**
-does not cancel the provider. Summary separates the result explanation, command and log paths.
-**Copy command** copies text only and never executes it.
+does not cancel the provider. In **Overview**, expand **Technical details** for the exit code,
+command and log paths. In the **…** menu, **Copy command** copies text only and never executes it.
 
-Starting with **1.6.7** (currently source preparation), select **Output · stdout** or **Diagnostics · stderr**
+Select **Output** (stdout) or **Diagnostics** (stderr)
 as soon as the operation's log files have been created, including while the provider runs.
-Published 1.6.6 only offers on-demand previews after completion.
-**Summary** returns to the operation metadata. The visible stream refreshes every 500 ms while running,
+**Overview** returns to the operation metadata. The visible stream refreshes every 500 ms while running,
 with at most one disk read in progress. **Pause** / **Resume** controls preview refresh only, never the provider.
 An already-started read may finish after Pause or Hide.
-Switching tabs or **Reload** still reads a snapshot while paused. Hiding Activity or selecting Summary
+Switching tabs or **Reload** still reads a snapshot while paused. Hiding Activity or selecting Overview
 stops periodic reads; completion requests one final snapshot even if paused or hidden.
 
 Preview reads the **latest 64 KiB** of source bytes, never edits the log, and reports empty, missing or
@@ -185,7 +188,8 @@ is not proof that an operation is stalled.
 
 The log viewport uses monospace text with scrolling. New output follows the bottom only if you were
 already there; scroll upward to inspect text without being pulled back, or Pause to freeze a snapshot.
-**Reload** explicitly rereads the selected log;
+Use the down arrow to jump to the latest output. The **…** menu offers **Word wrap** and,
+while paused or after completion, **Reload** to reread the selected log.
 **Copy preview** copies only displayed log content, not an error/empty-state message. A truncated
 preview is clearly marked, and copying it does not copy the rest of the file. **Copy log path**
 copies the selected stream's path. stderr can contain informational diagnostics: its presence alone
@@ -196,7 +200,7 @@ Check hidden installer/UAC windows if an operation takes a long time. The app ne
 
 ### Review Old Logs
 
-In Activity, choose **Review old logs** to inspect eligible native stdout/stderr logs older than
+In Activity, choose **… → Review old logs** to inspect eligible native stdout/stderr logs older than
 30 days. Nothing is deleted during inspection. Confirm the displayed file count, size and directory
 with **Delete reviewed logs** (Ctrl+Enter), or cancel with Escape.
 

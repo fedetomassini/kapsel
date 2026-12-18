@@ -46,7 +46,7 @@ The UI polls lifecycle events without reading disk on the UI thread or piping ou
 Activity reads a snapshot of the latest 64 KiB plus up to three encoding-prefix bytes on a background
 executor. UTF-16 tails retain the original BOM byte order and align code units/surrogates; UTF-8 tails
 skip a partial leading character. Growing files cannot extend a read beyond its captured length.
-Only a visible output tab refreshes every 500 ms while running; pause, Summary and hidden Activity
+Only a visible output tab refreshes every 500 ms while running; pause, Overview and hidden Activity
 disable periodic reads. Explicit reads and a final completion snapshot remain available.
 At most one read is in flight, including across tab/new-operation changes. A request generation rejects
 stale snapshots and schedules the current selection afterward; only the UI thread applies text.

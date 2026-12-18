@@ -36,6 +36,12 @@ Unknown failures stay failures rather than being inferred from localized console
 An operation may wait for an installer or elevation prompt behind another window.
 Kapsel does not forcibly time out or terminate it. Closing stays blocked until the provider exits.
 Do not start another installer blindly while the first may still be running.
+
+For a failed WinGet removal, check **Event Viewer → Windows Logs → Application** for an
+**MsiInstaller** event matching the application and time. MSI error 1603 is generic; error 1730
+specifically means administrator privileges are required for removal. Interactive uninstall lets
+Windows request approval when supported. If policy blocks removal, contact your administrator.
+
 In 1.6.7, select an Activity output tab to see live bounded snapshots. Pause only freezes preview
 refresh; it cannot pause or cancel an installer. Some providers buffer output, so no new text does not
 mean no work is happening. Check hidden prompts and the provider's final exit code.

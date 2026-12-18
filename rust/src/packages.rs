@@ -65,13 +65,13 @@ impl PackageCommand {
             Action::Uninstall => "uninstall",
         };
         let args = match provider {
+            // A quiet MSI removal can fail with error 1730 before Windows prompts for consent.
             Provider::Winget if action == Action::Uninstall => vec![
                 verb,
                 "--id",
                 id,
                 "--exact",
-                "--silent",
-                "--disable-interactivity",
+                "--interactive",
                 "--accept-source-agreements",
             ],
             Provider::Winget => vec![
@@ -242,16 +242,15 @@ mod tests {
             ["install", "7zip", "-y"]
         );
         assert_eq!(
-            PackageCommand::new(Provider::Winget, Action::Uninstall, "Mozilla.Firefox")
+            PackageCommand::new(Provider::Winget, Action::Uninstall, "dotPDN.PaintDotNet")
                 .unwrap()
                 .arguments,
             [
                 "uninstall",
                 "--id",
-                "Mozilla.Firefox",
+                "dotPDN.PaintDotNet",
                 "--exact",
-                "--silent",
-                "--disable-interactivity",
+                "--interactive",
                 "--accept-source-agreements"
             ]
         );
