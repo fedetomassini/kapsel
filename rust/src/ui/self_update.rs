@@ -5,15 +5,15 @@ use kapsel::self_update::{self as updater, Handoff, PreparedUpdate, Release};
 pub(crate) type Checker = fn() -> Result<Option<Release>, String>;
 
 pub(super) struct Updates {
-    pub(super) open: bool,
+    technical: bool,
     pub(super) installing: bool,
     pub(super) handoff: Option<Handoff>,
     checker: Option<Checker>,
     pub(super) checking: bool,
     downloading: bool,
-    settings_busy: bool,
+    pub(super) settings_busy: bool,
     startup: bool,
-    confirm: bool,
+    pub(super) confirm: bool,
     pub(super) release: Option<Release>,
     prepared: Option<PreparedUpdate>,
     pub(super) status: String,
@@ -30,7 +30,7 @@ impl Updates {
     }
     pub(super) fn new(checker: Option<Checker>) -> Self {
         Self {
-            open: false,
+            technical: false,
             installing: false,
             handoff: None,
             checker,
@@ -49,27 +49,13 @@ impl Updates {
 }
 
 impl CatalogView {
-    pub(super) fn open_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pending_operation.is_some() || self.cleanup.plan.is_some() || self.quick_open {
-            return;
-        }
-        self.updates.open = true;
-        window.focus(&self.operation_focus);
-        cx.notify();
-    }
-
-    pub(super) fn close_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.updates.installing {
-            return;
-        }
-        self.updates.open = false;
-        self.updates.confirm = false;
-        window.focus(&self.list_focus);
-        cx.notify();
-    }
-
     pub(super) fn start_app_check(&mut self, cx: &mut Context<Self>) {
-        if self.updates.checking || self.updates.downloading || self.updates.installing {
+        if self.updates.checking
+            || self.updates.downloading
+            || self.updates.installing
+            || self.updates.settings_busy
+            || self.updates.prepared.is_some()
+        {
             return;
         }
         let Some(checker) = self.updates.checker else {
@@ -115,7 +101,12 @@ impl CatalogView {
     }
 
     fn toggle_startup_check(&mut self, cx: &mut Context<Self>) {
-        if self.updates.settings_busy || self.updates.installing || self.updates.checker.is_none() {
+        if self.updates.settings_busy
+            || self.updates.installing
+            || self.updates.checking
+            || self.updates.downloading
+            || self.updates.checker.is_none()
+        {
             return;
         }
         let enabled = !self.updates.startup;
@@ -272,95 +263,101 @@ impl CatalogView {
         }
     }
 
-    pub(super) fn about_overlay(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let mut content = div().flex().flex_col().gap_3()
-            .child(div().flex().items_center().justify_between()
-                .child(div().text_size(px(20.)).child("About Kapsel"))
-                .child(control("close-about", "Close · Esc", false).disabled(self.updates.installing)
-                    .on_click(cx.listener(|this, _, window, cx| this.close_about(window, cx)))))
-            .child(div().text_size(px(14.)).text_color(rgb(ACCENT))
-                .child(format!("Kapsel {} · Windows x64", env!("CARGO_PKG_VERSION"))))
-            .child(div().text_size(px(12.)).text_color(rgb(MUTED))
-                .child("Copyright © 2026 Federico Tomassini"))
-            .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
-                "Native Rust + GPUI · Unsigned portable builds. These controls update Kapsel itself, not applications in the catalog."))
-            .child(div().flex().gap_2()
-                .child(control("check-kapsel-update", "Check for Kapsel updates", false)
-                    .disabled(self.updates.checking || self.updates.downloading || self.updates.installing)
-                    .on_click(cx.listener(|this, _, _, cx| this.start_app_check(cx)))))
-            .child(control("startup-kapsel-check", if self.updates.startup {
-                "Startup check: On" } else { "Startup check: Off" }, self.updates.startup)
-                .disabled(self.updates.settings_busy || self.updates.installing || self.updates.checker.is_none())
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_startup_check(cx))))
-            .child(div().text_size(px(11.)).text_color(rgb(MUTED))
-                .child("Startup checks contact GitHub once per launch when enabled, without credentials, telemetry or automatic installation."))
-            .child(div().px_3().py_2().bg(rgb(SURFACE)).border_l_2().border_color(rgb(self.updates.tone.color()))
-                .text_size(px(12.)).text_color(rgb(self.updates.tone.color())).child(self.updates.status.clone()));
+    pub(super) fn update_settings(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let busy = self.updates.checking
+            || self.updates.downloading
+            || self.updates.installing
+            || self.updates.settings_busy;
+        let mut content = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .child(format!("Kapsel {}", env!("CARGO_PKG_VERSION"))),
+                    )
+                    .child(
+                        Button::new("check-kapsel-update")
+                            .label(if self.updates.checking {
+                                "Checking…"
+                            } else {
+                                "Check for updates"
+                            })
+                            .icon(UiIcon::Refresh)
+                            .when(!self.updates.available(), |b| b.primary())
+                            .disabled(busy || self.updates.prepared.is_some())
+                            .on_click(cx.listener(|this, _, _, cx| this.start_app_check(cx))),
+                    ),
+            )
+            .child(
+                div()
+                    .px_3()
+                    .py_2()
+                    .bg(rgb(SURFACE))
+                    .border_l_2()
+                    .border_color(rgb(self.updates.tone.color()))
+                    .text_size(px(12.))
+                    .text_color(rgb(self.updates.tone.color()))
+                    .child(self.updates.status.clone()),
+            );
         if let Some(release) = &self.updates.release {
-            content = content.child(section_label("Release notes · plain text from the official repository"))
+            content = content.child(div().child(format!("What’s new in Kapsel {}", release.version)))
                 .child(div().id("kapsel-release-notes").h(px(140.)).overflow_y_scroll().p_3().bg(rgb(SIDEBAR))
                     .text_size(px(12.)).child(release.notes.chars().take(32 * 1024).collect::<String>()))
                 .when(release.notes.chars().nth(32 * 1024).is_some(), |view| view.child(
                     div().text_size(px(11.)).text_color(rgb(MUTED))
                         .child("Release notes preview is limited. Read the full changelog on GitHub Releases.")))
-                .child(div().text_size(px(11.)).text_color(rgb(MUTED))
-                    .child(format!("ZIP: {:.1} MiB · SHA-256: {}", release.size as f64 / (1024. * 1024.), release.sha256)))
-                .child(div().text_size(px(11.)).text_color(rgb(MUTED))
-                    .child("HTTPS validates GitHub and the API digest detects altered bytes. This is not an independent publisher signature."))
-                .child(div().flex().gap_2()
-                    .child(control("download-kapsel-update", "Download update", false)
-                        .disabled(self.updates.downloading || self.updates.installing || self.updates.prepared.is_some()
-                            || self.updates.supported.is_err())
-                        .when(self.updates.downloading || self.updates.installing || self.updates.prepared.is_some()
-                            || self.updates.supported.is_err(), |button| button.opacity(0.45))
-                        .on_click(cx.listener(|this, _, _, cx| this.download_app_update(cx))))
-                    .child(control("confirm-kapsel-update", "Apply and restart", true)
-                        .disabled(!self.can_apply_update())
-                        .when(!self.can_apply_update(), |button| button.opacity(0.45))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this.can_apply_update() { this.updates.confirm = true; cx.notify(); }
-                        }))));
-        }
-        if let Err(error) = &self.updates.supported {
-            content = content.child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(rgb(MUTED))
-                    .child(error.clone()),
-            );
+                .when(!self.updates.confirm, |view| view.child(div().flex().gap_2()
+                    .when(self.updates.prepared.is_none(), |row| row.child(
+                        Button::new("download-kapsel-update").primary().icon(UiIcon::Install)
+                            .label(format!("Download update · {:.1} MiB", release.size as f64 / 1048576.))
+                            .disabled(busy || self.updates.supported.is_err())
+                            .on_click(cx.listener(|this, _, _, cx| this.download_app_update(cx)))))
+                    .when(self.updates.prepared.is_some(), |row| row.child(
+                        Button::new("confirm-kapsel-update").primary().label("Apply and restart")
+                            .disabled(!self.can_apply_update())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.can_apply_update() { this.updates.confirm = true; cx.notify(); }
+                            }))))));
+            if let Err(error) = &self.updates.supported {
+                content = content.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(MUTED))
+                        .child(error.clone()),
+                );
+            }
         }
         if self.updates.confirm {
             content = content.child(div().p_3().border_1().border_color(rgb(ACCENT)).flex().flex_col().gap_2()
                 .child("Save preferences, close Kapsel, apply the verified update and restart?")
                 .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
                     "Data and unrelated files are not replaced. Previous managed files remain in a rollback directory. All provider/inventory/log tasks must finish first."))
-                .child(div().flex().gap_2()
+                .child(div().flex().gap_3()
                     .child(control("cancel-kapsel-update", "Cancel", false)
                         .on_click(cx.listener(|this, _, _, cx| { this.updates.confirm = false; cx.notify(); })))
                     .child(control("apply-kapsel-update", "Save, apply and restart", true)
                         .disabled(!self.can_apply_update())
                         .on_click(cx.listener(|this, _, window, cx| this.apply_app_update(cx, window))))));
         }
-        div()
-            .absolute()
-            .inset_0()
-            .bg(gpui::rgba(0x000000aa))
-            .flex()
-            .items_center()
-            .justify_center()
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .id("kapsel-about-overlay")
-                    .w(px(760.))
-                    .max_h(px(620.))
-                    .overflow_y_scroll()
-                    .p_5()
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(rgb(BORDER))
-                    .bg(rgb(BACKGROUND))
-                    .child(content),
-            )
+        content.child(settings::row("Check for updates on startup", "Contact GitHub once per launch. Downloads and installation always require your approval.",
+            gpui_component::switch::Switch::new("startup-kapsel-check").checked(self.updates.startup)
+                .disabled(busy || self.updates.checker.is_none() || self.updates.confirm)
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_startup_check(cx)))))
+            .child(div().flex().gap_3().child(settings::link("What's new", "/blob/main/.github/CHANGELOG.md"))
+                .child(settings::link("Release history","/releases")))
+            .child(div().flex().child(control("update-technical","Technical details", false)
+                .icon(if self.updates.technical {UiIcon::Down} else {UiIcon::Right})
+                .on_click(cx.listener(|this,_,_,cx| { this.updates.technical = !this.updates.technical; cx.notify(); }))))
+            .when(self.updates.technical, |view| view
+                .child(section_label("Windows x64 · Unsigned portable builds. Kapsel verifies the ZIP against the SHA-256 digest from GitHub over HTTPS. This is not an independent publisher signature."))
+                .when_some(self.updates.release.as_ref(), |view,release| view.child(
+                    div().text_size(px(12.)).font_family(cx.theme().mono_font_family.clone()).child(format!("SHA-256: {}",release.sha256)))))
     }
 }

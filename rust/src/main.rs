@@ -140,6 +140,7 @@ fn main() {
             let restored = preferences
                 .as_ref()
                 .ok()
+                .filter(|preferences| preferences.remember_window())
                 .and_then(|preferences| preferences.window)
                 .and_then(|window| window.restore(&displays));
             let bounds = restored

@@ -1,5 +1,70 @@
-use kapsel::catalog::{BUNDLED_CATALOG, parse_catalog};
-use std::{collections::BTreeSet, path::Path};
+use kapsel::catalog::{Application, BUNDLED_CATALOG, parse_catalog};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+// Existing favorites reference both keys. Only grandfather the exact shared targets.
+const LEGACY_TARGETS: &[(&str, &str, &str, &str)] = &[
+    ("gog", "goggalaxy", "GOG.Galaxy", "goggalaxy"),
+    ("go", "golang", "GoLang.Go", "golang"),
+    (
+        "heroic",
+        "heroiclauncher",
+        "HeroicGamesLauncher.HeroicGamesLauncher",
+        "",
+    ),
+    (
+        "jetbrains",
+        "jetbrainstoolbox",
+        "JetBrains.Toolbox",
+        "jetbrainstoolbox",
+    ),
+    ("element", "matrix", "Element.Element", "element-desktop"),
+    (
+        "notepadplus",
+        "notepadplusplus",
+        "Notepad++.Notepad++",
+        "notepadplusplus",
+    ),
+    (
+        "OVirtualBox",
+        "virtualbox",
+        "Oracle.VirtualBox",
+        "virtualbox",
+    ),
+    (
+        "processexplorer",
+        "processxp",
+        "Microsoft.Sysinternals.ProcessExplorer",
+        "",
+    ),
+];
+
+fn lint_targets(apps: &[Application]) -> Result<(), String> {
+    let mut seen = BTreeMap::new();
+    for app in apps {
+        if app.winget_id.is_none() && app.choco_id.is_none() && app.key != "whatsapp" {
+            return Err(format!("{}: at least one provider is required", app.key));
+        }
+        for (provider, id) in [("winget", &app.winget_id), ("choco", &app.choco_id)] {
+            let Some(id) = id else { continue };
+            let key = app.key.as_str();
+            if let Some(other) = seen.insert((provider, id.to_ascii_lowercase()), key) {
+                let known = LEGACY_TARGETS.iter().any(|&(a, b, w, c)| {
+                    ((other, key) == (a, b) || (other, key) == (b, a))
+                        && id.eq_ignore_ascii_case(if provider == "winget" { w } else { c })
+                });
+                if !known {
+                    return Err(format!(
+                        "{provider} target '{id}' shared by '{other}' and '{key}'"
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
 
 fn cell(value: &str) -> String {
     let text = value
@@ -23,6 +88,7 @@ fn run() -> Result<(), String> {
     let apps = parse_catalog(BUNDLED_CATALOG)?;
     let categories: BTreeSet<_> = apps.iter().map(|app| &app.category).collect();
     if args[0] == "--lint" {
+        lint_targets(&apps)?;
         let raw: serde_json::Value =
             serde_json::from_str(BUNDLED_CATALOG.trim_start_matches('\u{feff}'))
                 .map_err(|e| e.to_string())?;
@@ -100,5 +166,28 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lint_rejects_new_collisions_and_missing_targets_without_breaking_aliases() {
+        let mut apps = parse_catalog(BUNDLED_CATALOG).unwrap();
+        lint_targets(&apps).unwrap();
+        let index = apps.iter().position(|a| a.key == "processmonitor").unwrap();
+        apps[index].choco_id = Some("ProcExp".into());
+        assert!(lint_targets(&apps).unwrap_err().contains("choco target"));
+        apps[index].choco_id = None;
+        apps[index].winget_id = Some("gog.galaxy".into());
+        assert!(lint_targets(&apps).unwrap_err().contains("winget target"));
+        apps[index].winget_id = None;
+        assert!(
+            lint_targets(&apps)
+                .unwrap_err()
+                .contains("provider is required")
+        );
     }
 }

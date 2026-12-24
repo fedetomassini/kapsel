@@ -70,6 +70,11 @@ pub fn load(path: &Path) -> Result<Preferences, String> {
         .ok_or("Preferences must be an object.")?
         .clone();
     let favorites = favorites(&document)?;
+    for name in ["RememberWindow", "ActivityWordWrap"] {
+        if field(&document, name)?.is_some_and(|value| !value.is_boolean()) {
+            return Err(format!("Invalid {name} preference. File kept unchanged."));
+        }
+    }
     let provider = field(&document, "Provider")?
         .and_then(Value::as_str)
         .and_then(
@@ -116,6 +121,7 @@ pub(super) fn save(
     }
     let mut document = preferences.document.clone();
     set_field(&mut document, "Provider", provider.name().into());
+    let window = window.filter(|_| preferences.remember_window());
     if let Some(window) = window {
         if !window.valid() {
             return Err("Window state is invalid; preferences were not saved.".into());
@@ -312,6 +318,20 @@ mod tests {
             let restored = load(&fixture.path()).unwrap();
             assert_eq!(restored.window, Some(state()));
             assert_eq!(restored.provider, Some(Provider::Chocolatey));
+            let mut edited = restored;
+            assert!(edited.remember_window() && !edited.word_wrap());
+            edited.set_remember_window(false);
+            edited.set_word_wrap(true);
+            let mut moved = state();
+            moved.bounds.left += 20;
+            edited.save(Provider::Winget, Some(moved)).unwrap();
+            let saved = load(&fixture.path()).unwrap();
+            assert!(!saved.remember_window() && saved.word_wrap());
+            assert_eq!(saved.window, Some(state()));
+            assert_eq!(
+                saved.document["window"]["Future"],
+                document["window"]["Future"]
+            );
         }
     }
 

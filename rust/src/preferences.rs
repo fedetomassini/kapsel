@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 mod storage;
 pub use storage::{load, path};
 
-pub const MIN_WIDTH: i32 = 1180;
-pub const MIN_HEIGHT: i32 = 700;
+pub const MIN_WIDTH: i32 = 940;
+pub const MIN_HEIGHT: i32 = 480;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "PascalCase")]
@@ -34,7 +34,7 @@ impl WindowState {
         (-20_000..=20_000).contains(&self.bounds.left)
             && (-20_000..=20_000).contains(&self.bounds.top)
             && (800..=20_000).contains(&self.bounds.width)
-            && (600..=20_000).contains(&self.bounds.height)
+            && (MIN_HEIGHT..=20_000).contains(&self.bounds.height)
     }
 
     /// Recover partially off-screen bounds; reject disconnected displays and undersized screens.
@@ -86,6 +86,30 @@ pub struct Preferences {
 }
 
 impl Preferences {
+    pub fn remember_window(&self) -> bool {
+        field(&self.document, "RememberWindow")
+            .ok()
+            .flatten()
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    }
+
+    pub fn set_remember_window(&mut self, enabled: bool) {
+        set_field(&mut self.document, "RememberWindow", enabled.into());
+    }
+
+    pub fn word_wrap(&self) -> bool {
+        field(&self.document, "ActivityWordWrap")
+            .ok()
+            .flatten()
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
+    pub fn set_word_wrap(&mut self, enabled: bool) {
+        set_field(&mut self.document, "ActivityWordWrap", enabled.into());
+    }
+
     /// Change only the requested key; retain spelling, order and duplicates of unrelated entries.
     pub fn set_favorite(&mut self, key: &str, enabled: bool) {
         let normalized = key.trim().to_lowercase();
@@ -352,13 +376,18 @@ mod tests {
             maximized: false,
         };
         let restored = partial.restore(&displays).unwrap();
+        let mut short = partial;
+        short.bounds.height = 400;
+        assert!(short.restore(&displays).is_none());
+        short.bounds.height = MIN_HEIGHT;
+        assert_eq!(short.restore(&displays).unwrap().bounds.height, MIN_HEIGHT);
         assert_eq!(
             restored.bounds,
             WindowRect {
                 left: 0,
                 top: 0,
                 width: MIN_WIDTH,
-                height: MIN_HEIGHT
+                height: 600
             }
         );
         let disconnected = WindowState {

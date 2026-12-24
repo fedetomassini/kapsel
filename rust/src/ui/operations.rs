@@ -22,6 +22,11 @@ enum PackageEvent {
 
 impl CatalogView {
     pub(crate) fn allow_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.updates.settings_busy {
+            self.feedback = Some("Wait for the startup setting to be saved.".into());
+            cx.notify();
+            return false;
+        }
         if self.updates.installing && self.updates.handoff.is_none() {
             self.feedback = Some("Wait for update preparation to finish.".into());
             cx.notify();
@@ -51,7 +56,7 @@ impl CatalogView {
         cx: &mut Context<Self>,
     ) {
         if self.operation_running
-            || self.updates.open
+            || self.settings.is_some()
             || self.updates.installing
             || self.inventory.busy
             || self.pending_operation.is_some()
@@ -61,9 +66,13 @@ impl CatalogView {
         {
             return;
         }
+        if action == Action::Install && self.inventory.view != inventory::View::All {
+            return;
+        }
         let Some(app) = self
-            .applications
+            .visible
             .iter()
+            .map(|&i| &self.applications[i])
             .find(|app| Some(app.key.as_str()) == self.selected_key.as_deref())
         else {
             return;
@@ -139,7 +148,7 @@ impl CatalogView {
 
     pub(super) fn start_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.operation_running
-            || self.updates.open
+            || self.settings.is_some()
             || self.updates.installing
             || self.inventory.busy
             || self.cleanup.busy
@@ -221,7 +230,11 @@ impl CatalogView {
                 let complete = matches!(event, Some(PackageEvent::Finished(_)));
                 if this
                     .update(cx, |this, cx| {
-                        this.activity.elapsed = started.elapsed();
+                        // Poll for completion promptly, but the displayed clock only shows seconds.
+                        let elapsed = started.elapsed();
+                        let redraw =
+                            event.is_some() || elapsed.as_secs() != this.activity.elapsed.as_secs();
+                        this.activity.elapsed = elapsed;
                         if let Some(PackageEvent::Logs(logs)) = event {
                             this.activity.logs = Some(logs);
                         } else if let Some(PackageEvent::Finished(result)) = event {
@@ -242,7 +255,9 @@ impl CatalogView {
                             this.refresh_inventory(cx);
                         }
                         this.refresh_live_activity(cx);
-                        cx.notify();
+                        if redraw {
+                            cx.notify();
+                        }
                     })
                     .is_err()
                     || complete
@@ -255,7 +270,11 @@ impl CatalogView {
         cx.notify();
     }
 
-    pub(super) fn package_controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn package_controls(
+        &self,
+        compact: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let app = self
             .applications
             .iter()
@@ -286,6 +305,7 @@ impl CatalogView {
             .items_center()
             .gap_2()
             .p_3()
+            .when(compact, |row| row.py_1())
             .bg(rgb(SIDEBAR))
             .border_1()
             .border_color(rgb(BORDER))
@@ -310,7 +330,7 @@ impl CatalogView {
                     )
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(MUTED))
                             .truncate()
                             .child(app.map_or_else(
@@ -319,26 +339,34 @@ impl CatalogView {
                             )),
                     ),
             )
-            .when(supported && !self.operation_running, |row| {
-                row.child(
-                    Button::new(action.label())
-                        .label(action.label())
-                        .icon(match action {
-                            Action::Install => UiIcon::Install,
-                            Action::Upgrade => UiIcon::Update,
-                            Action::Uninstall => UiIcon::Uninstall,
-                        })
-                        .when(action != Action::Uninstall, |button| button.primary())
-                        .when(action == Action::Uninstall, |button| {
-                            button.ghost().text_color(rgb(DANGER))
-                        })
-                        .h(px(32.))
-                        .disabled(disabled)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.request_operation(action, window, cx)
-                        })),
-                )
-            })
+            .when(
+                supported
+                    && !self.operation_running
+                    && (installed || self.inventory.view == inventory::View::All),
+                |row| {
+                    let selected = selected.clone();
+                    row.child(
+                        Button::new(action.label())
+                            .label(action.label())
+                            .icon(match action {
+                                Action::Install => UiIcon::Install,
+                                Action::Upgrade => UiIcon::Update,
+                                Action::Uninstall => UiIcon::Uninstall,
+                            })
+                            .when(action != Action::Uninstall, |button| button.primary())
+                            .when(action == Action::Uninstall, |button| {
+                                button.ghost().text_color(rgb(DANGER))
+                            })
+                            .h(px(32.))
+                            .disabled(disabled)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                if this.selected_key == selected && this.provider == provider {
+                                    this.request_operation(action, window, cx)
+                                }
+                            })),
+                    )
+                },
+            )
             .when(installed && updatable && !disabled, |row| {
                 row.child(
                     icon_control("package-more", UiIcon::More, "More actions")

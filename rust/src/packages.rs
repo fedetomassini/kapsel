@@ -10,6 +10,13 @@ pub enum Provider {
     Chocolatey,
 }
 impl Provider {
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::Winget => "WinGet",
+            Self::Chocolatey => "Chocolatey",
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Winget => "winget",
@@ -64,7 +71,7 @@ impl PackageCommand {
             Action::Upgrade => "upgrade",
             Action::Uninstall => "uninstall",
         };
-        let args = match provider {
+        let mut args = match provider {
             // A quiet MSI removal can fail with error 1730 before Windows prompts for consent.
             Provider::Winget if action == Action::Uninstall => vec![
                 verb,
@@ -85,6 +92,10 @@ impl PackageCommand {
             ],
             Provider::Chocolatey => vec![verb, id, "-y"],
         };
+        // Inventory may be stale. Install must never implicitly upgrade an existing package.
+        if provider == Provider::Winget && action == Action::Install {
+            args.extend(["--source", "winget", "--no-upgrade"]);
+        }
         Ok(Self {
             provider,
             action,
@@ -122,6 +133,13 @@ pub enum Outcome {
     Failed,
 }
 pub fn classify(provider: Provider, action: Action, code: i32) -> Outcome {
+    if provider == Provider::Winget && action != Action::Uninstall {
+        match code as u32 {
+            0x8A150109..=0x8A15010B => return Outcome::RestartRequired,
+            0x8A15010D if action == Action::Install => return Outcome::AlreadyInstalled,
+            _ => {}
+        }
+    }
     match (provider, action, code) {
         (Provider::Winget, Action::Install | Action::Upgrade, -1978335189 | -1978335153)
         | (Provider::Chocolatey, Action::Upgrade, 2) => Outcome::Unchanged,
@@ -130,6 +148,48 @@ pub fn classify(provider: Provider, action: Action, code: i32) -> Outcome {
         (Provider::Chocolatey, _, 1641 | 3010) => Outcome::RestartRequired,
         (_, _, 0) => Outcome::Completed,
         _ => Outcome::Failed,
+    }
+}
+
+/// Provider exit codes, never inferred from localized output or a generic MSI failure.
+pub fn failure_hint(provider: Provider, action: Action, code: i32) -> &'static str {
+    match (provider, action, code as u32) {
+        (_, _, 0x80070005) => {
+            "Access denied. Check permissions and system policy before trying again."
+        }
+        (_, _, 0x800704C7) | (Provider::Winget, _, 0x8A15010C) => {
+            "The operation was canceled. Check the installed version before trying again."
+        }
+        (Provider::Winget, _, 0x8A150008 | 0x8A150107) => {
+            "The download or network connection failed. Check connectivity and the URL in Output."
+        }
+        (Provider::Winget, _, 0x8A150011) => {
+            "The downloaded file did not match the expected hash. Do not bypass verification. Check for an updated package."
+        }
+        (Provider::Winget, _, 0x8A150019) => {
+            "WinGet requires administrator permissions for this operation. Check your organization's policy."
+        }
+        (Provider::Winget, _, 0x8A150010 | 0x8A150113) => {
+            "No compatible installer was found. Check the application's Windows and processor requirements."
+        }
+        (Provider::Winget, _, 0x8A150014) => {
+            "WinGet could not find this package. Check the catalog ID and the WinGet source."
+        }
+        (Provider::Winget, Action::Uninstall, 0x8A150030) => {
+            "WinGet could not remove the application. Check Output and Diagnostics. For MSI errors, see Windows Event Viewer → Application → MsiInstaller."
+        }
+        (Provider::Winget, _, 0x8A150102) | (Provider::Chocolatey, _, 1618) => {
+            "Another installation is in progress. Wait for it to finish before trying again."
+        }
+        (Provider::Winget, _, 0x8A150105) => {
+            "The installer reported insufficient disk space. Check free space on the target drive."
+        }
+        (Provider::Winget, _, 0x8A15010F) => {
+            "System policy blocked the installation. Contact your administrator."
+        }
+        _ => {
+            "Check Output and Diagnostics for the provider's explanation. Verify the installed version before trying again."
+        }
     }
 }
 
@@ -307,6 +367,37 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn winget_install_cannot_turn_into_an_implicit_update() {
+        let command = PackageCommand::new(Provider::Winget, Action::Install, "7zip.7zip").unwrap();
+        assert!(command.arguments.ends_with(&[
+            "--source".into(),
+            "winget".into(),
+            "--no-upgrade".into()
+        ]));
+    }
+
+    #[test]
+    fn hints_and_restart_codes_are_provider_specific() {
+        use Action::Install;
+        use Provider::{Chocolatey, Winget};
+        let mismatch = 0x8A150011_u32 as i32;
+        assert!(failure_hint(Winget, Install, mismatch).contains("hash"));
+        assert!(!failure_hint(Chocolatey, Install, mismatch).contains("hash"));
+        assert!(!failure_hint(Chocolatey, Action::Uninstall, 1603).contains("administrator"));
+        for code in 0x8A150109_u32..=0x8A15010B {
+            assert_eq!(
+                classify(Winget, Install, code as i32),
+                Outcome::RestartRequired
+            );
+            assert_eq!(classify(Chocolatey, Install, code as i32), Outcome::Failed);
+            assert_eq!(
+                classify(Winget, Action::Uninstall, code as i32),
+                Outcome::Failed
+            );
+        }
+    }
+
     #[test]
     fn outcomes_use_numeric_contracts_not_console_language() {
         for (provider, action, code, expected) in [

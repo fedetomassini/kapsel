@@ -22,9 +22,9 @@ Install is disabled for a fresh detected installation. Update and Uninstall requ
 provider evidence; refresh expired results and review the confirmation again.
 Kapsel does not kill an active installer to resolve a stale or slow operation.
 
-**About / Updates** checks Kapsel releases, not application-package updates. Anonymous GitHub rate
+**Settings → Updates** checks Kapsel releases separately from application-package updates. Anonymous GitHub rate
 limits, offline errors, missing assets or an unsupported installation can block download/apply.
-See [the update guide](USER_GUIDE.md#about-and-kapsel-updates); do not bypass TLS or hash checks.
+See [the update guide](USER_GUIDE.md#settings-and-kapsel-updates); do not bypass TLS or hash checks.
 
 ## Provider Failures
 

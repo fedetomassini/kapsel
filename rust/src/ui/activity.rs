@@ -53,7 +53,7 @@ pub(super) struct ActivityState {
     pub(super) error: Option<String>,
     pub(super) elapsed: Duration,
     pub(super) tab: ActivityTab,
-    pub(super) preview: String,
+    pub(super) preview: SharedString,
     pub(super) preview_error: Option<String>,
     pub(super) truncated: bool,
     pub(super) loading: bool,
@@ -63,7 +63,7 @@ pub(super) struct ActivityState {
     request: u64,
     expanded: bool,
     pub(super) technical: bool,
-    wrap: bool,
+    pub(super) wrap: bool,
     pub(super) scroll: ScrollHandle,
 }
 
@@ -72,7 +72,7 @@ impl ActivityState {
         self.request += 1;
         self.loading = false;
         self.last_read = None;
-        self.preview.clear();
+        self.preview = "".into();
         self.preview_error = None;
         self.truncated = false;
         self.scroll.set_offset(gpui::point(px(0.), px(0.)));
@@ -130,23 +130,11 @@ impl ActivityState {
             Some(Outcome::Failed) => (
                 "Failed",
                 Tone::Danger,
-                match self.result.as_ref().map(|result| result.exit_code as u32) {
-                    Some(0x80070005) => {
-                        "Access denied. Check permissions and system policy before trying again."
+                match (&self.operation, &self.result) {
+                    (Some(op), Some(result)) => {
+                        kapsel::packages::failure_hint(op.provider, op.action, result.exit_code)
                     }
-                    Some(0x800704c7) => {
-                        "Windows reported that the operation was canceled. Check the installed version before trying again."
-                    }
-                    Some(0x8a150030)
-                        if self.operation.as_ref().is_some_and(|op| {
-                            op.provider == Provider::Winget && op.action == Action::Uninstall
-                        }) =>
-                    {
-                        "WinGet could not remove the application. Check Output and Diagnostics. For MSI errors, see Windows Event Viewer → Application → MsiInstaller."
-                    }
-                    _ => {
-                        "Check Output and Diagnostics for the provider's explanation. Verify the installed version before trying again."
-                    }
+                    _ => "Check Output and Diagnostics before trying again.",
                 },
             ),
             None => (
@@ -251,12 +239,20 @@ impl CatalogView {
                     this.read_activity_preview(cx);
                     return;
                 }
-                this.activity.loading = false;
+                // The initial read must always replace the loading state, even for an empty log.
+                let was_loading = std::mem::take(&mut this.activity.loading);
                 match preview {
                     Ok(preview) => {
+                        if !was_loading
+                            && this.activity.preview_error.is_none()
+                            && this.activity.truncated == preview.truncated
+                            && this.activity.preview == preview.text
+                        {
+                            return;
+                        }
                         let at_bottom = this.activity.scroll.offset().y
                             <= -this.activity.scroll.max_offset().height + px(1.);
-                        this.activity.preview = preview.text;
+                        this.activity.preview = preview.text.into();
                         this.activity.truncated = preview.truncated;
                         this.activity.preview_error = None;
                         // Follow output only if the user has not scrolled up to inspect older text.
@@ -265,7 +261,10 @@ impl CatalogView {
                         }
                     }
                     Err(error) => {
-                        this.activity.preview.clear();
+                        if !was_loading && this.activity.preview_error.as_ref() == Some(&error) {
+                            return;
+                        }
+                        this.activity.preview = "".into();
                         this.activity.truncated = false;
                         this.activity.preview_error = Some(error);
                     }
@@ -274,7 +273,6 @@ impl CatalogView {
             });
         })
         .detach();
-        cx.notify();
     }
 
     pub(super) fn copy_activity_output(&mut self, cx: &mut Context<Self>) {
@@ -414,8 +412,7 @@ impl CatalogView {
                             PopupMenuItem::new("Word wrap")
                                 .checked(this.activity.wrap)
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.activity.wrap = !this.activity.wrap;
-                                    cx.notify();
+                                    this.toggle_wrap(cx);
                                 })),
                         );
                         if !this.operation_running || this.activity.paused {
@@ -446,25 +443,27 @@ impl CatalogView {
         )
     }
 
-    pub(super) fn activity_panel(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let (label, tone, _) = self.activity.status(self.operation_running);
-        let available = f32::from(window.bounds().size.height);
-        // Keep the catalog toolbar and a row accessible, even at the minimum window size.
-        let preference_banner = if self.preferences.error.is_some() || self.preferences.saving {
-            80.
-        } else {
-            0.
-        };
-        let max_height = (available - 70. - 320. - preference_banner).clamp(160., 480.);
+    pub(super) fn activity_layout(&self, available: f32) -> (f32, bool) {
+        if !self.activity_open {
+            return (0., false);
+        }
+        let max_height = (available - 320.).clamp(160., 480.);
+        let compact_height = (available - 420.).clamp(160., 260.);
         let height = if self.activity.expanded {
             max_height
         } else {
-            max_height.min(260.)
+            compact_height
         };
+        (height, max_height > compact_height)
+    }
+
+    pub(super) fn activity_panel(
+        &self,
+        height: f32,
+        expandable: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let (label, tone, _) = self.activity.status(self.operation_running);
         let output = self.activity.tab != ActivityTab::Summary;
         let running = self.operation_running;
         let paused = self.activity.paused;
@@ -504,7 +503,7 @@ impl CatalogView {
                         .text_color(rgb(MUTED))
                         .child(format!(
                             "{}   ·   {}",
-                            operation.provider.name(),
+                            operation.provider.display_name(),
                             self.activity.clock()
                         )),
                 );
@@ -531,7 +530,7 @@ impl CatalogView {
         }
         header = header
             .child(self.activity_menu(cx))
-            .when(max_height > 260., |bar| {
+            .when(expandable, |bar| {
                 bar.child(
                     icon_control(
                         "expand-activity",

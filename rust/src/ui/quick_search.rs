@@ -3,7 +3,7 @@ use gpui::{EntityInputHandler, Keystroke, MouseButton, rgba};
 
 impl CatalogView {
     pub(super) fn toggle_quick_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.updates.open
+        if self.settings.is_some()
             || self.pending_operation.is_some()
             || self.cleanup.plan.is_some()
             || self.cleanup.busy
@@ -54,11 +54,22 @@ impl CatalogView {
     ) {
         let normalized_key = keystroke.key.to_ascii_lowercase();
         let key = normalized_key.as_str();
-        if self.updates.open {
+        if let Some(page) = self.settings {
             if key == "escape" {
-                self.close_about(window, cx);
+                self.close_settings(window, cx);
+            } else if matches!(key, "up" | "down") {
+                self.open_settings(page.adjacent(key == "down"), window, cx);
+            } else if key == "tab" {
+                if keystroke.modifiers.shift {
+                    window.focus_prev();
+                } else {
+                    window.focus_next();
+                }
+                if !self.operation_focus.contains_focused(window, cx) {
+                    window.focus(&self.operation_focus);
+                }
             }
-            if keystroke.modifiers.control || matches!(key, "escape") {
+            if keystroke.modifiers.control || matches!(key, "escape" | "up" | "down" | "tab") {
                 window.prevent_default();
                 cx.stop_propagation();
             }
@@ -90,6 +101,12 @@ impl CatalogView {
             && !keystroke.modifiers.alt
             && !keystroke.modifiers.shift
             && !keystroke.modifiers.platform;
+        if search_chord && key == "," && !self.quick_open {
+            self.open_settings(Page::General, window, cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         if search_chord && matches!(key, "f" | "k") {
             // Let the explicit application bindings dispatch exactly once.
             return;
@@ -126,11 +143,15 @@ impl CatalogView {
 
     pub(super) fn quick_search_overlay(
         &self,
-        scale: f32,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let start = self.quick_row.saturating_sub(7);
-        let end = (start + 8).min(self.quick_results.len());
+        let scale = window.scale_factor();
+        let height = f32::from(window.viewport_size().height);
+        let top = if height < 660. { 16. } else { 85. };
+        let rows = ((height - top - 184.) / 48.).clamp(1., 8.) as usize;
+        let start = self.quick_row.saturating_sub(rows - 1);
+        let end = (start + rows).min(self.quick_results.len());
         div()
             .id("quick-search-overlay")
             .absolute()
@@ -140,7 +161,7 @@ impl CatalogView {
             .flex()
             .justify_center()
             .items_start()
-            .pt(px(85.))
+            .pt(px(top))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {

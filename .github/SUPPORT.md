@@ -14,7 +14,7 @@ Search existing issues first and reproduce with the latest `main` checkout when 
 
 Include:
 
-- Kapsel version (About / Updates, or `npm run version` for source builds) and commit hash if available.
+- Kapsel version (About Kapsel, or `npm run version` for source builds) and commit hash if available.
 - Windows version and compiler/toolchain version when relevant.
 - Selected provider and its version (`winget --version` or `choco --version`).
 - Application key and package identifier, when package-related.
