@@ -159,6 +159,25 @@ mod tests {
     }
 
     #[test]
+    fn chocolatey_targets_do_not_cross_winget_products() {
+        let apps = parse_catalog(BUNDLED_CATALOG).unwrap();
+        let mut targets = BTreeMap::new();
+        for app in &apps {
+            let (Some(choco), Some(winget)) = (&app.choco_id, &app.winget_id) else {
+                continue;
+            };
+            if let Some(previous) = targets.insert(choco.to_ascii_lowercase(), winget) {
+                assert!(
+                    previous.eq_ignore_ascii_case(winget),
+                    "Review shared Chocolatey target {choco}: {previous} and {winget}"
+                );
+            }
+        }
+        assert_eq!(targets["procmon"], "Microsoft.Sysinternals.ProcessMonitor");
+        assert_eq!(targets["procexp"], "Microsoft.Sysinternals.ProcessExplorer");
+    }
+
+    #[test]
     fn preserves_legacy_defaults_and_normalizes_unavailable_providers() {
         let apps =
             parse_catalog(r#"{" app ":{"category":" ","winget":" NA ","choco":""}}"#).unwrap();

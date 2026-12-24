@@ -137,7 +137,7 @@ Signing, if introduced later, does not replace provider safety checks or user co
 
 ### In-app portable updates
 
-The native **About / Updates** panel checks the latest published stable GitHub Release.
+The native **Settings → Updates** panel checks the latest published stable GitHub Release.
 Startup checks default on and can be disabled; downloading and saved-close/apply/restart are always explicit.
 Checking and downloading use public GitHub endpoints without login or tokens. GitHub's anonymous
 rate limits and connectivity errors are reported; neither causes an installation.

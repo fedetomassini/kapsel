@@ -32,6 +32,13 @@ pub(super) struct Inventory {
 }
 
 impl Inventory {
+    pub(super) fn unavailable(&self, provider: Provider) -> bool {
+        let state = self.state(provider);
+        state.error.is_some()
+            || (self.view == View::Updates
+                && state.snapshot.as_ref().is_some_and(|s| s.updates.is_err()))
+    }
+
     pub(super) fn installed(
         &self,
         provider: Provider,
@@ -79,6 +86,20 @@ impl Inventory {
 }
 
 impl CatalogView {
+    pub(super) fn choose_provider(&mut self, provider: Provider, cx: &mut Context<Self>) {
+        if self.operation_running
+            || self.inventory.busy
+            || self.preferences.saving
+            || self.updates.installing
+            || self.pending_operation.is_some()
+        {
+            return;
+        }
+        self.provider = provider;
+        self.refilter(cx);
+        self.ensure_inventory(cx);
+    }
+
     pub(super) fn ensure_inventory(&mut self, cx: &mut Context<Self>) {
         let state = self.inventory.state(self.provider);
         if state.error.is_some()
@@ -154,9 +175,7 @@ impl CatalogView {
             ""
         };
         let Some(installed) = snapshot.installed.packages.get(&key) else {
-            return format!(
-                "Not detected in verified provider rows{suffix} · not proof of absence"
-            );
+            return format!("Not detected{suffix} · may still be installed");
         };
         let update = snapshot
             .updates
@@ -237,7 +256,7 @@ impl CatalogView {
         let status = if self.inventory.busy {
             format!(
                 "Checking {}… Cancel stops only this read-only query.",
-                self.provider.name()
+                self.provider.display_name()
             )
         } else if let Some(error) = &state.error {
             error.clone()
@@ -255,7 +274,7 @@ impl CatalogView {
             };
             format!(
                 "{} · Installed: {} · {updates} · checked {:02}:{:02} UTC ({age}s ago){}",
-                self.provider.name(),
+                self.provider.display_name(),
                 snapshot.installed.packages.len(),
                 seconds / 3600,
                 seconds / 60 % 60,
@@ -269,17 +288,12 @@ impl CatalogView {
         });
         div().flex().flex_col().gap_2()
             .child(div().flex().gap_2().items_center()
-                .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child("Provider"))
+                .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child("Provider"))
                 .children([Provider::Winget, Provider::Chocolatey].into_iter().map(|provider| {
-                    control(provider.name(), provider.name(), self.provider == provider)
+                    control(provider.name(), provider.display_name(), self.provider == provider)
                         .disabled(self.operation_running || self.inventory.busy || self.preferences.saving)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if this.operation_running || this.inventory.busy || this.preferences.saving {
-                                return;
-                            }
-                            this.provider = provider;
-                            this.refilter(cx);
-                            this.ensure_inventory(cx);
+                            this.choose_provider(provider, cx);
                         }))
                 }))
                 .child(div().flex_1())
@@ -298,7 +312,7 @@ impl CatalogView {
                     .on_click(cx.listener(|this, _, _, _| {
                          this.cancel_inventory();
                     })))))
-            .child(div().text_size(px(11.)).text_color(rgb(if needs_attention { ACCENT } else { MUTED })).child(status))
+            .child(div().text_size(px(12.)).text_color(rgb(if needs_attention { ACCENT } else { MUTED })).child(status))
             .when(omitted > 0, |view| view.child(div().text_size(px(11.)).text_color(rgb(ACCENT))
                 .child(format!("{omitted} output rows unverified. Missing rows do not mean uninstalled or up to date."))))
     }

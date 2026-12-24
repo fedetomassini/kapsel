@@ -11,7 +11,7 @@ preservation of private Data/unrelated files and locked executables. Dependencie
 production automation remains pinned to its configured MSVC toolchain.
 
 With an isolated absolute `KAPSEL_DATA_DIRECTORY`, run the injected native fixture with
-`--check-self-update` to check About, modal operation guards and newer/current/offline transitions.
+`--check-self-update` to check Settings navigation, modal operation guards and newer/current/offline transitions.
 `--self-update-scenario=available|current|offline` opens the corresponding simulated panel for visual
 inspection; it does not contact GitHub or apply a package. Other fixtures keep updater networking off.
 Inspect at the minimum window size, including Escape/focus, disabled apply and plain-text release notes.
@@ -116,7 +116,7 @@ and provider-buffering/empty-output guidance. Diagnostic text alone must never t
 review/cancellation, explicit confirmation, duplicate prevention, busy/close guards and preservation
 of an unrelated fixture. It never uses the real log directory or invokes a package provider.
 `--check-favorites` creates its own preference subdirectory under the isolated directory and checks
-add/remove, immediate filtering, selection retention, save-time guards and restart preservation of
+add/remove, immediate filtering, clearing a hidden selection, save-time guards and restart preservation of
 unknown keys/fields. Only this opt-in fixture enables preference writes; no real provider is invoked.
 
 `cargo test --locked --bin kapsel` checks device-pixel logo requests and rejects invalid asset paths.
@@ -143,7 +143,7 @@ for antialiasing, colors, transparency and clarity; do not infer visual quality 
 
 ## Desktop Matrix
 
-On an unlocked Windows desktop, check minimum 1180 x 700 sizing, resize edges, maximize/restore,
+On an unlocked Windows desktop, check minimum 940 x 480 logical sizing, 1180 x 700 and larger windows, resize edges, maximize/restore,
 caption controls, focus visibility, keyboard search/navigation, empty states, favorites, details,
 toolbar/context-menu targeting and Activity visibility.
 

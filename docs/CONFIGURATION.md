@@ -6,6 +6,11 @@ Only absolute PATH directories are searched for provider executables.
 
 ## Preferences
 
+In **Settings** (`Ctrl+,`), **General** controls `RememberWindow` (default true) and **Activity**
+controls `ActivityWordWrap` (default false). Both are optional booleans saved on normal close.
+Disabling window restoration skips reading back the position on launch and leaves the last
+saved bounds and any additional window fields intact.
+
 An empty, regular `kapsel.portable` file beside the executable selects portable mode at startup.
 Preferences use `Data/preferences.json` and logs use `Data/Logs/` beside that executable, independent
 of the working directory. This mode takes precedence over `KAPSEL_DATA_DIRECTORY`. No existing
@@ -56,7 +61,7 @@ Example:
 
 ## Kapsel Update Checks
 
-**About / Updates** stores the startup-check setting in `update-settings.json` beside
+**Settings → Updates** stores the startup-check setting in `update-settings.json` beside
 `preferences.json` (portable: `Data/update-settings.json`; otherwise the normal/overridden
 preferences directory). Legacy preference documents and their schema/unknown fields are untouched.
 The small sidecar uses `{"schema":1,"check_on_startup":true}`. A missing file enables startup

@@ -20,7 +20,9 @@ right-click menu. **Favorites** filters immediately and combines with the other 
 the previous category/favorites selection. Search and FOSS filters still apply. **All applications**
 returns to the catalog; **Favorites** returns to the catalog's favorite applications.
 **Updates** in the sidebar shows available updates reported by the selected provider.
-These library views replace the previous Catalog / Installed / Updates toolbar buttons.
+Filtering keeps the selected application if it remains visible. Otherwise the first result is
+selected. With no matches, the details and package actions clear. To install an application,
+use the catalog or Favorites; Installed and Updates are for managing detected applications.
 
 `Ctrl+K` opens floating search across the whole catalog. Arrows select, Enter reveals the app,
 and Escape or clicking outside cancels. Accepting resets workspace filters to reveal the result.
@@ -84,6 +86,16 @@ appear alongside its name and detected status. When **Update** is available, use
 **Uninstall**. Install is hidden for a fresh installed match with the chosen provider.
 Open **Activity** from the bottom status bar.
 
+In 1.6.9, WinGet Install uses `--source winget --no-upgrade` so that an existing installation
+cannot silently turn an Install request into an upgrade. Refresh the inventory and choose Update
+to review a newer version. If WinGet reports a hash mismatch, leave verification enabled.
+
+**Provider differences:** the Chocolatey `microsoft-teams` package describes Teams Classic.
+For current Teams, select WinGet. Chocolatey may only offer prerelease versions of `zen-browser`;
+Kapsel does not enable prereleases. If UniGetUI was installed under the old Chocolatey ID
+`wingetui`, verify your installation before using the new `unigetui` entry. Kapsel does not
+migrate installed packages.
+
 Review the confirmation, including exact command, agreement flags and elevation implications.
 Cancel with Escape, or deliberately confirm. The provider downloads files and manages its installer.
 Kapsel does not elevate itself, bypass enterprise controls or automatically retry.
@@ -108,16 +120,21 @@ Closing and overlapping operations stay blocked until the provider finishes. Act
 its result/logs and inventory refreshes afterward; success means provider-reported success,
 not an independent verification that all application files were removed.
 
-## About and Kapsel Updates
+## Settings and Kapsel Updates
 
-**About / Updates** in the title bar shows the current Kapsel version and checks its own releases,
+Open the main menu at the top left or press `Ctrl+,` for **Settings**. Use Up/Down to change
+pages and Escape to close. **General** shares the catalog provider, lets you turn window
+restoration on or off and opens Favorites. **Activity** controls word wrap and opens log review.
+**Keyboard shortcuts** lists commands. **About Kapsel** shows the version, license and project links.
+
+**Settings → Updates** checks Kapsel's own releases,
 separately from the catalog's **Check for updates** (which queries winget/Chocolatey packages).
 Checks run in the background against the official GitHub repository's latest stable release.
 Unpublished releases, offline/rate-limit errors and missing/unsupported assets do not mean “up to date.”
-If a newer release is found, the title-bar button highlights **Update available** and About shows
-its release notes as plain text.
+If a newer release is found, an arrow appears in the title bar. Select it to see release notes
+as plain text. Expand **Technical details** to inspect the SHA-256 digest.
 
-Startup checking is **on by default**. Set **Startup check: Off** to disable contacting GitHub once per
+Startup checking is **on by default**. Turn off **Check for updates on startup** to disable contacting GitHub once per
 launch; it never downloads or installs automatically. GitHub receives the ordinary HTTPS request,
 including IP address and a versioned Kapsel User-Agent; no favorites, logs, credentials or telemetry
 payload are sent. Manual checks remain available.

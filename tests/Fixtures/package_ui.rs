@@ -21,7 +21,7 @@ mod ui {
         cx: &mut gpui::App,
     ) {
         view.update(cx, |view, cx| {
-            view.open_about(window, cx);
+            view.open_settings(Page::Updates, window, cx);
             view.start_app_check(cx);
         });
     }
@@ -33,9 +33,11 @@ mod ui {
     ) -> bool {
         view.update(cx, |view, cx| match step {
             0 => {
-                view.open_about(window, cx);
+                view.quick_keys(&gpui::Keystroke::parse("ctrl-,").unwrap(), window, cx);
+                assert!(view.settings == Some(Page::General));
+                view.quick_keys(&gpui::Keystroke::parse("down").unwrap(), window, cx);
                 view.request_operation(kapsel::packages::Action::Install, window, cx);
-                assert!(view.updates.open && view.pending_operation.is_none());
+                assert!(view.settings == Some(Page::Updates) && view.pending_operation.is_none());
                 true
             }
             1 | 3 | 5 => {
@@ -67,8 +69,8 @@ mod ui {
                     && view.updates.status.contains("Simulated offline")
             }
             7 => {
-                view.close_about(window, cx);
-                assert!(!view.updates.open && !view.operation_running);
+                view.quick_keys(&gpui::Keystroke::parse("escape").unwrap(), window, cx);
+                assert!(view.settings.is_none() && !view.operation_running);
                 true
             }
             _ => unreachable!(),
@@ -97,8 +99,9 @@ mod ui {
             view.preferences.saving = false;
             view.toggle_favorite(firefox, cx);
             assert!(view.visible.is_empty());
-            assert_eq!(view.selected_key.as_deref(), Some("firefox"));
+            assert!(view.selected_key.is_none());
             view.toggle_favorite(firefox, cx);
+            assert_eq!(view.selected_key.as_deref(), Some("firefox"));
             let session = view.preferences.session.as_ref().unwrap();
             session.save(view.provider, None).unwrap();
             assert!(session.favorites.contains("unknown.key"));
@@ -118,7 +121,19 @@ mod ui {
                 .unwrap();
             match step {
                 0 => {
-                    view.inspect_application(firefox, cx);
+                    view.filter.query = "no-such-app-169".into();
+                    view.refilter(cx);
+                    assert!(view.visible.is_empty() && view.selected_key.is_none());
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(view.pending_operation.is_none());
+                    view.filter.query.clear();
+                    view.refilter(cx);
+                    assert_ne!(view.selected_key.as_deref(), Some("firefox"));
+                    view.inventory.view = inventory::View::Updates;
+                    view.refilter(cx);
+                    assert_eq!(view.selected_key.as_deref(), Some("firefox"));
+                    view.reset_filters(window, cx);
+                    assert_eq!(view.selected_key.as_deref(), Some("firefox"));
                     assert!(
                         view.installed_package(&view.applications[firefox])
                             .is_some(),
@@ -167,6 +182,11 @@ mod ui {
                     assert!(
                         view.inventory_label(&view.applications[firefox])
                             .contains("previous result")
+                    );
+                    view.request_operation(kapsel::packages::Action::Install, window, cx);
+                    assert!(
+                        view.pending_operation.is_none(),
+                        "Stale Updates rows cannot become Install targets"
                     );
                     view.request_operation(kapsel::packages::Action::Upgrade, window, cx);
                     assert!(view.pending_operation.is_none());
@@ -1192,7 +1212,10 @@ fn main() {
         let test_window = cx
             .open_window(
                 WindowOptions {
-                    window_min_size: Some(size(px(1180.), px(700.))),
+                    window_min_size: Some(size(
+                        px(kapsel::preferences::MIN_WIDTH as f32),
+                        px(kapsel::preferences::MIN_HEIGHT as f32),
+                    )),
                     titlebar: Some(TitlebarOptions {
                         title: Some("Kapsel".into()),
                         appears_transparent: true,

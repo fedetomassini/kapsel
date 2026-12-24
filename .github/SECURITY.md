@@ -13,7 +13,7 @@ Do not open a public issue for an unpatched vulnerability.
 
 Include:
 
-- Affected Kapsel version (About / Updates, or `npm run version` for source builds) and commit hash,
+- Affected Kapsel version (About Kapsel, or `npm run version` for source builds) and commit hash,
   when available.
 - Windows version and compiler/toolchain version when relevant.
 - Selected provider and its version, when relevant.

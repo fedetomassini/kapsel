@@ -98,7 +98,16 @@ npm run docs:catalog
 npm run docs:catalog:check
 ```
 
-The offline linter checks fields/types and normalization, not live provider availability.
+The offline linter checks fields, normalization and case-insensitive provider ID collisions.
+It preserves eight legacy key pairs for existing favorites, allowing only their known shared
+targets. WhatsApp is the sole legacy entry without a provider. New entries must have at least
+one provider. Passing lint does not establish live package availability.
+
+When checking WinGet, verify `PackageIdentifier` and `PackageVersion` in an actual manifest.
+A directory can contain several products without being a package itself. For Chocolatey, check
+the exact package title, project URL, stable version and approval status. A deprecated package
+may still appear in the feed. An HTTP 403, 405 or timeout alone does not establish a dead link.
+
 Verify identifiers with read-only provider information commands. Automated tests must not install
 software. Candidate metadata review is separate from a scheduled catalog-wide health audit;
 the latter is not currently available.

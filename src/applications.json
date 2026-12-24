@@ -1099,7 +1099,7 @@
 	},
 	"processmonitor": {
 		"category": "Microsoft Tools",
-		"choco": "procexp",
+		"choco": "procmon",
 		"content": "SysInternals Process Monitor",
 		"description": "SysInternals Process Monitor is an advanced monitoring tool that shows real-time file system, registry, and process/thread activity.",
 		"link": "https://docs.microsoft.com/en-us/sysinternals/downloads/procmon",
@@ -1540,7 +1540,7 @@
 	},
 	"wingetui": {
 		"category": "Utilities",
-		"choco": "wingetui",
+		"choco": "unigetui",
 		"content": "UniGetUI",
 		"description": "UniGetUI is a GUI for WinGet, Chocolatey, and other Windows CLI package managers.",
 		"link": "https://devolutions.net/unigetui/",
@@ -1787,7 +1787,7 @@
 		"content": "Mumble",
 		"description": "Mumble is an open-source, low-latency voice chat application.",
 		"link": "https://www.mumble.info/",
-		"winget": "Mumble.Mumble",
+		"winget": "Mumble.Mumble.Client",
 		"foss": true
 	},
 	"postman": {
@@ -2030,7 +2030,7 @@
 		"content": "Sysinternals Suite",
 		"description": "Sysinternals Suite bundles advanced Windows troubleshooting and diagnostic utilities.",
 		"link": "https://learn.microsoft.com/sysinternals/downloads/sysinternals-suite",
-		"winget": "Microsoft.Sysinternals",
+		"winget": "Microsoft.Sysinternals.Suite",
 		"foss": false
 	},
 	"office365": {

@@ -3,6 +3,43 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.9 - 2026-12-24
+
+### Package targeting and diagnostics
+
+- Correct the Chocolatey target for SysInternals Process Monitor to `procmon`. Earlier versions
+  could install, update or remove Process Explorer (`procexp`) instead. Check installed applications
+  if you previously used Chocolatey for Process Monitor.
+- Use the published WinGet IDs for Mumble Client and Sysinternals Suite. Switch UniGetUI
+  from the deprecated Chocolatey package `wingetui` to `unigetui`. Existing installations
+  recorded only under the old ID may no longer appear in Chocolatey's installed view.
+- Check for new duplicate provider IDs and entries without a package during catalog linting.
+- Limit WinGet installs to the `winget` source and prevent implicit upgrades when a package
+  is already installed. Use Update to review and confirm a specific version.
+- Explain known provider errors in Activity, including download failures, hash mismatches,
+  insufficient permissions and policy blocks. Recognize WinGet installer restart codes.
+
+### Interface
+
+- Open Settings with `Ctrl+,` or the main menu. Choose a provider, manage window restoration
+  and word wrap, review old logs and find keyboard shortcuts. About and Kapsel updates now
+  have separate pages. A title-bar indicator appears when a newer release is available.
+- Keep package actions and details on a visible application after filtering. Clear the selection
+  when no results remain and distinguish failed provider checks from empty results.
+- Fit smaller workspaces down to 940 × 480 logical pixels, adapt quick search and Activity to
+  the window height, and simplify provider labels and update controls.
+
+### Performance
+
+- Avoid redundant Activity redraws and repeated copies of the log preview while preserving
+  live refresh, pause and the final snapshot.
+- Skip inventory lookups when filtering the full catalog and reuse the filtered list.
+
+### Maintenance
+
+- Replace five withdrawn Cargo versions with `serde`, `serde_core` and `serde_derive` 1.0.230,
+  `pin-project-lite` 0.2.19 and transitive `sha2` 0.11.3.
+
 ## 1.6.8 - 2026-12-18
 
 ### Activity and interface
@@ -307,9 +344,9 @@ batches, favorite editing, full diagnostics, live output, standalone downloads a
 catalog-health audit are not implemented in the native app. Portable packaging/release automation
 and clean-machine distribution validation remain pending.
 
-**Tag compatibility:** the existing `v1.4.0` tag points to the earlier PowerShell source at
+**Tag compatibility:** the historical `v1.4.0` tag referred to the earlier PowerShell source at
 [`f316e57`](https://github.com/fedetomassini/kapsel/commit/f316e57a71f4521de2f07ca75a07d9673ef39159),
-not this native version. That historical tag has not been moved or replaced. Use the Rust migration
+not this native version. Use the Rust migration
 and follow-up PRs above to identify the native source; this entry does not create a new GitHub release.
 
 ## Legacy PowerShell/WinForms History
@@ -329,29 +366,29 @@ Dates are supported by source tags; earlier undated entries are not assigned inv
 
 - Added persistent favorites and a dedicated favorites filter.
 - Stored preferences under the user's Windows profile.
-- Source reference: [v1.3.0](https://github.com/fedetomassini/kapsel/tree/v1.3.0).
+- Source reference: [v1.3.0](https://github.com/fedetomassini/kapsel/commit/dde0cdd9c24ab17bc5a9057445913a90b9bd8036).
 
 ### 1.2.6 - 2026-09-12
 
 - Improved background package operations, provider inventory/update views and Activity feedback.
 - Added operation/close guards, simulated package checks and readability fixes.
-- Source reference: [v1.2.6](https://github.com/fedetomassini/kapsel/tree/v1.2.6).
+- Source reference: [v1.2.6](https://github.com/fedetomassini/kapsel/commit/371fa213189a4d60720370c9603da3255df8c37c).
 
 ### 1.2.1 - 2026-08-27
 
 - Updated legacy release/CI preparation and pinned Pester installation.
-- Source reference: [v1.2.1](https://github.com/fedetomassini/kapsel/tree/v1.2.1).
+- Source reference: [v1.2.1](https://github.com/fedetomassini/kapsel/commit/e687e03eb3d720df146db2412dfb53c68dffe597).
 
 ### 1.2.0 - 2026-08-27
 
 - Reorganized the PowerShell layers, rebuilt the desktop shell and added deterministic validation,
   package-execution injection, catalog documentation and repository tooling.
-- Source reference: [v1.2.0](https://github.com/fedetomassini/kapsel/tree/v1.2.0).
+- Source reference: [v1.2.0](https://github.com/fedetomassini/kapsel/commit/14b7e446b83cb879addf57006b4e329fab864ce6).
 
 ### 1.1.5 - 2026-08-04
 
 - Expanded the curated catalog and the early Windows Forms application.
-- Source reference: [v1.1.5](https://github.com/fedetomassini/kapsel/tree/v1.1.5).
+- Source reference: [v1.1.5](https://github.com/fedetomassini/kapsel/commit/68b767ecb1131d4813fe18235803f72c44c809f6).
 
 ### Earlier Work
 

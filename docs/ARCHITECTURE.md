@@ -42,6 +42,9 @@ stdout and stderr redirect to separate unique local files. The worker reports bo
 paths before starting the provider, then sends its terminal result through the same bounded two-event
 channel. Failures after log creation retain these paths; numeric outcomes remain authoritative.
 The UI polls lifecycle events without reading disk on the UI thread or piping output through UI memory.
+During an operation the 250 ms event poll requests a redraw only for a provider event or a
+change in the displayed whole second. The log reader separately notifies the view when the initial
+read finishes or content, truncation or error state changes. GPUI shares preview text across renders.
 
 Activity reads a snapshot of the latest 64 KiB plus up to three encoding-prefix bytes on a background
 executor. UTF-16 tails retain the original BOM byte order and align code units/surrogates; UTF-8 tails

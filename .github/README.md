@@ -29,12 +29,13 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Literal catalog search, category/FOSS filters, and editable favorites.
 - Add/remove favorites from Details or the row action menu; changes are saved on normal close.
 - Floating search with `Ctrl+K`, keyboard navigation, and collapsible application details.
+- Main menu and Settings (`Ctrl+,`) for provider, window, update and Activity preferences.
 - Sidebar views for All applications, Installed, Updates and Favorites, with embedded Lucide controls.
 - Install, Update and confirmed Uninstall actions; right-click an application for its action menu.
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
 - Separate provider stdout/stderr logs, including unchanged and restart-required results.
-- Bounded stdout/stderr previews in Activity; 1.6.7 source adds live refresh and Pause/Resume,
-  showing the latest 64 KiB while preserving full local logs.
+- Live Activity previews with Pause/Resume, word wrap and expandable technical details.
+  Output and Diagnostics show the latest 64 KiB while preserving full local logs.
 - Explicitly reviewed cleanup of native logs older than 30 days; no automatic deletion.
 - Closing and overlapping operations are blocked while a provider is running.
 - Restore the selected provider and safe window position/size; save them on normal close while
@@ -49,7 +50,8 @@ Confirmed updates target a verified version, not an unreviewed upgrade-all. Unin
 exact installed evidence and a destructive confirmation; the uninstaller may remove application data.
 See [query scope and limitations](../docs/USER_GUIDE.md#installed-applications-and-available-updates).
 
-Live preview is new in the 1.6.7 source, not yet in the published 1.6.6 portable.
+Open [Activity](../docs/USER_GUIDE.md#activity) from the bottom status bar to inspect the latest operation.
+
 **Not currently available:** multi-app batches, standalone installer downloads and diagnostics export.
 
 ## Verify
@@ -76,7 +78,7 @@ improvements and existing catalog corrections; general usage questions belong in
 [Q&A](https://github.com/fedetomassini/kapsel/discussions/categories/q-a).
 
 Unsigned production executables can be built locally; see [Distribution](../docs/DISTRIBUTION.md).
-Pushing a version tag builds and publishes the portable ZIP, checksum and changelog. **About / Updates**
+Pushing a version tag builds and publishes the portable ZIP, checksum and changelog. **Settings → Updates**
 supports startup checks (on by default, can be disabled), manual checks and confirmed portable
 download/apply/restart; nothing installs silently. No installer is provided.
 Product metadata does not replace a code signature. Preserve required third-party notices.
