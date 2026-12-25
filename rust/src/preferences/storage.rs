@@ -70,6 +70,11 @@ pub fn load(path: &Path) -> Result<Preferences, String> {
         .ok_or("Preferences must be an object.")?
         .clone();
     let favorites = favorites(&document)?;
+    for name in ["ColorTheme", "ColorMode"] {
+        if field(&document, name)?.is_some_and(|value| !value.is_string()) {
+            return Err(format!("Invalid {name} preference. File kept unchanged."));
+        }
+    }
     for name in ["RememberWindow", "ActivityWordWrap"] {
         if field(&document, name)?.is_some_and(|value| !value.is_boolean()) {
             return Err(format!("Invalid {name} preference. File kept unchanged."));
@@ -322,11 +327,13 @@ mod tests {
             assert!(edited.remember_window() && !edited.word_wrap());
             edited.set_remember_window(false);
             edited.set_word_wrap(true);
+            edited.set_appearance("Everforest", "System");
             let mut moved = state();
             moved.bounds.left += 20;
             edited.save(Provider::Winget, Some(moved)).unwrap();
             let saved = load(&fixture.path()).unwrap();
             assert!(!saved.remember_window() && saved.word_wrap());
+            assert_eq!(saved.appearance(), ("Everforest", "System"));
             assert_eq!(saved.window, Some(state()));
             assert_eq!(
                 saved.document["window"]["Future"],

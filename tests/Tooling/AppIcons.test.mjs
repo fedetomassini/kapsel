@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeSvg } from '../../scripts/Sync-AppIcons.mjs';
 
+test('preserves intrinsic geometry for browser artwork without a viewBox', () => {
+  const svg = normalizeSvg(Buffer.from('<svg width="48" height="48"><path/></svg>'));
+  assert.match(svg.toString(), /viewBox="0 0 48 48"/);
+  assert.deepEqual(normalizeSvg(svg), svg);
+});
+
 test('gives small vector exports a high-resolution centered viewport without changing artwork', () => {
   const body = '<path fill="#123456" d="M0 0h24v24H0z"/>';
   const input = Buffer.from('<!DOCTYPE svg PUBLIC "legacy" "https://example.org/svg.dtd">'

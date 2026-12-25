@@ -1,5 +1,13 @@
 # Testing
 
+## Appearance and logos
+
+Run `cargo test --locked --bin kapsel` to check text contrast across 22 palettes and SVG
+scaling. The `--check-self-update` fixture also cycles through the themes and color modes.
+For a visual check, open Settings → Appearance at 940 × 480, select a palette, close normally
+and reopen with the same isolated preferences. Check the browser logos on both light and dark
+backgrounds. In System mode, check that changing the Windows app mode updates the open window.
+
 ## Kapsel Self-Update
 
 Portable Python tests check that attribution texts survive collection and joining into a plain

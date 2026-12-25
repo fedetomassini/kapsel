@@ -194,6 +194,16 @@
       "normalizedSha256": "f4f895128e58c2b725677f92c8453991ce42859eaddede0c71491614eced41cc"
     },
     {
+      "file": "floorp.svg",
+      "title": "Floorp",
+      "applications": [
+        "floorp"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/floorp.svg",
+      "sha256": "062d0b3309f9cf1aa94c6664b79368c221c38bfc4fb798c3ad1a0d0299ed70ea",
+      "normalizedSha256": "27a19a8672a5df0134d0b77d80d63d7fe582b3fd27ea6c09c4245b1108ce209f"
+    },
+    {
       "file": "FlowLauncher.svg",
       "title": "Flow Launcher",
       "applications": [
@@ -235,6 +245,16 @@
       "normalizedSha256": "3d682c825c8db5635502c13c21f519ca2acd3c5c6d888e059e0a2999563437d4"
     },
     {
+      "file": "helium.svg",
+      "title": "Helium",
+      "applications": [
+        "helium"
+      ],
+      "source": "https://raw.githubusercontent.com/imputnet/helium/1e76334f58f7e5b8098e1724c1196fb901cdd759/resources/branding/product_logo.svg",
+      "sha256": "de835ce289a29864efef11cba50e87697ad46868f927872091a3b7eaafb31d62",
+      "normalizedSha256": "09a1fda3f72f3d358c8551539f35e7a3d54c8435e7adeb4b041818fa35f2e1a6"
+    },
+    {
       "file": "hugo.svg",
       "title": "Hugo",
       "applications": [
@@ -255,6 +275,16 @@
       "normalizedSha256": "01ff7885cd6d3b383016055e6850987ba983dba8f452f1accb798d8a1fd3afbd"
     },
     {
+      "file": "librewolf.svg",
+      "title": "LibreWolf",
+      "applications": [
+        "librewolf"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/librewolf.svg",
+      "sha256": "2bddab0e8d3cc663fd0fecedfdcc4cf68af973d16dd6f32253b611dbd34cdfdb",
+      "normalizedSha256": "b98f98afc3e45e2c75859834ff13b31be2e707b1b014d7bb2573c2fa9bfdad72"
+    },
+    {
       "file": "lua.svg",
       "title": "Lua",
       "applications": [
@@ -273,6 +303,16 @@
       "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/mattermost-dark.svg",
       "sha256": "bfb90e01572ee6a23a08d0559ae97e52aabace33da1528a2dfef13a8fd2c19d6",
       "normalizedSha256": "164bf849293d00d40557d94eb73d47ce2cda3599bfcb73a2b51e4358e4eabebe"
+    },
+    {
+      "file": "mullvadbrowser.svg",
+      "title": "Mullvad Browser",
+      "applications": [
+        "mullvadbrowser"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/mullvad-browser.svg",
+      "sha256": "01c49519875db4156fb7af5e907f377a6f23758c4e9a6f6d8f659addda983086",
+      "normalizedSha256": "1c20f2b2360a422ce53bd50008ccb6edc1aabb9201df0a69f535e381e9d5f1de"
     },
     {
       "file": "neovim.svg",
@@ -346,6 +386,16 @@
       "sha256": "b5f48b5315662eb5de828c719d3eebc3a61a3ff66b87c506fa00203d93daf2fb",
       "brand": "https://brand.opera.com/",
       "normalizedSha256": "9a1b96ead91801305aed55d47d1a13d514f015d311d45642450864515b7d8522"
+    },
+    {
+      "file": "operagx.svg",
+      "title": "Opera GX",
+      "applications": [
+        "operagx"
+      ],
+      "source": "https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/opera-gx/opera-gx.svg",
+      "sha256": "387036a49cd240f6322ccbf873c78608eb5250cfe4107b3f061e5733b6952622",
+      "normalizedSha256": "1fe02d9a1f105309899316f7603b421f561f7c07ec2e13c1eae477a9a2463d45"
     },
     {
       "file": "phpstorm.svg",
@@ -510,6 +560,16 @@
       "normalizedSha256": "4a3cbfeee40f50b4295bbb1e4bf6caf4066cf8e31a915a9086945d274d04dc34"
     },
     {
+      "file": "ungoogled.svg",
+      "title": "Ungoogled",
+      "applications": [
+        "ungoogled"
+      ],
+      "source": "https://raw.githubusercontent.com/flathub/io.github.ungoogled_software.ungoogled_chromium/9fb91fe03e2d23814c2a9b1fa609adc1d94cd644/branding/to_copy/chrome/app/theme/chromium/product_logo.svg",
+      "sha256": "2627857d228ee849ca2a3475808d8f35802f09968d32fb68d15cc7ed67b6bbfa",
+      "normalizedSha256": "9de41783e364d9bc3d9d40c481ee034970076f561a1a5ea918cbef22c6475626"
+    },
+    {
       "file": "unity_dark.svg",
       "title": "Unity",
       "applications": [
@@ -570,6 +630,16 @@
       "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/vscodium.svg",
       "sha256": "994c1860d8ba097903c0f722cb284dcda4e355824e8a28900a4cea9bd786dce2",
       "normalizedSha256": "7f15906b77b67142392b53a0dfc1d0c26e650d3ca410aac30ff39b307f37a245"
+    },
+    {
+      "file": "waterfox.svg",
+      "title": "Waterfox",
+      "applications": [
+        "waterfox"
+      ],
+      "source": "https://raw.githubusercontent.com/WaterfoxCo/Waterfox/b98c6ec26ff9e60de2e83f5299078c6dc15424f1/waterfox/browser/branding/content/about-logo.svg",
+      "sha256": "31635db0eccc79f4009dddf88c1b3b452f83ae64ebd672f6baec6c734bd0ea7f",
+      "normalizedSha256": "1ddbf191b5f439eb9ea2a850a12cf6302127647211c14b46f5353f9555fb57d9"
     },
     {
       "file": "webstorm.svg",

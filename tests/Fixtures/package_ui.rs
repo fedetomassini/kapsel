@@ -36,6 +36,17 @@ mod ui {
                 view.quick_keys(&gpui::Keystroke::parse("ctrl-,").unwrap(), window, cx);
                 assert!(view.settings == Some(Page::General));
                 view.quick_keys(&gpui::Keystroke::parse("down").unwrap(), window, cx);
+                assert!(view.settings == Some(Page::Appearance));
+                for mode in Mode::ALL {
+                    for scheme in 0..SCHEMES.len() {
+                        let choice = Appearance { scheme, mode };
+                        view.change_appearance(choice, window, cx);
+                        assert_eq!(view.appearance, choice);
+                        assert_eq!(cx.theme().mode.is_dark(), choice.dark(window));
+                    }
+                }
+                view.change_appearance(Appearance::default(), window, cx);
+                view.quick_keys(&gpui::Keystroke::parse("down").unwrap(), window, cx);
                 view.request_operation(kapsel::packages::Action::Install, window, cx);
                 assert!(view.settings == Some(Page::Updates) && view.pending_operation.is_none());
                 true

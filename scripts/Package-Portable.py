@@ -225,6 +225,8 @@ def main():
         "README.txt": (ROOT / "packaging/PORTABLE-README.txt").read_bytes(),
         "licenses/apps/NOTICE.md": (ROOT / "assets/apps/NOTICE.md").read_bytes(),
         "licenses/apps/LICENSE-SVGL.txt": (ROOT / "assets/apps/LICENSE-SVGL.txt").read_bytes(),
+        "licenses/apps/LICENSE-BROWSER-LOGOS.txt": (ROOT / "assets/apps/LICENSE-BROWSER-LOGOS.txt").read_bytes(),
+        "licenses/apps/LICENSE-DASHBOARD-ICONS.txt": (ROOT / "packaging/licenses/standard/Apache-2.0.txt").read_bytes(),
         "licenses/apps/manifest.json": (ROOT / "assets/apps/manifest.json").read_bytes(),
         "licenses/fonts/LICENSE-Font-Awesome.txt": (ROOT / "assets/fonts/LICENSE-Font-Awesome.txt").read_bytes(),
         "licenses/ui/LICENSE-LUCIDE.txt": (ROOT / "assets/ui/LICENSE-LUCIDE.txt").read_bytes(),

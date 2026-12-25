@@ -5,12 +5,9 @@ use gpui_component::IconNamed;
 pub enum UiIcon {
     Menu,
     Settings,
+    Palette,
     Keyboard,
     External,
-    Exit,
-    Community,
-    Bug,
-    Code,
     Catalog,
     Installed,
     Refresh,
@@ -41,12 +38,9 @@ impl IconNamed for UiIcon {
         match self {
             Self::Menu => "icons/menu.svg",
             Self::Settings => "icons/settings.svg",
+            Self::Palette => "icons/palette.svg",
             Self::Keyboard => "icons/keyboard.svg",
             Self::External => "icons/external-link.svg",
-            Self::Exit => "icons/log-out.svg",
-            Self::Community => "icons/message-square.svg",
-            Self::Bug => "icons/bug.svg",
-            Self::Code => "icons/code-xml.svg",
             Self::Catalog => "icons/layout-grid.svg",
             Self::Installed => "icons/package-check.svg",
             Self::Refresh => "icons/refresh-cw.svg",
@@ -77,6 +71,10 @@ impl IconNamed for UiIcon {
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
+        "icons/palette.svg",
+        include_bytes!("../../../assets/ui/palette.svg"),
+    ),
+    (
         "icons/menu.svg",
         include_bytes!("../../../assets/ui/menu.svg"),
     ),
@@ -91,22 +89,6 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
         "icons/external-link.svg",
         include_bytes!("../../../assets/ui/external-link.svg"),
-    ),
-    (
-        "icons/log-out.svg",
-        include_bytes!("../../../assets/ui/log-out.svg"),
-    ),
-    (
-        "icons/message-square.svg",
-        include_bytes!("../../../assets/ui/message-square.svg"),
-    ),
-    (
-        "icons/bug.svg",
-        include_bytes!("../../../assets/ui/bug.svg"),
-    ),
-    (
-        "icons/code-xml.svg",
-        include_bytes!("../../../assets/ui/code-xml.svg"),
     ),
     (
         "icons/ellipsis.svg",

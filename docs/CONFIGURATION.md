@@ -6,6 +6,10 @@ Only absolute PATH directories are searched for provider executables.
 
 ## Preferences
 
+**Appearance** stores `ColorTheme` (default `Kapsel`) and `ColorMode` (`Light`, `Dark`
+or `System`, default `Dark`) on normal close. Missing or unknown names fall back to
+the corresponding default. System mode follows the Windows app appearance.
+
 In **Settings** (`Ctrl+,`), **General** controls `RememberWindow` (default true) and **Activity**
 controls `ActivityWordWrap` (default false). Both are optional booleans saved on normal close.
 Disabling window restoration skips reading back the position on launch and leaves the last

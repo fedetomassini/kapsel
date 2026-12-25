@@ -1,4 +1,4 @@
-// Explicitly curated, pinned SVGL assets. Ordinary builds/checks never access the network.
+// Explicitly curated, pinned assets. Ordinary builds/checks never access the network.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,16 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const directory = resolve(root, 'assets/apps');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+const browserSources = new Map([
+  ['floorp.svg', 'homarr-labs/dashboard-icons/@/svg/floorp.svg'],
+  ['librewolf.svg', 'homarr-labs/dashboard-icons/@/svg/librewolf.svg'],
+  ['mullvadbrowser.svg', 'homarr-labs/dashboard-icons/@/svg/mullvad-browser.svg'],
+  ['helium.svg', 'imputnet/helium/@/resources/branding/product_logo.svg'],
+  ['waterfox.svg', 'WaterfoxCo/Waterfox/@/waterfox/browser/branding/content/about-logo.svg'],
+  ['operagx.svg', 'alrra/browser-logos/@/src/opera-gx/opera-gx.svg'],
+  ['ungoogled.svg', 'flathub/io.github.ungoogled_software.ungoogled_chromium/@/branding/to_copy/chrome/app/theme/chromium/product_logo.svg'],
+]);
+
 export function normalizeSvg(bytes) {
   const source = bytes.toString('utf8');
   // Only reviewed static artwork, internal references and embedded PNG effects are accepted.
@@ -15,7 +25,14 @@ export function normalizeSvg(bytes) {
     throw new Error('Unsafe or oversized SVG');
   }
   // Some editor exports contain an obsolete external SVG DTD. Never pass it to the renderer.
-  const svg = source.replace(/<!DOCTYPE[^>]*>/gi, '');
+  let svg = source.replace(/<!DOCTYPE[^>]*>/gi, '');
+  // Some upstream artwork (Mullvad Browser) specifies only intrinsic pixel dimensions.
+  svg = svg.replace(/<svg\b[^>]*>/, root => {
+    if (/\bviewBox=/.test(root)) return root;
+    const width = root.match(/\swidth="([1-9]\d*)"/)?.[1];
+    const height = root.match(/\sheight="([1-9]\d*)"/)?.[1];
+    return width && height ? root.replace('<svg', `<svg viewBox="0 0 ${width} ${height}"`) : root;
+  });
   for (const match of svg.matchAll(/(?:href\s*=\s*["']([^"']+)["']|url\(\s*["']?([^)"']+))/gi)) {
     const reference = (match[1] ?? match[2]).trim();
     if (!reference.startsWith('#') && !/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(reference)) {
@@ -50,7 +67,11 @@ async function main() {
       throw new Error(`Invalid/duplicate icon: ${entry.file}`);
     }
     files.add(entry.file);
-    const source = `https://raw.githubusercontent.com/pheralb/svgl/${manifest.upstream}/static/library/${entry.file}`;
+    const browser = browserSources.get(entry.file);
+    const revision = entry.source.match(/\/([a-f0-9]{40})\//)?.[1];
+    if (!revision) throw new Error(`Missing pinned revision: ${entry.file}`);
+    const pathTemplate = browser ?? `pheralb/svgl/${manifest.upstream}/static/library/${entry.file}`;
+    const source = `https://raw.githubusercontent.com/${pathTemplate.replace('@', revision)}`;
     if (entry.source !== source || !entry.applications.length) throw new Error('Invalid source/mapping');
     for (const key of entry.applications) {
       if (!Object.hasOwn(catalog, key) || mappings.has(key)) throw new Error(`Invalid/duplicate catalog key: ${key}`);

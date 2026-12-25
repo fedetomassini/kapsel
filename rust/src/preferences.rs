@@ -86,6 +86,22 @@ pub struct Preferences {
 }
 
 impl Preferences {
+    pub fn appearance(&self) -> (&str, &str) {
+        let read = |key| {
+            field(&self.document, key)
+                .ok()
+                .flatten()
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+        };
+        (read("ColorTheme"), read("ColorMode"))
+    }
+
+    pub fn set_appearance(&mut self, scheme: &str, mode: &str) {
+        set_field(&mut self.document, "ColorTheme", scheme.into());
+        set_field(&mut self.document, "ColorMode", mode.into());
+    }
+
     pub fn remember_window(&self) -> bool {
         field(&self.document, "RememberWindow")
             .ok()

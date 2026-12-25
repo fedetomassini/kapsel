@@ -73,6 +73,14 @@ class PortableArchiveTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 notes.changelog_entry(text, version)
 
+    def test_publication_reads_utf8_notes_on_windows(self):
+        body = "940 × 480 · Actualización"
+        payload = json.dumps({"body": body}, ensure_ascii=False).encode("utf-8")
+        with mock.patch("locale.getencoding", return_value="cp1252"):
+            output = publication.run(sys.executable, "-c",
+                                     f"import sys; sys.stdout.buffer.write({payload!r})")
+        self.assertEqual(json.loads(output)["body"], body)
+
     def test_publication_requires_verified_remote_bytes_and_unpublished_source(self):
         with tempfile.TemporaryDirectory(prefix="kapsel-publication-") as directory:
             base = Path(directory)
