@@ -1,19 +1,236 @@
-use gpui::{App, px, rgb};
+use gpui::{App, Window, px};
 use gpui_component::{Theme, ThemeMode, scroll::ScrollbarShow};
+use std::cell::Cell;
 
-pub const BACKGROUND: u32 = 0x181818;
-pub const SIDEBAR: u32 = 0x131313;
-pub const SURFACE: u32 = 0x202020;
-pub const HOVER: u32 = 0x252525;
-pub const BORDER: u32 = 0x2c2c2c;
-pub const TEXT: u32 = 0xe4e4e4;
-pub const MUTED: u32 = 0xa1a1a1;
-pub const ACCENT: u32 = 0xf0bd94;
-pub const SELECTION: u32 = 0x302821;
-pub const SUCCESS: u32 = 0xb2c4aa;
-pub const INFO: u32 = 0x9abde0;
-pub const WARNING: u32 = 0xe5c07b;
-pub const DANGER: u32 = 0xe59898;
+#[derive(Clone, Copy)]
+pub enum Role {
+    Background,
+    Sidebar,
+    Surface,
+    Hover,
+    Border,
+    Text,
+    Muted,
+    Accent,
+    Selection,
+    Success,
+    Info,
+    Warning,
+    Danger,
+}
+pub use Role::{
+    Accent as ACCENT, Background as BACKGROUND, Border as BORDER, Danger as DANGER, Hover as HOVER,
+    Info as INFO, Muted as MUTED, Selection as SELECTION, Sidebar as SIDEBAR, Success as SUCCESS,
+    Surface as SURFACE, Text as TEXT, Warning as WARNING,
+};
+
+#[derive(Clone, Copy)]
+pub struct Scheme {
+    pub name: &'static str,
+    light: [u32; 3],
+    dark: [u32; 3],
+}
+
+// Background, foreground and primary. Secondary surfaces inherit the palette tint.
+#[rustfmt::skip]
+pub const SCHEMES: [Scheme; 11] = [
+    Scheme { name: "Kapsel",     light: [0xfaf6f2,0x302821,0x975025], dark: [0x181818,0xe4e4e4,0xf0bd94] },
+    Scheme { name: "Cobalt",     light: [0xf2f2f4,0x202024,0x3b5de8], dark: [0x09090a,0xececef,0x456af6] },
+    Scheme { name: "OLED",       light: [0xefeff0,0x151515,0x688eff], dark: [0x000000,0xf5f5f5,0x688eff] },
+    Scheme { name: "Gruvbox",    light: [0xf2e5bc,0x3c3836,0x458588], dark: [0x282828,0xebdbb2,0x458588] },
+    Scheme { name: "Linear",     light: [0xf2f4f8,0x191b23,0x5e6ad2], dark: [0x080a0f,0xe6e7ef,0x606acc] },
+    Scheme { name: "Absolutely", light: [0xf3f3f1,0x292824,0xc65b3a], dark: [0x252523,0xf5eee9,0xe07a5f] },
+    Scheme { name: "GitHub",     light: [0xf6f8fa,0x1f2328,0x0969da], dark: [0x0d1117,0xe6edf3,0x58a6ff] },
+    Scheme { name: "Evernight",  light: [0xf4ebed,0x301922,0xaa194f], dark: [0x000000,0xf6e5eb,0xe27284] },
+    Scheme { name: "Everforest", light: [0xf4f0d9,0x374342,0x8da101], dark: [0x252c30,0xd3c6aa,0xa7c080] },
+    Scheme { name: "Catppuccin",light: [0xeff1f5,0x4c4f69,0x8839ef], dark: [0x11111b,0xcdd6f4,0xcba6f7] },
+    Scheme { name: "Hub",        light: [0xefeff0,0x242424,0xd97b00], dark: [0x000000,0xeeeeee,0xff9000] },
+];
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Mode {
+    System,
+    Light,
+    #[default]
+    Dark,
+}
+
+impl Mode {
+    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::System => "System",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Appearance {
+    pub scheme: usize,
+    pub mode: Mode,
+}
+
+impl Appearance {
+    pub fn load(name: &str, mode: &str) -> Self {
+        // Preserve selections saved by early 1.6.10 builds.
+        let name = if name == "Capy" { "Cobalt" } else { name };
+        Self {
+            scheme: SCHEMES
+                .iter()
+                .position(|s| s.name == name)
+                .unwrap_or_default(),
+            mode: Mode::ALL
+                .into_iter()
+                .find(|m| m.label() == mode)
+                .unwrap_or_default(),
+        }
+    }
+
+    pub fn dark(self, window: &Window) -> bool {
+        match self.mode {
+            Mode::System => ThemeMode::from(window.appearance()).is_dark(),
+            Mode::Light => false,
+            Mode::Dark => true,
+        }
+    }
+
+    pub fn apply(self, window: &mut Window, cx: &mut App) {
+        let dark = self.dark(window);
+        if Theme::global(cx).mode.is_dark() != dark {
+            let mono = Theme::global(cx).mono_font_family.clone();
+            Theme::change(
+                if dark {
+                    ThemeMode::Dark
+                } else {
+                    ThemeMode::Light
+                },
+                None,
+                cx,
+            );
+            configure(mono, cx);
+        }
+        apply_colors(palettes(dark)[self.scheme], cx);
+        window.refresh();
+    }
+}
+
+fn mix(a: u32, b: u32, percent: u32) -> u32 {
+    let channel = |shift: u32| {
+        (((a >> shift) & 255) * (100 - percent) + ((b >> shift) & 255) * percent + 50) / 100
+    };
+    channel(16) << 16 | channel(8) << 8 | channel(0)
+}
+
+fn luminance(color: u32) -> f32 {
+    let linear = |shift: u32| {
+        let v = ((color >> shift) & 255) as f32 / 255.;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+}
+
+fn contrast(a: u32, b: u32) -> f32 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[derive(Clone, Copy)]
+pub struct Palette {
+    dark: bool,
+    // Indexed by Role in declaration order.
+    colors: [u32; 13],
+    primary: u32,
+}
+
+pub fn palettes(dark: bool) -> &'static [Palette; 11] {
+    use std::sync::LazyLock;
+    static LIGHT: LazyLock<[Palette; 11]> = LazyLock::new(|| SCHEMES.map(|s| s.palette(false)));
+    static DARK: LazyLock<[Palette; 11]> = LazyLock::new(|| SCHEMES.map(|s| s.palette(true)));
+    if dark { &DARK } else { &LIGHT }
+}
+
+impl Scheme {
+    pub fn palette(self, dark: bool) -> Palette {
+        let [bg, text, primary] = if dark { self.dark } else { self.light };
+        if dark && self.name == "Kapsel" {
+            return Palette {
+                dark,
+                colors: [
+                    bg, 0x131313, 0x202020, 0x252525, 0x2c2c2c, text, 0xa1a1a1, primary, 0x302821,
+                    0xb2c4aa, 0x9abde0, 0xe5c07b, 0xe59898,
+                ],
+                primary,
+            };
+        }
+        let sidebar = mix(bg, if dark { 0 } else { text }, if dark { 18 } else { 4 });
+        let surface = if dark {
+            mix(bg, text, 5)
+        } else {
+            mix(bg, 0xffffff, 70)
+        };
+        let hover = mix(bg, text, 8);
+        let selection = mix(bg, primary, if dark { 16 } else { 11 });
+        let readable = |color| {
+            (0..=20)
+                .map(|i| mix(color, text, i * 5))
+                .find(|&c| {
+                    [bg, sidebar, surface, hover, selection]
+                        .into_iter()
+                        .all(|b| contrast(c, b) >= 4.5)
+                })
+                .unwrap_or(text)
+        };
+        Palette {
+            dark,
+            primary,
+            colors: [
+                bg,
+                sidebar,
+                surface,
+                hover,
+                mix(bg, text, 16),
+                text,
+                readable(mix(bg, text, 55)),
+                readable(primary),
+                selection,
+                readable(0x53aa70),
+                readable(0x579bd9),
+                readable(0xd79731),
+                readable(0xe2616a),
+            ],
+        }
+    }
+}
+
+impl Palette {
+    pub fn swatches(self) -> [u32; 6] {
+        let [bg, _, surface, _, border, text, muted, ..] = self.colors;
+        [bg, surface, border, muted, text, self.primary]
+    }
+}
+
+// Custom elements and GPUI components share one application theme on the UI thread.
+thread_local! { static ACTIVE: Cell<Palette> = Cell::new(SCHEMES[0].palette(true)); }
+
+impl Role {
+    pub fn value(self) -> u32 {
+        ACTIVE.get().colors[self as usize]
+    }
+}
+
+pub fn rgb(role: Role) -> gpui::Rgba {
+    gpui::rgb(role.value())
+}
+
+pub fn light_background() -> bool {
+    !ACTIVE.get().dark
+}
 
 pub fn init(cx: &mut App) {
     Theme::change(ThemeMode::Dark, None, cx);
@@ -23,14 +240,30 @@ pub fn init(cx: &mut App) {
     } else {
         "Consolas"
     };
+    configure(mono.into(), cx);
+    apply_colors(palettes(true)[0], cx);
+}
+
+fn configure(mono: gpui::SharedString, cx: &mut App) {
     let theme = Theme::global_mut(cx);
     theme.font_family = "Segoe UI".into();
     theme.font_size = px(14.);
-    theme.mono_font_family = mono.into();
+    theme.mono_font_family = mono;
     theme.radius = px(4.);
     theme.shadow = false;
     theme.scrollbar_show = ScrollbarShow::Always;
-    let colors = &mut theme.colors;
+}
+
+fn apply_colors(palette: Palette, cx: &mut App) {
+    ACTIVE.set(palette);
+    let colors = &mut Theme::global_mut(cx).colors;
+    let primary = palette.primary;
+    let ink = if contrast(primary, 0) > contrast(primary, 0xffffff) {
+        0
+    } else {
+        0xffffff
+    };
+    let highlight = ink ^ 0xffffff;
     colors.background = rgb(BACKGROUND).into();
     colors.foreground = rgb(TEXT).into();
     colors.border = rgb(BORDER).into();
@@ -38,18 +271,18 @@ pub fn init(cx: &mut App) {
     colors.ring = rgb(ACCENT).into();
     colors.caret = rgb(ACCENT).into();
     colors.selection = rgb(SELECTION).into();
-    colors.primary = rgb(ACCENT).into();
-    colors.primary_foreground = rgb(SIDEBAR).into();
-    colors.primary_hover = rgb(0xf5cbaa).into();
-    colors.primary_active = rgb(0xd7a580).into();
+    colors.primary = gpui::rgb(primary).into();
+    colors.primary_foreground = gpui::rgb(ink).into();
+    colors.primary_hover = gpui::rgb(mix(primary, highlight, 10)).into();
+    colors.primary_active = gpui::rgb(mix(primary, highlight, 18)).into();
     colors.secondary = rgb(SURFACE).into();
     colors.secondary_foreground = rgb(TEXT).into();
     colors.secondary_hover = rgb(HOVER).into();
     colors.secondary_active = rgb(SELECTION).into();
     colors.danger = rgb(DANGER).into();
     colors.danger_foreground = rgb(SIDEBAR).into();
-    colors.danger_hover = rgb(0xf0aaaa).into();
-    colors.danger_active = rgb(0xcc8080).into();
+    colors.danger_hover = gpui::rgb(mix(DANGER.value(), TEXT.value(), 10)).into();
+    colors.danger_active = gpui::rgb(mix(DANGER.value(), TEXT.value(), 18)).into();
     colors.accent = rgb(SELECTION).into();
     colors.accent_foreground = rgb(ACCENT).into();
     colors.muted = rgb(SURFACE).into();
@@ -60,6 +293,49 @@ pub fn init(cx: &mut App) {
     colors.list_active_border = rgb(ACCENT).into();
     colors.title_bar = rgb(SIDEBAR).into();
     colors.title_bar_border = rgb(BORDER).into();
-    colors.scrollbar_thumb = rgb(0x484848).into();
-    colors.scrollbar_thumb_hover = rgb(0x686868).into();
+    colors.popover = rgb(SIDEBAR).into();
+    colors.popover_foreground = rgb(TEXT).into();
+    colors.switch = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 30)).into();
+    colors.switch_thumb = gpui::rgb(ink).into();
+    colors.scrollbar_thumb = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 26)).into();
+    colors.scrollbar_thumb_hover = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 42)).into();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn theme_names_round_trip_and_text_stays_readable() {
+        assert_eq!(
+            SCHEMES[Appearance::load("Capy", "Light").scheme].name,
+            "Cobalt"
+        );
+        assert_eq!(
+            Appearance::load("unknown", "unknown"),
+            Appearance::default()
+        );
+        for (scheme, item) in SCHEMES.iter().enumerate() {
+            for mode in Mode::ALL {
+                assert_eq!(
+                    Appearance::load(item.name, mode.label()),
+                    Appearance { scheme, mode }
+                );
+            }
+            for dark in [false, true] {
+                let p = palettes(dark)[scheme];
+                for role in [TEXT, MUTED, ACCENT, SUCCESS, INFO, WARNING, DANGER] {
+                    for base in [BACKGROUND, SIDEBAR, SURFACE, HOVER, SELECTION] {
+                        assert!(
+                            contrast(p.colors[role as usize], p.colors[base as usize]) >= 4.5,
+                            "{} dark={dark} role={} base={}",
+                            item.name,
+                            role as usize,
+                            base as usize
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

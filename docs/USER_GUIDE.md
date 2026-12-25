@@ -32,8 +32,9 @@ query. `Ctrl+K` also closes floating search and restores the previous focus.
 
 ## Remembered Settings
 
-Kapsel remembers your provider selection and window size/position/maximized state when you close
-normally. It restores safe bounds on a connected display; minimize does not replace the restore
+Kapsel saves your provider, theme, color mode and Activity word wrap on normal close.
+With **Remember window position** enabled, Kapsel also saves the window size, position and
+maximized state. It restores safe bounds on a connected display; minimize does not replace the restore
 position. Favorite edits are also saved on normal close; the status bar marks pending changes.
 Forced termination or **Close without saving** discards pending changes. Unknown favorite keys are
 preserved even when they do not appear in this catalog.
@@ -86,7 +87,7 @@ appear alongside its name and detected status. When **Update** is available, use
 **Uninstall**. Install is hidden for a fresh installed match with the chosen provider.
 Open **Activity** from the bottom status bar.
 
-In 1.6.9, WinGet Install uses `--source winget --no-upgrade` so that an existing installation
+WinGet Install uses `--source winget --no-upgrade` so that an existing installation
 cannot silently turn an Install request into an upgrade. Refresh the inventory and choose Update
 to review a newer version. If WinGet reports a hash mismatch, leave verification enabled.
 
@@ -126,6 +127,12 @@ Open the main menu at the top left or press `Ctrl+,` for **Settings**. Use Up/Do
 pages and Escape to close. **General** shares the catalog provider, lets you turn window
 restoration on or off and opens Favorites. **Activity** controls word wrap and opens log review.
 **Keyboard shortcuts** lists commands. **About Kapsel** shows the version, license and project links.
+
+**Settings → Appearance** lets you choose Kapsel, Cobalt, OLED, Gruvbox, Linear, Absolutely,
+GitHub, Evernight, Everforest, Catppuccin or Hub. Select **Light** or **Dark** to preview
+the corresponding palettes, or **System** to follow Windows app colors. Select a card to
+apply it immediately. **Restore default** returns to Kapsel in Dark mode. Changes are
+saved on normal close when preferences are available.
 
 **Settings → Updates** checks Kapsel's own releases,
 separately from the catalog's **Check for updates** (which queries winget/Chocolatey packages).

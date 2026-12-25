@@ -8,6 +8,7 @@ use kapsel::{
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
     General,
+    Appearance,
     Updates,
     Activity,
     Shortcuts,
@@ -15,8 +16,9 @@ pub(super) enum Page {
 }
 
 impl Page {
-    const ALL: [(Self, &str, UiIcon); 5] = [
+    const ALL: [(Self, &str, UiIcon); 6] = [
         (Self::General, "General", UiIcon::Settings),
+        (Self::Appearance, "Appearance", UiIcon::Palette),
         (Self::Updates, "Updates", UiIcon::Refresh),
         (Self::Activity, "Activity", UiIcon::Activity),
         (Self::Shortcuts, "Keyboard shortcuts", UiIcon::Keyboard),
@@ -39,12 +41,11 @@ pub(super) fn link(label: &'static str, path: &'static str) -> Button {
 #[derive(Clone, Copy)]
 enum MenuHint {
     Shortcut(&'static str),
-    External,
     Version,
     None,
 }
 
-fn menu_item(label: &'static str, icon: UiIcon, hint: MenuHint) -> PopupMenuItem {
+fn menu_item(label: &'static str, hint: MenuHint) -> PopupMenuItem {
     PopupMenuItem::element(move |_, _| {
         let row = div()
             .flex()
@@ -55,7 +56,6 @@ fn menu_item(label: &'static str, icon: UiIcon, hint: MenuHint) -> PopupMenuItem
             .pr_1()
             .gap_2()
             .text_size(px(11.))
-            .child(Icon::new(icon).size(px(13.)))
             .child(label)
             .child(div().flex_1());
         match hint {
@@ -67,11 +67,6 @@ fn menu_item(label: &'static str, icon: UiIcon, hint: MenuHint) -> PopupMenuItem
                     .rounded(px(3.))
                     .px_1p5(),
             ),
-            MenuHint::External => row.child(
-                Icon::new(UiIcon::External)
-                    .size(px(11.))
-                    .text_color(rgb(MUTED)),
-            ),
             MenuHint::Version => {
                 row.child(section_label(concat!("v", env!("CARGO_PKG_VERSION"))).text_size(px(10.)))
             }
@@ -80,8 +75,8 @@ fn menu_item(label: &'static str, icon: UiIcon, hint: MenuHint) -> PopupMenuItem
     })
 }
 
-fn menu_link(label: &'static str, icon: UiIcon, path: &'static str) -> PopupMenuItem {
-    menu_item(label, icon, MenuHint::External)
+fn menu_link(label: &'static str, path: &'static str) -> PopupMenuItem {
+    menu_item(label, MenuHint::None)
         .on_click(move |_, _, cx| cx.open_url(&format!("https://github.com/{REPOSITORY}{path}")))
 }
 
@@ -119,15 +114,14 @@ impl CatalogView {
                     return menu;
                 };
                 view.update(cx, |this, cx| {
-                    let page = |label, icon, hint, page| {
-                        menu_item(label, icon, hint).on_click(cx.listener(
-                            move |this, _, window, cx| this.open_settings(page, window, cx),
-                        ))
+                    let page = |label, hint, page| {
+                        menu_item(label, hint).on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_settings(page, window, cx)
+                        }))
                     };
                     menu.min_w(px(200.))
                         .item(page(
                             "Settings",
-                            UiIcon::Settings,
                             MenuHint::Shortcut("Ctrl+,"),
                             Page::General,
                         ))
@@ -138,7 +132,6 @@ impl CatalogView {
                                 } else {
                                     "Check for updates"
                                 },
-                                UiIcon::Refresh,
                                 MenuHint::None,
                             )
                             .on_click(cx.listener(
@@ -152,36 +145,20 @@ impl CatalogView {
                                 },
                             )),
                         )
-                        .item(page(
-                            "Keyboard shortcuts",
-                            UiIcon::Keyboard,
-                            MenuHint::None,
-                            Page::Shortcuts,
-                        ))
+                        .item(page("Keyboard shortcuts", MenuHint::None, Page::Shortcuts))
                         .separator()
-                        .item(menu_link("GitHub", UiIcon::Code, ""))
-                        .item(menu_link("Community", UiIcon::Community, "/discussions"))
-                        .item(menu_link(
-                            "Report an issue",
-                            UiIcon::Bug,
-                            "/issues/new/choose",
-                        ))
+                        .item(menu_link("GitHub", ""))
+                        .item(menu_link("Community", "/discussions"))
+                        .item(menu_link("Report an issue", "/issues/new/choose"))
                         .separator()
-                        .item(page(
-                            "About Kapsel",
-                            UiIcon::Info,
-                            MenuHint::Version,
-                            Page::About,
+                        .item(page("About Kapsel", MenuHint::Version, Page::About))
+                        .item(menu_item("Exit", MenuHint::Shortcut("Alt+F4")).on_click(
+                            cx.listener(|this, _, window, cx| {
+                                if this.request_close(window, cx) {
+                                    window.remove_window();
+                                }
+                            }),
                         ))
-                        .item(
-                            menu_item("Exit", UiIcon::Exit, MenuHint::Shortcut("Alt+F4")).on_click(
-                                cx.listener(|this, _, window, cx| {
-                                    if this.request_close(window, cx) {
-                                        window.remove_window();
-                                    }
-                                }),
-                            ),
-                        )
                 })
             })
     }
@@ -243,6 +220,128 @@ impl CatalogView {
             session.set_word_wrap(self.activity.wrap);
         }
         cx.notify();
+    }
+
+    pub(super) fn change_appearance(
+        &mut self,
+        choice: Appearance,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.preferences.saving
+            || self.updates.installing
+            || self.settings != Some(Page::Appearance)
+        {
+            return;
+        }
+        self.appearance = choice;
+        choice.apply(window, cx);
+        if let Some(session) = &mut self.preferences.session {
+            session.set_appearance(SCHEMES[choice.scheme].name, choice.mode.label());
+        }
+        cx.notify();
+    }
+
+    fn appearance_settings(&self, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
+        let current = self.appearance;
+        let dark = current.dark(window);
+        let compact = window.viewport_size().height < px(580.);
+        let height = if compact { 52. } else { 72. };
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .when(compact, |body| body.gap_2())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child("Color mode")
+                    .child(div().flex().gap_2().children(Mode::ALL.map(|mode| {
+                        control(mode.label(), mode.label(), current.mode == mode).on_click(
+                            cx.listener(move |this, _, window, cx| {
+                                this.change_appearance(Appearance { mode, ..current }, window, cx)
+                            }),
+                        )
+                    }))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child("Theme")
+                    .child(
+                        control("reset-appearance", "Restore default", false)
+                            .disabled(current == Appearance::default())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.change_appearance(Appearance::default(), window, cx)
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_3()
+                    .when(compact, |grid| grid.gap_y_1())
+                    .children(SCHEMES.iter().enumerate().map(|(scheme, item)| {
+                        let selected = scheme == current.scheme;
+                        let swatches = crate::theme::palettes(dark)[scheme].swatches();
+                        Button::new(("appearance", scheme))
+                            .ghost()
+                            .w(px(182.))
+                            .h(px(height))
+                            .p_0()
+                            .child(
+                                div()
+                                    .w(px(180.))
+                                    .h(px(height - 2.))
+                                    .rounded(px(6.))
+                                    .border_1()
+                                    .border_color(rgb(if selected { ACCENT } else { BORDER }))
+                                    .when(selected, |card| card.bg(rgb(SELECTION)))
+                                    .p_2()
+                                    .when(compact, |card| card.py_1())
+                                    .flex()
+                                    .flex_col()
+                                    .justify_between()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .h(px(if compact { 16. } else { 24. }))
+                                            .rounded(px(3.))
+                                            .overflow_hidden()
+                                            .children(swatches.map(|color| {
+                                                div().flex_1().h_full().bg(gpui::rgb(color))
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .text_size(px(12.))
+                                            .text_color(rgb(TEXT))
+                                            .child(item.name)
+                                            .when(selected, |line| {
+                                                line.child(
+                                                    section_label("Active").text_color(rgb(ACCENT)),
+                                                )
+                                            }),
+                                    ),
+                            )
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.change_appearance(Appearance { scheme, ..current }, window, cx)
+                            }))
+                    })),
+            )
+            .child(section_label(if self.preferences.session.is_some() {
+                "Changes apply immediately and are saved on normal close."
+            } else {
+                "Preferences unavailable. Changes apply to this session only."
+            }))
     }
 
     fn general_settings(&self, cx: &mut Context<Self>) -> gpui::Div {
@@ -415,6 +514,7 @@ impl CatalogView {
     ) -> impl IntoElement + use<> {
         let body = match page {
             Page::General => self.general_settings(cx),
+            Page::Appearance => self.appearance_settings(window, cx),
             Page::Updates => self.update_settings(cx),
             Page::Activity => self.activity_settings(cx),
             Page::About => self.about(window.scale_factor()),
@@ -483,20 +583,27 @@ impl CatalogView {
                             .flex()
                             .flex_col()
                             .bg(rgb(SIDEBAR))
-                            .p_3()
+                            .px_3()
+                            .pb_3()
                             .border_r_1()
                             .border_color(rgb(BORDER))
                             .child(
                                 div()
                                     .px_3()
-                                    .py_3()
+                                    .flex()
+                                    .items_center()
+                                    .h(px(60.))
+                                    .flex_shrink_0()
+                                    .mb_2()
                                     .text_size(px(18.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child("Settings"),
                             )
                             .children(Page::ALL.map(|(item, label, icon)| {
                                 div()
-                                    .when(item == Page::About, |row| row.mt_auto())
+                                    .when(item == Page::About, |row| {
+                                        row.mt_auto().border_t_1().border_color(rgb(BORDER)).pt_2()
+                                    })
                                     .when(item != Page::About, |row| row.mb_2())
                                     .child(
                                         control(label, label, item == page)

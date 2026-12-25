@@ -4,7 +4,8 @@ mod apps;
 mod icons;
 pub use icons::UiIcon;
 
-use gpui::{AssetSource, Div, Img, SharedString, div, img, prelude::*, px, rgb};
+use crate::theme::rgb;
+use gpui::{AssetSource, Div, Img, SharedString, div, img, prelude::*, px};
 use image::{GrayImage, ImageEncoder, Rgba, RgbaImage, imageops::FilterType};
 use std::borrow::Cow;
 
@@ -20,7 +21,7 @@ fn physical_size(size: f32, scale: f32) -> u32 {
     (size * scale).ceil() as u32
 }
 
-fn rasterize_mark(pixels: u32) -> gpui::Result<Vec<u8>> {
+fn rasterize_mark(pixels: u32, ink: u8) -> gpui::Result<Vec<u8>> {
     let source = image::load_from_memory_with_format(
         include_bytes!("../../assets/logo.png"),
         image::ImageFormat::Png,
@@ -33,7 +34,7 @@ fn rasterize_mark(pixels: u32) -> gpui::Result<Vec<u8>> {
     });
     let alpha = image::imageops::resize(&alpha, pixels, pixels, FilterType::Lanczos3);
     let raster = RgbaImage::from_fn(pixels, pixels, |x, y| {
-        Rgba([255, 255, 255, alpha.get_pixel(x, y)[0]])
+        Rgba([ink, ink, ink, alpha.get_pixel(x, y)[0]])
     });
     let mut png = Vec::new();
     image::codecs::png::PngEncoder::new(&mut png).write_image(
@@ -56,14 +57,19 @@ impl AssetSource for Branding {
                 include_bytes!("../../assets/logo.png").as_slice(),
             )));
         }
-        if let Some(pixels) = path
+        if let Some((pixels, file)) = path
             .strip_prefix("branding/")
-            .and_then(|path| path.strip_suffix("/logo.png"))
+            .and_then(|path| path.split_once('/'))
         {
+            let ink = match file {
+                "logo.png" => 255,
+                "logo-ink.png" => 24,
+                _ => return Ok(None),
+            };
             let Ok(pixels @ 1..=1024) = pixels.parse::<u32>() else {
                 return Ok(None);
             };
-            return Ok(Some(Cow::Owned(rasterize_mark(pixels)?)));
+            return Ok(Some(Cow::Owned(rasterize_mark(pixels, ink)?)));
         }
         if let Some(bytes) = app_asset(path) {
             return Ok(Some(Cow::Borrowed(bytes)));
@@ -85,9 +91,10 @@ impl AssetSource for Branding {
         // a 512px texture reduced by a non-mipmapped GPU sampler. Keep the viewBox
         // untouched: resvg still draws the original vector geometry in full color.
         let viewport = pixels as f32 / 2.;
-        let svg = std::str::from_utf8(bytes)?.replace(
+        let svg = std::str::from_utf8(bytes)?.replacen(
             " width=\"256\" height=\"256\"",
             &format!(" width=\"{viewport}\" height=\"{viewport}\""),
+            1,
         );
         Ok(Some(Cow::Owned(svg.into_bytes())))
     }
@@ -107,8 +114,13 @@ impl AssetSource for Branding {
 }
 
 pub fn mark(size: f32, scale: f32) -> Img {
+    let file = if crate::theme::light_background() {
+        "logo-ink.png"
+    } else {
+        "logo.png"
+    };
     img(SharedString::from(format!(
-        "branding/{}/logo.png",
+        "branding/{}/{file}",
         physical_size(size, scale)
     )))
     .size(px(size))
@@ -127,7 +139,10 @@ pub fn application_icon(key: &str, name: &str, size: f32, scale: f32) -> Div {
             let file = apps::APPLICATIONS[index].1.strip_prefix("apps/").unwrap();
             // GPUI caches by resource path, sharing equal physical sizes and selecting
             // a new raster when moving the window to a display with different DPI.
+            let tile = crate::theme::light_background() && file.ends_with("dark.svg");
+            let size = if tile { size * 0.8 } else { size };
             let path = format!("apps/{}/{file}", physical_size(size, scale));
+            let frame = frame.when(tile, |frame| frame.rounded_md().bg(gpui::rgb(0x252525)));
             frame.child(
                 img(SharedString::from(path))
                     .size(px(size))
@@ -201,6 +216,16 @@ mod tests {
         ] {
             assert!(Branding.load(path).unwrap().is_none(), "{path}");
         }
+    }
+
+    #[test]
+    fn resizing_helium_keeps_the_full_background_rectangle() {
+        let bytes = Branding.load("apps/32/helium.svg").unwrap().unwrap();
+        assert!(
+            std::str::from_utf8(&bytes)
+                .unwrap()
+                .contains("<rect width=\"256\" height=\"256\"")
+        );
     }
 
     #[test]

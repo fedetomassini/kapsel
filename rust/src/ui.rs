@@ -21,7 +21,7 @@ use settings::Page;
 use gpui::{
     App, ClipboardItem, Context, Entity, FocusHandle, Focusable, KeyBinding, ScrollHandle,
     ScrollStrategy, SharedString, Subscription, UniformListScrollHandle, Window, WindowControlArea,
-    actions, div, prelude::*, px, rgb, uniform_list,
+    actions, div, prelude::*, px, uniform_list,
 };
 use gpui_component::{
     ActiveTheme, Disableable, Icon, Selectable,
@@ -33,7 +33,8 @@ use gpui_component::{
 use kapsel::catalog::{Application, CatalogFilter};
 
 use crate::theme::{
-    ACCENT, BACKGROUND, BORDER, HOVER, MUTED, SELECTION, SIDEBAR, SUCCESS, SURFACE, TEXT,
+    ACCENT, Appearance, BACKGROUND, BORDER, HOVER, MUTED, Mode, SCHEMES, SELECTION, SIDEBAR,
+    SUCCESS, SURFACE, TEXT, rgb,
 };
 
 actions!(
@@ -76,6 +77,7 @@ pub(crate) struct Runners {
 }
 
 pub struct CatalogView {
+    appearance: Appearance,
     settings: Option<Page>,
     settings_scroll: ScrollHandle,
     notices: Option<std::path::PathBuf>,
@@ -187,7 +189,23 @@ impl CatalogView {
             }
         });
         Self::start_inventory_clock(cx);
+        let appearance = session
+            .as_ref()
+            .map(|prefs| {
+                let (scheme, mode) = prefs.appearance();
+                Appearance::load(scheme, mode)
+            })
+            .unwrap_or_default();
+        appearance.apply(window, cx);
+        cx.observe_window_appearance(window, |this, window, cx| {
+            if this.appearance.mode == Mode::System {
+                this.appearance.apply(window, cx);
+                cx.notify();
+            }
+        })
+        .detach();
         let mut view = Self {
+            appearance,
             settings: None,
             settings_scroll: ScrollHandle::new(),
             notices: None,
@@ -1422,13 +1440,13 @@ fn caption_control(
         .text_size(px(10.))
         .text_color(rgb(MUTED))
         .hover(move |style| {
-            style
-                .bg(rgb(if area == WindowControlArea::Close {
-                    0x9b3636
-                } else {
-                    HOVER
-                }))
-                .text_color(rgb(TEXT))
+            if area == WindowControlArea::Close {
+                style
+                    .bg(gpui::rgb(0x9b3636))
+                    .text_color(gpui::rgb(0xffffff))
+            } else {
+                style.bg(rgb(HOVER)).text_color(rgb(TEXT))
+            }
         })
         .child(glyph)
 }

@@ -25,7 +25,7 @@ pub(super) enum Tone {
 }
 
 impl Tone {
-    pub(super) fn color(self) -> u32 {
+    pub(super) fn color(self) -> crate::theme::Role {
         match self {
             Self::Neutral => MUTED,
             Self::Info => INFO,
@@ -171,7 +171,7 @@ fn badge(label: impl Into<SharedString>, tone: Tone) -> gpui::Div {
         .flex_shrink_0()
         .text_size(px(11.))
         .text_color(rgb(color))
-        .bg(rgba((color << 8) | 0x18))
+        .bg(rgba((color.value() << 8) | 0x18))
         .child(label.into())
 }
 
@@ -183,7 +183,7 @@ fn notice(message: impl Into<SharedString>, tone: Tone) -> gpui::Div {
         .rounded(px(4.))
         .border_l_2()
         .border_color(rgb(color))
-        .bg(rgba((color << 8) | 0x0c))
+        .bg(rgba((color.value() << 8) | 0x0c))
         .text_size(px(12.))
         .text_color(rgb(color))
         .child(message.into())

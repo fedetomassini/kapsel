@@ -30,6 +30,8 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Add/remove favorites from Details or the row action menu; changes are saved on normal close.
 - Floating search with `Ctrl+K`, keyboard navigation, and collapsible application details.
 - Main menu and Settings (`Ctrl+,`) for provider, window, update and Activity preferences.
+- Eleven color themes with light, dark and Windows system modes in Settings → Appearance.
+- Offline logos for 74 applications, including all 19 browsers.
 - Sidebar views for All applications, Installed, Updates and Favorites, with embedded Lucide controls.
 - Install, Update and confirmed Uninstall actions; right-click an application for its action menu.
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.

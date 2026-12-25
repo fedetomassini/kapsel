@@ -3,6 +3,22 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.10 - 2026-12-25
+
+### Interface
+
+- Add logos for Floorp, Helium, LibreWolf, Mullvad Browser, Opera GX, Ungoogled Chromium
+  and Waterfox. All 19 browsers now have offline logos.
+- Preserve internal SVG shapes when scaling logos and improve logo contrast on light backgrounds.
+- Simplify the main menu with text-only entries, retaining shortcuts and the version number.
+- Choose from 11 themes in Settings → Appearance. Preview light and dark palettes,
+  follow Windows with System mode or restore the original Kapsel Dark appearance.
+
+### Release tooling
+
+- Read GitHub CLI output as UTF-8 so Windows can verify release notes and announcements
+  containing accents and symbols such as `×` against the tagged changelog.
+
 ## 1.6.9 - 2026-12-24
 
 ### Package targeting and diagnostics

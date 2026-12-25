@@ -67,16 +67,16 @@ and provenance. `rust/src/brand/icons.rs` supplies typed paths and embedded byte
 GPUI icon/button renderer. Monochrome masks inherit control colors; text labels remain visible.
 These are separate from full-color application logos and require no additional crate or icon font.
 The portable packager includes the Lucide notice/license in the plain third-party document.
-Kapsel's approved mark remains the original PNG-derived white artwork, not a claimed vector redraw.
-Title-bar/sidebar variants are resized on demand to the current device-pixel dimensions with
-Lanczos filtering of alpha coverage; white RGB is preserved to avoid dark transparent-edge halos.
-GPUI caches each physical-size variant. The `image` crate already used by GPUI is also declared
+Kapsel's mark uses the original PNG alpha mask. The renderer resizes the mask with Lanczos
+filtering at the current device-pixel dimensions, then applies white on dark backgrounds
+or charcoal on light backgrounds. GPUI caches each size and color separately.
+The `image` crate already used by GPUI is also declared
 directly for this desktop-only resizing; no new third-party package is introduced.
 
-Application logos live in `assets/apps` with a pinned SVGL provenance manifest and license/notice.
+Application logos live in `assets/apps` with a pinned provenance manifest and license notices.
 Mappings use stable catalog keys without changing the catalog or preferences. The executable embeds
 the SVGs and renders full-color logos offline; unmatched apps use neutral initials. Current coverage
-is 67/255 applications (61 distinct SVGs). Shared product-family artwork is explicit in the manifest.
+is 74/255 applications (68 distinct SVGs), including all 19 browsers. Shared product-family artwork is explicit in the manifest.
 For rendering, the asset source adjusts each SVG viewport to its device-pixel size using the window's
 current DPI. It compensates for GPUI 0.2.2's 2× SVG rasterization before decoding, rather than reducing
 a fixed large bitmap. GPUI caches the resulting resource by artwork and physical size; a DPI change
@@ -84,7 +84,7 @@ selects a matching raster without changing the logo's logical UI size or colors.
 
 - `npm run icons:check`: offline hashes, safe SVGs, mappings and generated Rust consistency.
 - `npm run icons:write`: regenerate `rust/src/brand/apps.rs` from reviewed local assets/manifest.
-- `npm run icons:fetch`: explicitly re-download from the pinned upstream commit, verify source
+- `npm run icons:fetch`: explicitly re-download from the pinned upstream commits, verify source
   hashes, normalize the viewport and regenerate the Rust table. Not part of normal builds/checks.
 
 Review source/brand guidance and update source/bundled hashes when adding artwork. Do not infer
