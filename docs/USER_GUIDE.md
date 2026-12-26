@@ -169,9 +169,10 @@ acknowledging GUI startup, the old managed files are restored and the old applic
 A new process that remains running without acknowledgement is **not** forcibly terminated or
 overwritten: inspect its helper log and backup manually.
 
-Staging, helper logs and the previous managed files remain in `.kapsel-update-<id>` beside Kapsel;
-they are not log-cleanup candidates. Keep backups until the new version is working. The managed
-consolidated notice file is managed with the application. Legacy `licenses/` directories are left
+Applying an update temporarily creates `.kapsel-update-<id>` beside Kapsel. After a confirmed
+restart, Kapsel removes the temporary files and rollback copy. Failed or interrupted updates
+and locked files can leave recovery folders. Inspect these before removing anything.
+Older update folders are left alone. Legacy `licenses/` directories are left
 untouched, including any user-created files inside them; they are never silently deleted.
 This is not crash/power-loss recovery or a guarantee that a later application failure will roll back.
 If a recovery file itself is locked, rollback continues for other managed files (the executable first);
@@ -225,12 +226,20 @@ Check hidden installer/UAC windows if an operation takes a long time. The app ne
 
 ### Review Old Logs
 
-In Activity, choose **… → Review old logs** to inspect eligible native stdout/stderr logs older than
+In **Settings → Activity**, **Search cache** shows the memory allocated for the search index.
+**Clear cache** releases it immediately. The next search rebuilds it. Your filters, favorites,
+preferences and downloaded updates are unaffected.
+
+Under **Log cleanup**, choose **Review all…** to include recent logs, even those of the latest
+operation. Choose **Review old logs…** here or in the Activity menu to inspect only logs older than
 30 days. Nothing is deleted during inspection. Confirm the displayed file count, size and directory
 with **Delete reviewed logs** (Ctrl+Enter), or cancel with Escape.
 
-Only native `rust-<pid>-<timestamp>.stdout.log` / `.stderr.log` files whose timestamp and last
-modification are both older than the cutoff qualify. No subdirectories are traversed. Recent,
+New logs use `kapsel-<timestamp>-<pid>-<provider>-<action>-<package>.stdout.log` and
+`.stderr.log`. The timestamp is Unix time in nanoseconds. The package ID is limited to
+64 characters in filenames. Cleanup also recognizes legacy `rust-<pid>-<timestamp>` logs.
+Only native logs whose timestamp and last
+modification are both older than the chosen cutoff qualify. No subdirectories are traversed.
 changed, linked and unrelated files are excluded; files open for writing cannot be deleted.
 Results report deleted, skipped and failed counts. Cleanup is unavailable during package execution,
 and package operations are blocked while cleanup is being reviewed or running.

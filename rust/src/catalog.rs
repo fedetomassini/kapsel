@@ -136,6 +136,17 @@ impl SearchCatalog {
         }
     }
 
+    pub fn cache_bytes(&self) -> usize {
+        self.fields.get().map_or(0, |fields| {
+            fields.capacity() * std::mem::size_of::<[String; 6]>()
+                + fields.iter().flatten().map(String::capacity).sum::<usize>()
+        })
+    }
+
+    pub fn clear_cache(&mut self) {
+        self.fields.take();
+    }
+
     pub fn matching_indices(&self, filter: &CatalogFilter) -> Vec<usize> {
         filter.select(&self.apps, |i, query| {
             let fields = self.fields.get_or_init(|| {
@@ -264,9 +275,18 @@ mod tests {
 
     #[test]
     fn cached_search_preserves_field_boundaries_unicode_and_filters() {
-        let apps=SearchCatalog::new(parse_catalog(r#"{"abc":{"content":"Éditeur","category":"Tools","winget":"Vendor.Editor","foss":true},"abc2":{"category":"Tools","choco":"other"}}"#).unwrap());
+        let mut apps=SearchCatalog::new(parse_catalog(r#"{"abc":{"content":"Éditeur","category":"Tools","winget":"Vendor.Editor","foss":true},"abc2":{"category":"Tools","choco":"other"}}"#).unwrap());
         assert_eq!(apps.matching_indices(&CatalogFilter::default()), [0, 1]);
-        assert!(apps.fields.get().is_none());
+        assert_eq!(apps.cache_bytes(), 0);
+        let search = CatalogFilter {
+            query: "éditeur".into(),
+            ..Default::default()
+        };
+        let matches = apps.matching_indices(&search);
+        assert!(apps.cache_bytes() > 0);
+        apps.clear_cache();
+        assert_eq!(apps.cache_bytes(), 0);
+        assert_eq!(apps.matching_indices(&search), matches);
         for query in [
             "céd",
             "ÉDIT",

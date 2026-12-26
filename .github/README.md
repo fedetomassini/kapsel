@@ -38,7 +38,7 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Separate provider stdout/stderr logs, including unchanged and restart-required results.
 - Live Activity previews with Pause/Resume, word wrap and expandable technical details.
   Output and Diagnostics show the latest 64 KiB while preserving full local logs.
-- Explicitly reviewed cleanup of native logs older than 30 days; no automatic deletion.
+- Review all native logs or just those older than 30 days before deletion. Inspect and clear the search cache in Settings.
 - Closing and overlapping operations are blocked while a provider is running.
 - Restore the selected provider and safe window position/size; save them on normal close while
   preserving favorites and unknown preference fields.
