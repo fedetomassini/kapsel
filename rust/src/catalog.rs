@@ -34,9 +34,11 @@ struct CatalogEntry {
 
 pub fn parse_catalog(source: &str) -> Result<Vec<Application>, String> {
     // The existing catalog is UTF-8 with a BOM, which serde_json does not consume.
-    let entries: BTreeMap<String, CatalogEntry> =
-        serde_json::from_str(source.trim_start_matches('\u{feff}'))
-            .map_err(|error| format!("Cannot read catalog JSON: {error}"))?;
+    // Direct BTreeMap deserialization would silently replace duplicate package targets.
+    let document = crate::preferences::parse_json(source)
+        .map_err(|_| "Catalog contains invalid JSON or duplicate properties.".to_owned())?;
+    let entries: BTreeMap<String, CatalogEntry> = serde_json::from_value(document)
+        .map_err(|error| format!("Cannot read catalog JSON: {error}"))?;
     let mut keys = BTreeSet::new();
     let mut applications = Vec::with_capacity(entries.len());
     for (key, entry) in entries {
@@ -107,30 +109,80 @@ pub struct CatalogFilter {
     pub foss_only: bool,
 }
 
+impl Application {
+    fn search_fields(&self) -> [&str; 6] {
+        [
+            &self.key,
+            &self.name,
+            &self.category,
+            &self.description,
+            self.winget_id.as_deref().unwrap_or_default(),
+            self.choco_id.as_deref().unwrap_or_default(),
+        ]
+    }
+}
+
+/// The desktop catalog is immutable. Build the lowercase fields only on the first search.
+pub struct SearchCatalog {
+    apps: Vec<Application>,
+    fields: std::sync::OnceLock<Vec<[String; 6]>>,
+}
+
+impl SearchCatalog {
+    pub fn new(apps: Vec<Application>) -> Self {
+        Self {
+            apps,
+            fields: Default::default(),
+        }
+    }
+
+    pub fn matching_indices(&self, filter: &CatalogFilter) -> Vec<usize> {
+        filter.select(&self.apps, |i, query| {
+            let fields = self.fields.get_or_init(|| {
+                self.apps
+                    .iter()
+                    .map(|app| app.search_fields().map(str::to_lowercase))
+                    .collect()
+            });
+            fields[i].iter().any(|s| s.contains(query))
+        })
+    }
+}
+
+impl std::ops::Deref for SearchCatalog {
+    type Target = [Application];
+    fn deref(&self) -> &Self::Target {
+        &self.apps
+    }
+}
+
 impl CatalogFilter {
     /// Return indices into the original snapshot; filtering never changes stable keys.
     pub fn matching_indices(&self, applications: &[Application]) -> Vec<usize> {
+        self.select(applications, |i, query| {
+            applications[i]
+                .search_fields()
+                .iter()
+                .any(|field| field.to_lowercase().contains(query))
+        })
+    }
+
+    fn select(
+        &self,
+        applications: &[Application],
+        matches: impl Fn(usize, &str) -> bool,
+    ) -> Vec<usize> {
         let query = self.query.trim().to_lowercase();
         applications
             .iter()
             .enumerate()
-            .filter(|(_, app)| {
+            .filter(|(index, app)| {
                 (!self.foss_only || app.foss)
                     && self
                         .category
                         .as_ref()
                         .is_none_or(|category| app.category.eq_ignore_ascii_case(category))
-                    && (query.is_empty()
-                        || [
-                            app.key.as_str(),
-                            &app.name,
-                            &app.category,
-                            &app.description,
-                            app.winget_id.as_deref().unwrap_or_default(),
-                            app.choco_id.as_deref().unwrap_or_default(),
-                        ]
-                        .iter()
-                        .any(|field| field.to_lowercase().contains(&query)))
+                    && (query.is_empty() || matches(*index, &query))
             })
             .map(|(index, _)| index)
             .collect()
@@ -193,6 +245,8 @@ mod tests {
     fn rejects_malformed_or_unsafe_catalog_entries() {
         for source in [
             r#"{"app":null}"#,
+            r#"{"app":{"winget":"One"},"app":{"winget":"Two"}}"#,
+            r#"{"app":{"choco":"one","choco":"two"}}"#,
             r#"{" ":{}}"#,
             r#"{"App":{},"app":{}}"#,
             r#"{"app":{}," app ":{}}"#,
@@ -205,6 +259,34 @@ mod tests {
             r#"{"app":{"link":"not-a-url"}}"#,
         ] {
             assert!(parse_catalog(source).is_err(), "Accepted: {source}");
+        }
+    }
+
+    #[test]
+    fn cached_search_preserves_field_boundaries_unicode_and_filters() {
+        let apps=SearchCatalog::new(parse_catalog(r#"{"abc":{"content":"Éditeur","category":"Tools","winget":"Vendor.Editor","foss":true},"abc2":{"category":"Tools","choco":"other"}}"#).unwrap());
+        assert_eq!(apps.matching_indices(&CatalogFilter::default()), [0, 1]);
+        assert!(apps.fields.get().is_none());
+        for query in [
+            "céd",
+            "ÉDIT",
+            " other ",
+            "vendor.editor",
+            "abc",
+            "tools",
+            "",
+        ] {
+            for foss_only in [true, false] {
+                let filter = CatalogFilter {
+                    query: query.into(),
+                    category: Some("tools".into()),
+                    foss_only,
+                };
+                assert_eq!(
+                    apps.matching_indices(&filter),
+                    filter.matching_indices(&apps)
+                );
+            }
         }
     }
 

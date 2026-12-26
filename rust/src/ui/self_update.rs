@@ -13,6 +13,7 @@ pub(super) struct Updates {
     downloading: bool,
     pub(super) settings_busy: bool,
     startup: bool,
+    startup_error: Option<String>,
     pub(super) confirm: bool,
     pub(super) release: Option<Release>,
     prepared: Option<PreparedUpdate>,
@@ -22,6 +23,14 @@ pub(super) struct Updates {
 }
 
 impl Updates {
+    fn finish_startup_save(&mut self, enabled: bool, result: Result<(), String>) {
+        self.settings_busy = false;
+        self.startup_error = result.err();
+        if self.startup_error.is_none() {
+            self.startup = enabled;
+        }
+    }
+
     pub(super) fn available(&self) -> bool {
         self.release.is_some()
     }
@@ -38,6 +47,7 @@ impl Updates {
             downloading: false,
             settings_busy: false,
             startup: checker.is_some() && updater::startup_enabled(),
+            startup_error: None,
             confirm: false,
             release: None,
             prepared: None,
@@ -111,25 +121,18 @@ impl CatalogView {
         }
         let enabled = !self.updates.startup;
         self.updates.settings_busy = true;
+        self.updates.startup_error = None;
         let task = cx
             .background_executor()
             .spawn(async move { updater::set_startup_enabled(enabled) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.updates.settings_busy = false;
-                match result {
-                    Ok(()) => {
-                        this.updates.startup = enabled;
-                        this.updates.status = if enabled { "Checks enabled for future launches. No automatic downloads or installation." }
-                            else { "Startup checks disabled. Manual checks remain available." }.into();
-                        this.updates.tone = Tone::Neutral;
-                    }
-                    Err(error) => { this.updates.status = error; this.updates.tone = Tone::Danger; }
-                }
+                this.updates.finish_startup_save(enabled, result);
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
         cx.notify();
     }
 
@@ -346,10 +349,11 @@ impl CatalogView {
                         .disabled(!self.can_apply_update())
                         .on_click(cx.listener(|this, _, window, cx| this.apply_app_update(cx, window))))));
         }
-        content.child(settings::row("Check for updates on startup", "Contact GitHub once per launch. Downloads and installation always require your approval.",
+        content.child(settings::row("Check for updates on startup", if self.updates.settings_busy {"Saving startup preference…"} else {"Contact GitHub once per launch. Downloads and installation always require your approval."},
             gpui_component::switch::Switch::new("startup-kapsel-check").checked(self.updates.startup)
                 .disabled(busy || self.updates.checker.is_none() || self.updates.confirm)
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_startup_check(cx)))))
+            .when_some(self.updates.startup_error.clone(),|view,error|view.child(div().text_size(px(12.)).text_color(rgb(crate::theme::DANGER)).child(error)))
             .child(div().flex().gap_3().child(settings::link("What's new", "/blob/main/.github/CHANGELOG.md"))
                 .child(settings::link("Release history","/releases")))
             .child(div().flex().child(control("update-technical","Technical details", false)
@@ -359,5 +363,24 @@ impl CatalogView {
                 .child(section_label("Windows x64 · Unsigned portable builds. Kapsel verifies the ZIP against the SHA-256 digest from GitHub over HTTPS. This is not an independent publisher signature."))
                 .when_some(self.updates.release.as_ref(), |view,release| view.child(
                     div().text_size(px(12.)).font_family(cx.theme().mono_font_family.clone()).child(format!("SHA-256: {}",release.sha256)))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_preference_feedback_preserves_the_last_check() {
+        let mut updates = Updates::new(None);
+        updates.status = "Offline".into();
+        updates.tone = Tone::Danger;
+        updates.finish_startup_save(true, Err("Read only".into()));
+        assert!(!updates.startup);
+        assert_eq!(updates.startup_error.as_deref(), Some("Read only"));
+        updates.finish_startup_save(true, Ok(()));
+        assert!(updates.startup && updates.startup_error.is_none());
+        assert_eq!(updates.status, "Offline");
+        assert!(matches!(updates.tone, Tone::Danger));
     }
 }

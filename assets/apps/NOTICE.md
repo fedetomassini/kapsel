@@ -18,7 +18,7 @@ Additional browser artwork, used for product identification:
 
 `manifest.json` records exact catalog-key mappings, pinned upstream URLs, upstream and bundled
 SHA-256 hashes, and brand-guideline links where SVGL supplies them. Product families share artwork
-only where appropriate (Firefox/ESR, .NET runtimes and Visual Studio versions).
+only where appropriate (Firefox/ESR, Node.js/LTS, Python versions, .NET runtimes and Visual Studio versions).
 Unmatched products use a neutral initial rather than a different product's or publisher's logo.
 
 The original paths, colors and proportions are retained. Mullvad Browser's 48 × 48 intrinsic

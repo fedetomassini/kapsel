@@ -55,8 +55,23 @@ impl CatalogView {
         let normalized_key = keystroke.key.to_ascii_lowercase();
         let key = normalized_key.as_str();
         if let Some(page) = self.settings {
+            let cycle_theme = page == Page::Appearance
+                && matches!(key, "left" | "right")
+                && keystroke.modifiers == gpui::Modifiers::default();
             if key == "escape" {
                 self.close_settings(window, cx);
+            } else if cycle_theme {
+                let count = SCHEMES.len();
+                let offset = if key == "right" { 1 } else { count - 1 };
+                let scheme = (self.appearance.scheme + offset) % count;
+                self.change_appearance(
+                    Appearance {
+                        scheme,
+                        ..self.appearance
+                    },
+                    window,
+                    cx,
+                );
             } else if matches!(key, "up" | "down") {
                 self.open_settings(page.adjacent(key == "down"), window, cx);
             } else if key == "tab" {
@@ -69,7 +84,10 @@ impl CatalogView {
                     window.focus(&self.operation_focus);
                 }
             }
-            if keystroke.modifiers.control || matches!(key, "escape" | "up" | "down" | "tab") {
+            if cycle_theme
+                || keystroke.modifiers.control
+                || matches!(key, "escape" | "up" | "down" | "tab")
+            {
                 window.prevent_default();
                 cx.stop_propagation();
             }

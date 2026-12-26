@@ -305,6 +305,26 @@
       "normalizedSha256": "164bf849293d00d40557d94eb73d47ce2cda3599bfcb73a2b51e4358e4eabebe"
     },
     {
+      "file": "microsoft-onedrive.svg",
+      "title": "Microsoft OneDrive",
+      "applications": [
+        "onedrive"
+      ],
+      "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/microsoft-onedrive.svg",
+      "sha256": "8362ba656c60d5301a8064f557bcd9108aedfddbb63c01a0b0c2b6c7b27bfa60",
+      "normalizedSha256": "1b69de855b2376a47e1abac9cae19c9d7b90ad45cc36052d51f0672708c6e1bf"
+    },
+    {
+      "file": "microsoft-teams.svg",
+      "title": "Microsoft Teams",
+      "applications": [
+        "teams"
+      ],
+      "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/microsoft-teams.svg",
+      "sha256": "4062cb6a318a51966278983171dae4a207d42ea9454c1fc5df75ff3bfb6cb4db",
+      "normalizedSha256": "f001f1a3cb1cac4f1a1f8ef33b8edeca3cef8f1d393d633afd188696aae5dd63"
+    },
+    {
       "file": "mullvadbrowser.svg",
       "title": "Mullvad Browser",
       "applications": [
@@ -328,7 +348,8 @@
       "file": "nodejs.svg",
       "title": "Node.js",
       "applications": [
-        "nodejs"
+        "nodejs",
+        "nodejslts"
       ],
       "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/nodejs.svg",
       "sha256": "6cd865951598a8a16dd3d588bd93c9d96b3b415a7162d6a1cf63089a2769ed0f",
@@ -478,6 +499,18 @@
       "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/pycharm.svg",
       "sha256": "231b0187ef9209554cec9088155f75fd9c288f405e1428731c229144f6675f49",
       "normalizedSha256": "ec339a3f3878c2628ad26c0fb0b645bd253735c2e05cea47053bbec5cc119a75"
+    },
+    {
+      "file": "python.svg",
+      "title": "Python",
+      "applications": [
+        "python3",
+        "python312",
+        "python313"
+      ],
+      "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/python.svg",
+      "sha256": "e4d80b4ca9418d1ebb4ff880eb7cbe6896d60d61d9f44ead6723db29a4ed962e",
+      "normalizedSha256": "80f5e0d37b244a25f1ba838f68fb2f2e708a1b717a1de0ceff21c0be9f882dec"
     },
     {
       "file": "rider.svg",

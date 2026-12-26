@@ -257,7 +257,15 @@ impl CatalogView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child("Color mode")
+                    .child(if current.mode == Mode::System {
+                        if dark {
+                            "Color mode · Windows is dark"
+                        } else {
+                            "Color mode · Windows is light"
+                        }
+                    } else {
+                        "Color mode"
+                    })
                     .child(div().flex().gap_2().children(Mode::ALL.map(|mode| {
                         control(mode.label(), mode.label(), current.mode == mode).on_click(
                             cx.listener(move |this, _, window, cx| {
@@ -271,9 +279,17 @@ impl CatalogView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child("Theme")
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child("Theme")
+                            .child(section_label("← / → to switch")),
+                    )
                     .child(
                         control("reset-appearance", "Restore default", false)
+                            .tooltip("Restore Kapsel in Dark mode")
                             .disabled(current == Appearance::default())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.change_appearance(Appearance::default(), window, cx)
@@ -526,6 +542,7 @@ impl CatalogView {
                     ("Focus catalog", "Ctrl+L"),
                     ("Toggle details", "Ctrl+I"),
                     ("Navigate list or settings", "↑ / ↓"),
+                    ("Switch theme in Appearance", "← / →"),
                     ("First or last catalog row", "Home / End"),
                     ("Open quick result", "Enter"),
                     ("Confirm package action or cleanup", "Ctrl+Enter"),

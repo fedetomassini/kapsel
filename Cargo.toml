@@ -1,6 +1,6 @@
 [package]
 name = "kapsel"
-version = "1.6.10"
+version = "1.6.11"
 edition = "2024"
 rust-version = "1.89"
 publish = false
@@ -41,6 +41,9 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 gpui = { version = "=0.2.2", optional = true }
 gpui-component = { version = "=0.5.1", optional = true }
 image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
+
+[target.'cfg(windows)'.dev-dependencies]
+raw-window-handle = "0.6.2"
 
 [profile.dev]
 debug = 1

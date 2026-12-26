@@ -46,7 +46,13 @@ mod ui {
                     }
                 }
                 view.change_appearance(Appearance::default(), window, cx);
+                view.quick_keys(&gpui::Keystroke::parse("left").unwrap(), window, cx);
+                assert_eq!(view.appearance.scheme, SCHEMES.len() - 1);
+                view.quick_keys(&gpui::Keystroke::parse("right").unwrap(), window, cx);
+                assert_eq!(view.appearance, Appearance::default());
                 view.quick_keys(&gpui::Keystroke::parse("down").unwrap(), window, cx);
+                view.quick_keys(&gpui::Keystroke::parse("right").unwrap(), window, cx);
+                assert_eq!(view.appearance, Appearance::default());
                 view.request_operation(kapsel::packages::Action::Install, window, cx);
                 assert!(view.settings == Some(Page::Updates) && view.pending_operation.is_none());
                 true
@@ -569,14 +575,11 @@ mod ui {
                     }
                     assert!(view.activity.truncated);
                     let overflow = view.activity.scroll.max_offset();
-                    assert!(
-                        f32::from(overflow.width) > 0.,
-                        "Long lines must be horizontally scrollable"
-                    );
-                    assert!(
-                        f32::from(overflow.height) > 0.,
-                        "Long logs must be vertically scrollable"
-                    );
+                    // The asynchronous read can finish after the previous layout.
+                    // Require both scroll ranges on a subsequent frame.
+                    if !(f32::from(overflow.width) > 0. && f32::from(overflow.height) > 0.) {
+                        return false;
+                    }
                     assert_eq!(view.activity.preview.len(), kapsel::logs::PREVIEW_LIMIT);
                     assert!(view.activity.preview.ends_with("Final simulated output"));
                     assert!(
@@ -1011,25 +1014,69 @@ fn simulate(
     })
 }
 
+fn request_test_frame(window: &mut gpui::Window) {
+    window.refresh();
+    // Windows does not schedule paints reliably for hidden windows. Queue the
+    // normal GPUI paint handler after the current window borrow is released.
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn PostMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> i32;
+        }
+        const WM_PAINT: u32 = 0x000f;
+        let RawWindowHandle::Win32(handle) =
+            HasWindowHandle::window_handle(window).unwrap().as_raw()
+        else {
+            unreachable!()
+        };
+        // SAFETY: the handle belongs to this live fixture window; WM_PAINT takes no pointers.
+        assert_ne!(
+            unsafe { PostMessageW(handle.hwnd.get(), WM_PAINT, 0, 0) },
+            0
+        );
+    }
+}
+
 async fn wait_for_frame(window: gpui::WindowHandle<gpui_component::Root>, cx: &mut gpui::AsyncApp) {
     use std::sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     };
+    static FRAME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
     let ready = Arc::new(AtomicBool::new(false));
     let signal = ready.clone();
     cx.update_window(window.into(), |_, window, _| {
         window.on_next_frame(move |_, _| signal.store(true, Ordering::Release));
-        window.refresh();
+        request_test_frame(window);
     })
     .unwrap();
-    for _ in 0..300 {
+    for tick in 1..=300 {
         gpui::Timer::after(std::time::Duration::from_millis(10)).await;
         if ready.load(Ordering::Acquire) {
             return;
         }
+        // Retry the redraw without registering more callbacks or accepting a missing frame.
+        if tick % 50 == 0 && tick < 300 {
+            cx.update_window(window.into(), |_, window, _| request_test_frame(window))
+                .unwrap();
+        }
     }
-    eprintln!("Timed out waiting for a rendered frame.");
+    let scenario = std::env::args()
+        .find(|arg| arg.starts_with("--check-"))
+        .unwrap_or_default();
+    let state = cx.update_window(window.into(), |_, window, _| {
+        (
+            window.is_window_active(),
+            window.viewport_size(),
+            window.scale_factor(),
+        )
+    });
+    eprintln!(
+        "{scenario}: timed out waiting for frame {frame}; (active, viewport, scale) = {state:?}"
+    );
     std::process::exit(1);
 }
 
@@ -1220,9 +1267,12 @@ fn main() {
         })
         .detach();
         let mut test_view = None;
+        let automated = cfg!(windows) && std::env::args().any(|arg| arg.starts_with("--check-"));
         let test_window = cx
             .open_window(
                 WindowOptions {
+                    focus: !automated,
+                    show: !automated,
                     window_min_size: Some(size(
                         px(kapsel::preferences::MIN_WIDTH as f32),
                         px(kapsel::preferences::MIN_HEIGHT as f32),
@@ -1473,6 +1523,7 @@ fn main() {
                             eprintln!("Log preview check timed out at step {step}");
                             std::process::exit(1);
                         }
+                        wait_for_frame(test_window, cx).await;
                         gpui::Timer::after(std::time::Duration::from_millis(50)).await;
                     }
                     wait_for_frame(test_window, cx).await;
@@ -1483,6 +1534,8 @@ fn main() {
             })
             .detach();
         }
-        cx.activate(true);
+        if !automated {
+            cx.activate(true);
+        }
     });
 }
