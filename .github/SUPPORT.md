@@ -6,9 +6,8 @@ For development setup, use [Development](../docs/DEVELOPMENT.md).
 ## Ask for Help or Report a Bug
 
 Use the [GitHub issue forms](https://github.com/fedetomassini/kapsel/issues/new/choose).
-Choose bug report, feature request, or existing catalog correction according to the problem.
-For new apps use [Discussions / Ideas](https://github.com/fedetomassini/kapsel/discussions/new?category=ideas);
-for general usage questions use [Q&A](https://github.com/fedetomassini/kapsel/discussions/categories/q-a).
+Choose bug report, feature request, app suggestion or catalog correction.
+Use a blank issue for questions, documentation and other contributions.
 Suggestions are not accepted work until maintainer review. Read the [catalog policy](../docs/CATALOG.md#new-application-selection).
 Search existing issues first and reproduce with the latest `main` checkout when possible.
 

@@ -62,6 +62,7 @@ class CandidateReviewTests(unittest.TestCase):
                                "content": base64.b64encode(manifest).decode()}).encode()
 
         report = reviewer.review("12", "Vendor.App", "1.2.3", "na", "", {}, request=request)
+        self.assertEqual(report["issue"], "https://github.com/fedetomassini/kapsel/issues/12")
         self.assertEqual(report["evidence"]["winget"]["revision"], revision)
         self.assertEqual(len(urls), 3)
         self.assertEqual(report["evidence"]["winget"]["manifests"][0]["text"], manifest.decode())

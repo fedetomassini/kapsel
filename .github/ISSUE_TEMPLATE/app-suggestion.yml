@@ -1,3 +1,5 @@
+name: Suggest an application
+description: Propose an established Windows app with published WinGet or Chocolatey packages.
 title: "[App suggestion] "
 body:
   - type: markdown

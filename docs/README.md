@@ -17,8 +17,6 @@ Product guides live here; the README, changelog and generated catalog live in `.
 Preserve relative links and third-party notices.
 Describe current behavior honestly; do not present planned functionality as implemented.
 
-For app proposals use [Discussions / Ideas](https://github.com/fedetomassini/kapsel/discussions/new?category=ideas);
-for general questions use [Q&A](https://github.com/fedetomassini/kapsel/discussions/categories/q-a).
-Use [issue forms](https://github.com/fedetomassini/kapsel/issues/new/choose) for reproducible bugs,
-product improvements and existing catalog corrections. Follow [Support](../.github/SUPPORT.md)
+Use [GitHub Issues](https://github.com/fedetomassini/kapsel/issues/new/choose) for all public contributions,
+including app proposals, questions and documentation. Follow [Support](../.github/SUPPORT.md)
 and [the catalog review flow](CATALOG.md#suggestion-to-catalog) before opening implementation work.

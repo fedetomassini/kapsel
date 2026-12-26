@@ -37,9 +37,9 @@ def fetch(url):
     return data
 
 
-def validate_inputs(discussion, winget, winget_version, choco, choco_version):
-    if not re.fullmatch(r"[1-9][0-9]{0,9}", discussion):
-        raise ValueError("Expected a positive discussion number.")
+def validate_inputs(issue, winget, winget_version, choco, choco_version):
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", issue):
+        raise ValueError("Expected a positive issue number.")
     if winget == choco == "na":
         raise ValueError("At least one published provider package is required.")
     for provider, identifier, version in [
@@ -57,8 +57,8 @@ def validate_inputs(discussion, winget, winget_version, choco, choco_version):
             raise ValueError(f"{provider}: an exact published version is required.")
 
 
-def review(discussion, winget, winget_version, choco, choco_version, catalog, request=fetch):
-    validate_inputs(discussion, winget, winget_version, choco, choco_version)
+def review(issue, winget, winget_version, choco, choco_version, catalog, request=fetch):
+    validate_inputs(issue, winget, winget_version, choco, choco_version)
     duplicates = [
         key for key, entry in catalog.items()
         if (winget != "na" and entry["winget"].casefold() == winget.casefold())
@@ -119,7 +119,7 @@ def review(discussion, winget, winget_version, choco, choco_version, catalog, re
         evidence["chocolatey"] = {"id": choco, "version": choco_version, "source": url,
                                  "metadata_sha256": hashlib.sha256(raw).hexdigest(), "metadata": values}
     return {
-        "discussion": f"https://github.com/fedetomassini/kapsel/discussions/{discussion}",
+        "issue": f"https://github.com/fedetomassini/kapsel/issues/{issue}",
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "status": "metadata_collected_manual_review_required", "evidence": evidence,
         "not_verified": [
@@ -127,7 +127,7 @@ def review(discussion, winget, winget_version, choco, choco_version, catalog, re
             "WinGet documents are retained as source evidence, not semantically validated as installers.",
             "Installer downloads/hashes, Authenticode, antivirus and install/uninstall were NOT checked.",
             "Provider metadata and scan statuses are not a guarantee of software safety.",
-            "Inputs are the maintainer-selected IDs/versions, not an approval of mutable discussion text.",
+            "Inputs are the maintainer-selected IDs/versions. Issue text can change after review.",
         ],
     }
 
@@ -137,7 +137,7 @@ def main():
     try:
         catalog = json.loads((ROOT / "src/applications.json").read_text(encoding="utf-8-sig"))
         report = review(*(os.environ.get(name, "").strip() for name in [
-            "CANDIDATE_DISCUSSION", "CANDIDATE_WINGET", "CANDIDATE_WINGET_VERSION",
+            "CANDIDATE_ISSUE", "CANDIDATE_WINGET", "CANDIDATE_WINGET_VERSION",
             "CANDIDATE_CHOCO", "CANDIDATE_CHOCO_VERSION",
         ]), catalog)
     except (ValueError, KeyError, OSError, ET.ParseError) as error:

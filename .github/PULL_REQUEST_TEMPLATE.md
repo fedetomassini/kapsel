@@ -33,7 +33,7 @@ catalog-only or documentation-only pull request.
 
 Complete for catalog changes:
 
-- [ ] New entries link an Ideas discussion selected by a maintainer and its candidate-review run (or not applicable)
+- [ ] New entries link a maintainer-selected app suggestion issue and its candidate-review run (or not applicable)
 - [ ] Independent adoption, publisher/release history and affiliation documented (for new entries)
 - [ ] At least one published WinGet community or approved Chocolatey package verified (for new entries)
 - [ ] Relevant validation/scan warnings investigated; no claim of guaranteed software safety
@@ -61,5 +61,5 @@ on stable catalog keys, preferences/schema versions or provider contracts.
 
 Closes #
 
-For an app addition, link the suggestion discussion and metadata-review run instead of inventing an issue.
+Link the issue for this contribution. For an app addition, also link the metadata-review run.
 Record unresolved warnings and the human review decision; a green metadata job is not security approval.

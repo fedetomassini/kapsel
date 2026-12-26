@@ -2,8 +2,8 @@ name: Catalog candidate review
 on:
   workflow_dispatch:
     inputs:
-      discussion:
-        description: App suggestion discussion number
+      issue:
+        description: App suggestion issue number
         required: true
         type: string
       winget:
@@ -39,7 +39,7 @@ jobs:
       - name: Inspect published provider metadata
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_DISCUSSION: ${{ inputs.discussion }}
+          CANDIDATE_ISSUE: ${{ inputs.issue }}
           CANDIDATE_WINGET: ${{ inputs.winget }}
           CANDIDATE_WINGET_VERSION: ${{ inputs.winget_version }}
           CANDIDATE_CHOCO: ${{ inputs.chocolatey }}
