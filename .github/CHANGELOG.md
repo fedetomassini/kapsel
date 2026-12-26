@@ -3,6 +3,20 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.12 - 2026-12-26
+
+### Activity
+
+- Review all Kapsel logs for deletion in Settings → Activity, or keep the 30-day filter.
+  View the search cache size and clear it without changing the current search.
+- Name new logs with the `kapsel-` prefix, timestamp, process ID, provider, operation
+  and package ID. Keep older `rust-` logs eligible for reviewed cleanup.
+
+### Portable updates
+
+- Stage downloads only when applying an update. Remove temporary files and the previous
+  managed files after a confirmed successful restart. Keep recovery files on failure.
+
 ## 1.6.11 - 2026-12-25
 
 ### Interface and catalog

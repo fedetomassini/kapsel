@@ -105,6 +105,20 @@ impl PackageCommand {
     pub fn display(&self) -> String {
         format!("{} {}", self.provider.name(), self.arguments.join(" "))
     }
+    pub(crate) fn log_stem(&self, timestamp: u128) -> String {
+        // Both constructors validate the package identifier as ASCII.
+        let id = &self.arguments[match self.provider {
+            Provider::Winget => 2,
+            Provider::Chocolatey => 1,
+        }];
+        format!(
+            "kapsel-{timestamp}-{}-{}-{}-{}",
+            std::process::id(),
+            self.provider.name(),
+            self.arguments[0],
+            &id[..id.len().min(64)]
+        )
+    }
     pub fn upgrade_to(provider: Provider, id: &str, version: &str) -> Result<Self, String> {
         if !crate::inventory::version_argument(version) {
             return Err("The reported target version cannot be safely selected.".into());
@@ -218,13 +232,11 @@ pub fn execute(
         .ok_or_else(|| format!("{} is not available on PATH.", command.provider.name()))?;
     let root = crate::logs::directory()?;
     std::fs::create_dir_all(&root).map_err(|e| format!("Cannot create log directory: {e}"))?;
-    let stem = format!(
-        "rust-{}-{}",
-        std::process::id(),
+    let stem = command.log_stem(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|e| e.to_string())?
-            .as_nanos()
+            .as_nanos(),
     );
     let stdout = root.join(format!("{stem}.stdout.log"));
     let stderr = root.join(format!("{stem}.stderr.log"));

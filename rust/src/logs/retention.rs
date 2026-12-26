@@ -15,9 +15,16 @@ struct Candidate {
 }
 
 pub struct CleanupPlan {
+    pub scope: Scope,
     root: PathBuf,
     cutoff: SystemTime,
     candidates: Vec<Candidate>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    Old,
+    All,
 }
 
 impl CleanupPlan {
@@ -46,12 +53,43 @@ fn eligible_name(name: &str, cutoff: SystemTime) -> bool {
     let Some(stem) = name
         .strip_suffix(".stdout.log")
         .or_else(|| name.strip_suffix(".stderr.log"))
-        .and_then(|stem| stem.strip_prefix("rust-"))
     else {
         return false;
     };
-    let Some((pid, timestamp)) = stem.split_once('-') else {
-        return false;
+    let (pid, timestamp) = if let Some(legacy) = stem.strip_prefix("rust-") {
+        let Some(pair) = legacy.split_once('-') else {
+            return false;
+        };
+        pair
+    } else {
+        let mut parts = stem.splitn(6, '-');
+        let (
+            Some("kapsel"),
+            Some(timestamp),
+            Some(pid),
+            Some("winget" | "choco"),
+            Some("install" | "upgrade" | "uninstall"),
+            Some(id),
+        ) = (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        )
+        else {
+            return false;
+        };
+        if id.len() > 64
+            || !id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
+        {
+            return false;
+        }
+        (pid, timestamp)
     };
     if pid.is_empty()
         || timestamp.is_empty()
@@ -100,10 +138,18 @@ fn check_directory(root: &Path) -> Result<(), String> {
 
 /// Inspection only. Never creates a directory, deletes files or traverses subdirectories.
 pub fn plan_cleanup(root: &Path, now: SystemTime) -> Result<CleanupPlan, String> {
-    let cutoff = now
-        .checked_sub(Duration::from_secs(RETENTION_DAYS * 24 * 60 * 60))
-        .ok_or("Cannot determine log retention cutoff.")?;
+    review(root, now, Scope::Old)
+}
+
+pub fn review(root: &Path, now: SystemTime, scope: Scope) -> Result<CleanupPlan, String> {
+    let cutoff = if scope == Scope::All {
+        now
+    } else {
+        now.checked_sub(Duration::from_secs(RETENTION_DAYS * 24 * 60 * 60))
+            .ok_or("Cannot determine log retention cutoff.")?
+    };
     let mut plan = CleanupPlan {
+        scope,
         root: root.to_owned(),
         cutoff,
         candidates: Vec::new(),
@@ -235,8 +281,20 @@ mod tests {
     fn names_reject_unrelated_paths_and_recent_timestamps() {
         let cutoff = SystemTime::UNIX_EPOCH + Duration::from_secs(10);
         assert!(eligible_name("rust-123-100.stdout.log", cutoff));
+        use crate::packages::{Action, PackageCommand, Provider};
+        for provider in [Provider::Winget, Provider::Chocolatey] {
+            for action in [Action::Install, Action::Upgrade, Action::Uninstall] {
+                let command = PackageCommand::new(provider, action, "Example.App-x64").unwrap();
+                let stem = command.log_stem(100);
+                assert!(stem.starts_with("kapsel-100-") && stem.ends_with("-Example.App-x64"));
+                assert!(eligible_name(&format!("{stem}.stderr.log"), cutoff));
+            }
+        }
         for name in [
             "other.log",
+            "kapsel-100-1-other-install-app.stdout.log",
+            "kapsel-100-1-winget-install-../file.stderr.log",
+            "kapsel-100-1-choco-install-.stderr.log",
             "../rust-1-1.stdout.log",
             "rust--1.stdout.log",
             "rust-1-foo.stderr.log",
@@ -312,6 +370,15 @@ mod tests {
         let nested = root.join("rust-1-99.stdout.log");
         fs::create_dir(&nested).unwrap();
         fs::write(nested.join("rust-1-4.stdout.log"), b"untouched").unwrap();
+        let all = review(
+            &root,
+            SystemTime::now() + Duration::from_secs(1),
+            Scope::All,
+        )
+        .unwrap();
+        assert_eq!(all.count(), 3);
+        assert_eq!(all.bytes(), 12);
+        assert!(recent.exists());
         let plan = plan_cleanup(&root, now).unwrap();
         assert_eq!(plan.count(), 2);
         assert_eq!(plan.bytes(), 6);

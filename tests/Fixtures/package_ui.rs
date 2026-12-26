@@ -1237,7 +1237,10 @@ fn main() {
                 .as_nanos()
         ));
         std::fs::create_dir(&root).unwrap();
-        for name in ["rust-1-1.stdout.log", "rust-1-2.stderr.log"] {
+        for name in [
+            "rust-1-1.stdout.log",
+            "kapsel-2-1-winget-install-Example.App.stderr.log",
+        ] {
             let path = root.join(name);
             std::fs::write(&path, b"old fixture").unwrap();
             std::fs::File::options()
@@ -1401,12 +1404,19 @@ fn main() {
                     }
                     if step == 2 {
                         assert!(root.join("rust-1-1.stdout.log").exists());
-                        assert!(root.join("rust-1-2.stderr.log").exists());
+                        assert!(
+                            root.join("kapsel-2-1-winget-install-Example.App.stderr.log")
+                                .exists()
+                        );
                     }
                     wait_for_frame(test_window, cx).await;
                 }
                 assert!(!root.join("rust-1-1.stdout.log").exists());
-                assert!(!root.join("rust-1-2.stderr.log").exists());
+                assert!(
+                    !root
+                        .join("kapsel-2-1-winget-install-Example.App.stderr.log")
+                        .exists()
+                );
                 assert_eq!(std::fs::read(root.join("unrelated.log")).unwrap(), b"keep");
                 std::fs::remove_file(root.join("unrelated.log")).unwrap();
                 std::fs::remove_dir(root).unwrap();

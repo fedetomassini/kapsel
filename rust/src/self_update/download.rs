@@ -17,7 +17,7 @@ pub(super) const ITEMS: [&str; 6] = [
 
 #[derive(Clone, Debug)]
 pub struct PreparedUpdate {
-    pub(super) stage: PathBuf,
+    pub(super) archive: std::sync::Arc<Vec<u8>>,
     pub release: Release,
 }
 
@@ -31,17 +31,24 @@ pub(super) struct Plan {
 
 pub fn download(release: Release) -> Result<PreparedUpdate, String> {
     release.validate(env!("CARGO_PKG_VERSION"))?;
-    let root = install::portable_target()?;
+    install::portable_target()?;
     let (status, bytes) = network::get(&release.asset_url, MAX_ZIP)?;
     if status != 200 {
         return Err(format!("Portable download failed (HTTP {status})."));
     }
     verify_archive(&bytes, &release)?;
-    // Do not create a staging directory until the complete response has passed integrity checks.
+    Ok(PreparedUpdate {
+        archive: std::sync::Arc::new(bytes),
+        release,
+    })
+}
+
+#[cfg(windows)]
+pub(super) fn stage_update(root: &Path, update: &PreparedUpdate) -> Result<PathBuf, String> {
     let stage = root.join(format!(".kapsel-update-{}", new_id()?));
     fs::create_dir(&stage).map_err(|_| "Cannot create private update staging directory.")?;
-    write_new(&stage.join("package.zip"), &bytes)?;
-    let mut plan_release = release.clone();
+    write_new(&stage.join("package.zip"), &update.archive)?;
+    let mut plan_release = update.release.clone();
     plan_release.notes.clear(); // The helper needs artifact identity, not potentially large UI notes.
     let plan = Plan {
         release: plan_release,
@@ -55,7 +62,7 @@ pub fn download(release: Release) -> Result<PreparedUpdate, String> {
         &stage.join("plan.json"),
         &serde_json::to_vec(&plan).map_err(|_| "Cannot encode update plan.")?,
     )?;
-    Ok(PreparedUpdate { stage, release })
+    Ok(stage)
 }
 
 pub(super) fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, String> {

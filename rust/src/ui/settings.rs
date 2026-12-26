@@ -420,6 +420,22 @@ impl CatalogView {
     }
 
     fn activity_settings(&self, cx: &mut Context<Self>) -> gpui::Div {
+        use kapsel::logs::retention::Scope;
+        let bytes = self.applications.cache_bytes();
+        let review = |id, label, scope| {
+            control(id, label, false)
+                .disabled(
+                    self.operation_running
+                        || self.inventory.busy
+                        || self.cleanup.busy
+                        || self.preferences.saving,
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.close_settings(window, cx);
+                    this.activity_open = true;
+                    this.review_logs(scope, cx);
+                }))
+        };
         div()
             .child(row(
                 "Word wrap",
@@ -441,19 +457,33 @@ impl CatalogView {
             ))
             .child(row(
                 "Log cleanup",
-                "Review Kapsel logs older than 30 days. Deletion requires confirmation.",
-                control("review-logs", "Review old logs…", false)
-                    .disabled(
-                        self.operation_running
-                            || self.inventory.busy
-                            || self.cleanup.busy
-                            || self.preferences.saving,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_settings(window, cx);
-                        this.activity_open = true;
-                        this.review_old_logs(cx);
-                    })),
+                "Review logs before deleting them. Old logs are over 30 days old.",
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(review("review-logs", "Review old logs…", Scope::Old))
+                    .child(review("review-all-logs", "Review all…", Scope::All)),
+            ))
+            .child(row(
+                "Search cache",
+                "Stored in memory. Rebuilt on your next search.",
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(if bytes == 0 {
+                        "0 B".to_owned()
+                    } else {
+                        format!("{:.1} KiB", bytes as f64 / 1024.)
+                    })
+                    .child(
+                        control("clear-search-cache", "Clear cache", false)
+                            .disabled(bytes == 0)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.applications.clear_cache();
+                                cx.notify();
+                            })),
+                    ),
             ))
     }
 

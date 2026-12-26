@@ -22,6 +22,7 @@ unsafe extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut std::ffi::c_void;
     fn WaitForSingleObject(handle: *mut std::ffi::c_void, millis: u32) -> u32;
     fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
+    fn SetHandleInformation(handle: *mut std::ffi::c_void, mask: u32, flags: u32) -> i32;
 }
 
 pub fn portable_target() -> Result<PathBuf, String> {
@@ -101,11 +102,12 @@ fn command(executable: &Path) -> Command {
 
 pub fn launch_helper(update: &PreparedUpdate) -> Result<Handoff, String> {
     let root = portable_target()?;
-    if stage_root(&update.stage)? != root {
+    let stage = stage_update(&root, update)?;
+    if stage_root(&stage)? != root {
         return Err("Staging directory is not beside this Kapsel executable.".into());
     }
     let id = new_id()?;
-    let helper = update.stage.join(format!("runner-{id}.exe"));
+    let helper = stage.join(format!("runner-{id}.exe"));
     let source = read_bounded(
         &std::env::current_exe().map_err(|_| "Cannot locate Kapsel.")?,
         MAX_EXPANDED as usize,
@@ -114,7 +116,7 @@ pub fn launch_helper(update: &PreparedUpdate) -> Result<Handoff, String> {
     let log = fs::OpenOptions::new()
         .create_new(true)
         .write(true)
-        .open(update.stage.join(format!("helper-{id}.log")))
+        .open(stage.join(format!("helper-{id}.log")))
         .map_err(|_| "Cannot create update-helper log.")?;
     let mut child = command(&helper)
         .arg("--apply-self-update")
@@ -127,12 +129,8 @@ pub fn launch_helper(update: &PreparedUpdate) -> Result<Handoff, String> {
         .map_err(|_| "Cannot start update helper. Kapsel has not been closed.")?;
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(15) {
-        if update.stage.join(format!("ready-{id}")).is_file() {
-            return Ok(Handoff {
-                stage: update.stage.clone(),
-                id,
-                child,
-            });
+        if stage.join(format!("ready-{id}")).is_file() {
+            return Ok(Handoff { stage, id, child });
         }
         if child
             .try_wait()
@@ -192,7 +190,75 @@ pub fn acknowledge_restart(stage_name: &str, id: &str) -> Result<(), String> {
     if read_bounded(&stage.join(format!("permit-{id}")), 16)? != b"apply" {
         return Err("Restart was not authorized.".into());
     }
-    publish_marker(&stage.join(format!("ack-{id}")), b"started")
+    publish_marker(&stage.join(format!("ack-{id}")), b"started")?;
+    // The old helper must finish committing the transaction and exit before
+    // Windows will release its executable. Cleanup must never block GUI startup.
+    let id = id.to_owned();
+    let _ = thread::Builder::new()
+        .name("update-cleanup".into())
+        .spawn(move || {
+            for _ in 0..100 {
+                thread::sleep(Duration::from_millis(100));
+                if cleanup_completed(&stage, &id) {
+                    break;
+                }
+            }
+        });
+    Ok(())
+}
+
+// Also recognize the completion record written by releases before 1.6.12.
+const LEGACY_SUCCESS: &[u8] =
+    b"Updated and restarted. Previous managed files retained in backup; Data was not modified.";
+
+fn cleanup_completed(stage: &Path, id: &str) -> bool {
+    if stage_root(stage).is_err() || !valid_id(id) {
+        return false;
+    }
+    let Ok(result) = read_bounded(&stage.join("result.txt"), 256) else {
+        return false;
+    };
+    if result != LEGACY_SUCCESS && result != format!("Updated and restarted: {id}").as_bytes() {
+        return false;
+    }
+    let runner = stage.join(format!("runner-{id}.exe"));
+    if regular(&runner, false).is_err() || fs::remove_file(runner).is_err() {
+        return false;
+    }
+    // Windows may still hold the log or scanned files briefly after helper exit.
+    for _ in 0..30 {
+        if stage_root(stage).is_err() || remove_completed_files(stage, id) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    true
+}
+
+fn remove_completed_files(stage: &Path, id: &str) -> bool {
+    // Never recursively delete a directory or follow a junction. Unknown files stay put.
+    let remove = |path: PathBuf| {
+        if regular(&path, false).is_ok() {
+            let _ = fs::remove_file(path);
+        }
+    };
+    for folder in ["backup", "payload"] {
+        let dir = stage.join(format!("{folder}-{id}"));
+        if regular(&dir, true).is_ok() {
+            for name in ITEMS {
+                remove(dir.join(name));
+            }
+            let _ = fs::remove_dir(dir);
+        }
+    }
+    for prefix in ["ready", "permit", "ack"] {
+        remove(stage.join(format!("{prefix}-{id}")));
+    }
+    remove(stage.join(format!("helper-{id}.log")));
+    for name in ["package.zip", "plan.json", "result.txt"] {
+        remove(stage.join(name));
+    }
+    fs::remove_dir(stage).is_ok()
 }
 
 struct Parent(*mut std::ffi::c_void);
@@ -249,6 +315,17 @@ pub fn helper_main(pid: u32, id: &str) -> Result<(), String> {
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or("Invalid stage name.")?;
+    // Redirecting the child's standard streams alone can still pass the helper's
+    // original inheritable log handles to the restarted process on Windows.
+    use std::os::windows::io::AsRawHandle;
+    const HANDLE_FLAG_INHERIT: u32 = 1;
+    for handle in [
+        std::io::stdout().as_raw_handle(),
+        std::io::stderr().as_raw_handle(),
+    ] {
+        // SAFETY: only clear inheritance on this helper's standard handles.
+        unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
+    }
     let restarted = command(&root.join("kapsel.exe"))
         .arg("--update-restart")
         .arg(stage_name)
@@ -263,7 +340,10 @@ pub fn helper_main(pid: u32, id: &str) -> Result<(), String> {
             let started = Instant::now();
             while started.elapsed() < Duration::from_secs(30) {
                 if stage.join(format!("ack-{id}")).is_file() {
-                    write_new(&stage.join("result.txt"), b"Updated and restarted. Previous managed files retained in backup; Data was not modified.")?;
+                    write_new(
+                        &stage.join("result.txt"),
+                        format!("Updated and restarted: {id}").as_bytes(),
+                    )?;
                     return Ok(());
                 }
                 if exited(&mut child)? {
@@ -364,6 +444,27 @@ fn apply_payload(root: &Path, payload: &Path, backup: &Path) -> Result<Transacti
 mod tests {
     use super::*;
     use crate::self_update::tests::{managed_fixture, temporary};
+
+    #[test]
+    fn cleanup_requires_success_and_preserves_unrelated_files() {
+        let root = temporary("cleanup");
+        fs::write(root.join("kapsel.portable"), b"").unwrap();
+        let stage = root.join(".kapsel-update-1-2");
+        let backup = stage.join("backup-3-4");
+        fs::create_dir_all(&backup).unwrap();
+        fs::write(backup.join("kapsel.exe"), b"old").unwrap();
+        fs::write(backup.join("personal.txt"), b"keep").unwrap();
+        fs::write(stage.join("runner-3-4.exe"), b"helper").unwrap();
+        assert!(!cleanup_completed(&stage, "3-4"));
+        fs::write(stage.join("result.txt"), b"Updated and restarted: 5-6").unwrap();
+        assert!(!cleanup_completed(&stage, "3-4"));
+        assert!(backup.join("kapsel.exe").exists());
+        fs::write(stage.join("result.txt"), LEGACY_SUCCESS).unwrap();
+        assert!(cleanup_completed(&stage, "3-4"));
+        assert!(!backup.join("kapsel.exe").exists());
+        assert_eq!(fs::read(backup.join("personal.txt")).unwrap(), b"keep");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn replacement_and_rollback_preserve_data_unrelated_files_and_the_marker() {

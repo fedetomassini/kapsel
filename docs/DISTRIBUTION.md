@@ -150,8 +150,9 @@ The updater uses Windows WinHTTP/TLS and SHA-256, not code-signing or an indepen
 update manifest. GitHub/repository account compromise is outside this trust model. It performs no
 elevation and refuses an elevated session. Replacement/rollback only covers the known application
 files including `THIRD-PARTY-NOTICES.txt`, never portable `Data` or unrelated top-level files.
-Old `licenses/` directories from earlier packages are left intact, not deleted or replaced. Backups/helper logs
-remain in the installation's `.kapsel-update-*` staging directory for manual recovery. All active
+Old `licenses/` directories from earlier packages are left intact. Verified downloads stay in
+memory until apply. The restarted app cleans the current `.kapsel-update-*` directory after
+the helper confirms success and releases its executable. Failed transactions retain recovery files. All active
 package/inventory/maintenance tasks and preference-save errors block apply.
 
 Older builds without the updater, including pre-updater development candidates, need a first manual
