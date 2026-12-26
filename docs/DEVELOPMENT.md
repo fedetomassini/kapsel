@@ -76,7 +76,7 @@ directly for this desktop-only resizing; no new third-party package is introduce
 Application logos live in `assets/apps` with a pinned provenance manifest and license notices.
 Mappings use stable catalog keys without changing the catalog or preferences. The executable embeds
 the SVGs and renders full-color logos offline; unmatched apps use neutral initials. Current coverage
-is 74/255 applications (68 distinct SVGs), including all 19 browsers. Shared product-family artwork is explicit in the manifest.
+is 80/255 applications (71 distinct SVGs), including all 19 browsers. Shared product-family artwork is explicit in the manifest.
 For rendering, the asset source adjusts each SVG viewport to its device-pixel size using the window's
 current DPI. It compensates for GPUI 0.2.2's 2× SVG rasterization before decoding, rather than reducing
 a fixed large bitmap. GPUI caches the resulting resource by artwork and physical size; a DPI change

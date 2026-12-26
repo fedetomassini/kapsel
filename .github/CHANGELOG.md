@@ -3,6 +3,21 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.6.11 - 2026-12-25
+
+### Interface and catalog
+
+- Switch themes with Left/Right in Appearance and see which mode Windows is using in System mode.
+- Keep the last update result visible when changing the startup check preference.
+- Add offline logos for OneDrive, Teams, Node.js LTS and three Python entries.
+- Reuse normalized search fields in catalog and quick search after the first query.
+
+### Maintenance
+
+- Reject duplicate JSON properties before catalog entries or package IDs can be overwritten.
+- Run automated Windows desktop checks in a hidden window and request native redraws.
+  Report the scenario, frame number and window state on timeout.
+
 ## 1.6.10 - 2026-12-25
 
 ### Interface

@@ -64,6 +64,10 @@ Temporary preference fixtures are isolated and must remain byte-for-byte unchang
 
 ## Critical Checks
 
+On Windows, automated `package-ui --check-*` scenarios run with a hidden window.
+The fixture requests native paint events and waits for GPUI frame callbacks.
+Run `package-ui` without a check flag for visible, interactive inspection.
+
 The injected `--check-icons` renderer also decodes every embedded interface SVG and checks for
 visible pixels. Inspect the actual monochrome buttons/sidebar at minimum window size; application
 logos retain their existing device-size/cache regressions. No icon downloads occur during normal builds.

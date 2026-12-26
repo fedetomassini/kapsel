@@ -130,8 +130,9 @@ restoration on or off and opens Favorites. **Activity** controls word wrap and o
 
 **Settings → Appearance** lets you choose Kapsel, Cobalt, OLED, Gruvbox, Linear, Absolutely,
 GitHub, Evernight, Everforest, Catppuccin or Hub. Select **Light** or **Dark** to preview
-the corresponding palettes, or **System** to follow Windows app colors. Select a card to
-apply it immediately. **Restore default** returns to Kapsel in Dark mode. Changes are
+the corresponding palettes, or **System** to follow Windows app colors. The mode label
+shows the current Windows setting. Select a card or use Left/Right in Appearance to
+apply a theme immediately. **Restore default** returns to Kapsel in Dark mode. Changes are
 saved on normal close when preferences are available.
 
 **Settings → Updates** checks Kapsel's own releases,

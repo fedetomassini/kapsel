@@ -3073,11 +3073,12 @@ dependencies = [
 
 [[package]]
 name = "kapsel"
-version = "1.6.10"
+version = "1.6.11"
 dependencies = [
  "gpui",
  "gpui-component",
  "image",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "sha2 0.10.9",

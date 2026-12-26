@@ -30,7 +30,7 @@ use gpui_component::{
     menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
-use kapsel::catalog::{Application, CatalogFilter};
+use kapsel::catalog::{Application, CatalogFilter, SearchCatalog};
 
 use crate::theme::{
     ACCENT, Appearance, BACKGROUND, BORDER, HOVER, MUTED, Mode, SCHEMES, SELECTION, SIDEBAR,
@@ -84,7 +84,7 @@ pub struct CatalogView {
     updates: self_update::Updates,
     inventory: inventory::Inventory,
     inventory_scanner: inventory::Scanner,
-    applications: Vec<Application>,
+    applications: SearchCatalog,
     categories: Vec<(String, usize)>,
     filter: CatalogFilter,
     visible: Vec<usize>,
@@ -151,13 +151,14 @@ impl CatalogView {
                     query: input.read(cx).value().to_string(),
                     ..Default::default()
                 };
-                this.quick_results = filter.matching_indices(&this.applications);
+                this.quick_results = this.applications.matching_indices(&filter);
                 this.quick_row = 0;
                 cx.notify();
             }
         });
         let filter = CatalogFilter::default();
-        let visible = filter.matching_indices(&applications);
+        let applications = SearchCatalog::new(applications);
+        let visible = applications.matching_indices(&filter);
         let selected_key = applications.first().map(|app| app.key.clone());
         let list_focus = cx.focus_handle().tab_stop(true);
         window.focus(&search.focus_handle(cx));
@@ -264,7 +265,7 @@ impl CatalogView {
     }
 
     fn refilter(&mut self, cx: &mut Context<Self>) {
-        let mut visible = self.filter.matching_indices(&self.applications);
+        let mut visible = self.applications.matching_indices(&self.filter);
         if self.inventory.view != inventory::View::All {
             visible.retain(|&index| self.inventory_matches(&self.applications[index]));
         }
