@@ -132,7 +132,7 @@ intermediates stay out. Signing is optional. Download the complete portable ZIP,
 Unperformed clean-Windows/native-runtime checks and unresolved notice exceptions remain documented
 limitations, not approval forms or claims that verification occurred.
 
-Source checkouts still run via `npm start` or `kapsel.cmd`. There is no PATH installer.
+Run source checkouts via `npm start`. There is no PATH installer.
 Signing, if introduced later, does not replace provider safety checks or user confirmation.
 
 ### In-app portable updates

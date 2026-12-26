@@ -21,7 +21,7 @@ Alternatively, from a source checkout with the native compiler toolchain install
 npm start
 ```
 
-`kapsel.cmd` opens the same application. `npm run help` and `npm run version` provide CLI information.
+`npm run help` and `npm run version` provide CLI information.
 See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm dependencies to install.
 
 ## Current Features
@@ -73,11 +73,10 @@ testing requires a deliberate manual confirmation.
 [Security](SECURITY.md) · [Distribution](../docs/DISTRIBUTION.md) · [Changelog](CHANGELOG.md)
 
 The catalog is curated, not a guarantee of third-party software safety.
-Suggest established apps in [Discussions / Ideas](https://github.com/fedetomassini/kapsel/discussions/new?category=ideas).
+Start any public contribution by finding or [opening an issue](https://github.com/fedetomassini/kapsel/issues/new/choose).
+Use the [app suggestion form](https://github.com/fedetomassini/kapsel/issues/new?template=app-suggestion.yml) for new apps.
 Maintainers select candidates for metadata checks and PR review under the
-[catalog policy](../docs/CATALOG.md#new-application-selection). Issues are for bugs, product
-improvements and existing catalog corrections; general usage questions belong in
-[Q&A](https://github.com/fedetomassini/kapsel/discussions/categories/q-a).
+[catalog policy](../docs/CATALOG.md#new-application-selection).
 
 Unsigned production executables can be built locally; see [Distribution](../docs/DISTRIBUTION.md).
 Pushing a version tag builds and publishes the portable ZIP, checksum and changelog. **Settings → Updates**

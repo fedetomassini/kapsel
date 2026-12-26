@@ -59,8 +59,7 @@ See [Testing](TESTING.md) for desktop limitations and simulated-provider checks.
 `assets/branding/original.png` is the approved source. `assets/logo.png` is the transparent mark
 embedded in the app; `assets/kapsel.ico` supplies native Windows icon sizes. Regenerate them only
 when needed with `python scripts/Prepare-Brand.py` (optional Pillow tooling, not an app dependency).
-Keep the original and bundled third-party assets/notices. Shortcuts to the executable use its icon;
-shortcuts to `kapsel.cmd` require selecting the ICO explicitly.
+Keep the original and bundled third-party assets/notices. Shortcuts to the executable use its icon.
 JetBrains Mono is used only if already installed; no font is downloaded automatically.
 Interface icons live in `assets/ui`: a small pinned Lucide SVG selection with its upstream license
 and provenance. `rust/src/brand/icons.rs` supplies typed paths and embedded bytes to the existing

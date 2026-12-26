@@ -8,7 +8,7 @@ then open `kapsel.exe`. Keep `kapsel.portable` beside it for executable-relative
 The portable app does not require a compiler or Node.js. See [Distribution](DISTRIBUTION.md)
 for unsigned-build and compatibility limitations. There is no app installer or PATH-wrapper installer.
 
-From a source checkout, run `npm start` or open `kapsel.cmd`; see [Development](DEVELOPMENT.md)
+From a source checkout, run `npm start`; see [Development](DEVELOPMENT.md)
 for compiler prerequisites.
 
 ## Browse

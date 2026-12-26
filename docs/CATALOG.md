@@ -7,10 +7,8 @@ The app embeds the source at compile time; rebuild after edits.
 
 Kapsel prioritizes widely used, established Windows applications that fill a practical gap in the
 curated catalog. It is not a submission directory, advertising channel or software-safety certification.
-Community suggestions belong in [Discussions / Ideas](https://github.com/fedetomassini/kapsel/discussions/new?category=ideas),
-using its application suggestion form. This keeps proposals separate from accepted work.
-Maintainers select candidates from those discussions; an unsolicited implementation PR or an issue
-used to bypass review may be closed. Public catalog issues are for corrections/removal of existing entries.
+Open an [app suggestion issue](https://github.com/fedetomassini/kapsel/issues/new?template=app-suggestion.yml)
+and wait for maintainer selection before implementing a new entry.
 
 For a selected candidate, maintainers must review:
 
@@ -34,17 +32,17 @@ For a selected candidate, maintainers must review:
 
 ### Suggestion to Catalog
 
-1. A contributor proposes an app in **Ideas**, including official links, independent adoption,
+1. A contributor opens an app suggestion issue, including official links, independent adoption,
    exact published provider IDs/versions, license/privacy details and affiliation.
-2. A maintainer evaluates usefulness and evidence. A discussion is not an accepted backlog item.
+2. A maintainer evaluates usefulness and evidence before selecting the issue for review.
 3. For a selected candidate, a maintainer launches **Catalog candidate review** on `main`, with
-   the discussion number and explicit provider IDs/versions. No text or URLs from the discussion
+   the issue number and explicit provider IDs/versions. No text or URLs from the issue
    are executed or fetched automatically.
 4. Review the JSON artifact, warnings and remaining evidence. A successful job only means metadata
    was collected, not that the application is safe or approved.
-5. Submit a focused PR linked to the discussion. Repository quality checks and human review
-   precede merge. Close the discussion manually with the PR/release outcome; no automatic merge,
-   catalog write or discussion closure is performed by the review workflow.
+5. Submit a focused PR linked to the issue. Repository quality checks and human review
+   precede merge. Record the outcome in the issue. The review workflow cannot merge,
+   write to the catalog or close issues.
 
 The `new-app` label is reserved for maintainer-selected review issues/PRs, not admission or approval.
 Existing entries can also be re-evaluated under these criteria. Removing an entry does not uninstall
@@ -68,13 +66,13 @@ for 14 days in Actions; attach/link the run when recording the maintainer decisi
 This initial workflow does **not** check installer hashes/signatures/antivirus, semantically validate
 installer YAML, prove adoption, or install/uninstall software. Those remain explicit manual review
 items or future separately isolated work. Re-run when the selected package/version changes.
-The recorded discussion URL is a reference, not an immutable approval of the discussion's editable text.
+The report links to the issue for context. Its contents can change after review.
 The workflow becomes available only after merge to the default branch.
 
 ### Issue Controls and Limits
 
-The public catalog issue form only offers corrections/reclassification/removal and asks for an existing
-key, primary-source evidence and affiliation. Blank issues are disabled in the issue chooser.
+Use the correction form for existing entries and the suggestion form for new apps.
+Blank issues are available for contributions outside the forms.
 Forms and required checkboxes are intake guidance, **not access control**: API/direct submissions
 can bypass them, and a public repository cannot restrict just one issue category to selected authors.
 Maintainers must triage bypasses manually; do not auto-trust or execute links/attachments.
