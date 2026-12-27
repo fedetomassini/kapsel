@@ -79,6 +79,8 @@ provider choice and saved appearance carry over without a migration step.
 
 - Move to GPUI and GPUI Platform 0.3.0, GPUI Component 1.1.0 and Rust 1.101.0.
   Use upstream Taffy 0.16.1, remove the local patch and refresh dependency notices.
+- Recognize Windows COM, GDI+ and UI Automation runtime imports during portable
+  packaging. Windows supplies these libraries; the ZIP still contains six files.
 - Update serde_json to 1.0.157 to address RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
   RUSTSEC-2026-0659. Reject Chocolatey's reserved `all` target for every package action.
 - Align the Windows build workflows with the pinned toolchain and route new public
