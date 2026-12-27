@@ -32,6 +32,19 @@ pub(super) struct Inventory {
 }
 
 impl Inventory {
+    fn current_snapshot(&self, provider: Provider) -> Option<&Snapshot> {
+        let state = self.state(provider);
+        // Keep stale rows for display, but never authorize actions from them.
+        if self.busy || state.error.is_some() {
+            return None;
+        }
+        state.snapshot.as_ref().filter(|snapshot| snapshot.fresh())
+    }
+
+    pub(super) fn fresh(&self, provider: Provider) -> bool {
+        self.current_snapshot(provider).is_some()
+    }
+
     pub(super) fn unavailable(&self, provider: Provider) -> bool {
         let state = self.state(provider);
         state.error.is_some()
@@ -44,27 +57,20 @@ impl Inventory {
         provider: Provider,
         id: &str,
     ) -> Option<&kapsel::inventory::Package> {
-        let state = self.state(provider);
-        if self.busy || state.error.is_some() {
-            return None;
-        }
-        let snapshot = state.snapshot.as_ref()?;
-        snapshot
-            .fresh()
-            .then(|| snapshot.installed.packages.get(&id.to_ascii_lowercase()))
-            .flatten()
+        self.current_snapshot(provider)?
+            .installed
+            .packages
+            .get(&id.to_ascii_lowercase())
     }
+
     pub(super) fn candidate(
         &self,
         provider: Provider,
         id: &str,
     ) -> Option<&kapsel::inventory::Package> {
-        let state = self.state(provider);
-        if self.busy || state.error.is_some() {
-            return None;
-        }
-        state.snapshot.as_ref()?.candidate(id)
+        self.current_snapshot(provider)?.candidate(id)
     }
+
     pub(super) fn invalidate(&mut self) {
         for state in &mut self.providers {
             if state.snapshot.is_some() {
@@ -74,12 +80,14 @@ impl Inventory {
             }
         }
     }
+
     fn index(provider: Provider) -> usize {
         match provider {
             Provider::Winget => 0,
             Provider::Chocolatey => 1,
         }
     }
+
     fn state(&self, provider: Provider) -> &ProviderState {
         &self.providers[Self::index(provider)]
     }
@@ -95,19 +103,16 @@ impl CatalogView {
         {
             return;
         }
+        if self.provider != provider {
+            self.batch.checked.clear();
+        }
         self.provider = provider;
         self.refilter(cx);
         self.ensure_inventory(cx);
     }
 
     pub(super) fn ensure_inventory(&mut self, cx: &mut Context<Self>) {
-        let state = self.inventory.state(self.provider);
-        if state.error.is_some()
-            || state
-                .snapshot
-                .as_ref()
-                .is_none_or(|snapshot| !snapshot.fresh())
-        {
+        if !self.inventory.fresh(self.provider) {
             self.refresh_inventory(cx);
         }
     }
@@ -206,10 +211,8 @@ impl CatalogView {
     }
 
     pub(super) fn refresh_inventory(&mut self, cx: &mut Context<Self>) {
-        if self.updates.installing {
-            return;
-        }
-        if self.inventory.busy
+        if self.updates.installing
+            || self.inventory.busy
             || self.operation_running
             || self.pending_operation.is_some()
             || self.cleanup.busy
@@ -240,6 +243,9 @@ impl CatalogView {
                     Err(error) => state.error = Some(error),
                 }
                 this.refilter(cx);
+                if this.batch.active() {
+                    this.advance_batch(cx);
+                }
             });
         })
         .detach();
@@ -253,7 +259,17 @@ impl CatalogView {
                 .snapshot
                 .as_ref()
                 .is_some_and(|snapshot| !snapshot.fresh() || snapshot.updates.is_err());
-        let status = if self.inventory.busy {
+        let status = if self.batch.active() && self.inventory.busy {
+            format!(
+                "Checking {} before continuing the queue…",
+                self.provider.display_name()
+            )
+        } else if self.batch.active() {
+            format!(
+                "{} · Inventory will refresh after this package.",
+                self.provider.display_name()
+            )
+        } else if self.inventory.busy {
             format!(
                 "Checking {}… Cancel stops only this read-only query.",
                 self.provider.display_name()
@@ -308,7 +324,7 @@ impl CatalogView {
                     .tooltip("Check for updates and refresh installed applications. Does not install software.")
                     .disabled(self.inventory.busy || self.operation_running || self.preferences.saving || self.pending_operation.is_some() || self.cleanup.busy || self.cleanup.plan.is_some())
                     .on_click(cx.listener(|this, _, _, cx| this.refresh_inventory(cx))))
-                .when(self.inventory.busy, |view| view.child(control("cancel-inventory", "Cancel check", false)
+                .when(self.inventory.busy && !self.batch.active(), |view| view.child(control("cancel-inventory", "Cancel check", false)
                     .on_click(cx.listener(|this, _, _, _| {
                          this.cancel_inventory();
                     })))))
@@ -320,7 +336,9 @@ impl CatalogView {
     pub(super) fn start_inventory_clock(cx: &mut Context<Self>) {
         cx.spawn(async |this, cx| {
             loop {
-                gpui::Timer::after(Duration::from_secs(30)).await;
+                cx.background_executor()
+                    .timer(Duration::from_secs(30))
+                    .await;
                 if this
                     .update(cx, |this, cx| {
                         if this

@@ -18,12 +18,41 @@ target; `rc.exe` and GPUI's `fxc.exe` must be available (`GPUI_FXC_PATH` can sel
 GNU builds use `windres`.
 Compiler output remains ignored and no command above publishes an artifact.
 
-The executable embeds product name, description, author, versions, original filename, copyright and
-icon. These fields are informational: they do not provide an Authenticode signature or a verified
-publisher. Cargo/npm versions must match; the Windows numeric file version appends a zero revision.
+The Windows version resource uses `Kapsel` for FileDescription, ProductName and InternalName.
+Comments contains the Cargo description, license and repository URL. The executable also embeds
+the author, versions, original filename, copyright and icon. These fields are informational:
+they do not provide an Authenticode signature or a verified publisher. Cargo/npm versions
+must match; the Windows numeric file version appends a zero revision.
 
 SmartScreen may warn about an unknown publisher or block the file; enterprise policy may refuse it.
 Do not recommend disabling Defender, SmartScreen or enterprise protections.
+
+### Signing options
+
+Signing is not configured. If a signing service is added later, it must keep the private key in
+a hardware token or cloud HSM and support signing with a timestamp from a public
+RFC 3161 service. Options that do not require Microsoft services:
+
+- **SignPath Foundation**: free for qualifying open-source projects, with a
+  certificate issued to the Foundation and HSM-backed signing through a GitHub Action. Approval is
+  discretionary and requires a public code-signing policy and per-release approval. The
+  publisher shown is SignPath Foundation.
+- **Certum Open Source Code Signing**: paid individual open-source certificate available in
+  SimplySign cloud HSM or token form. The signer is shown as `Open Source Developer` followed
+  by the holder's name, and the terms restrict commercial distribution; review them before use.
+  Cloud signing may require an interactive mobile confirmation or a supported client tool.
+- **Commercial OV certificates** from Certum, SSL.com (eSigner), DigiCert (KeyLocker), Sectigo or
+  GlobalSign: paid identity-validated certificates with cloud HSM or token options. EV
+  certificates no longer bypass SmartScreen faster than OV certificates.
+- Self-signed certificates, OpenPGP/Sigstore signatures and GitHub artifact attestations do not
+  establish a Windows Authenticode publisher or remove SmartScreen warnings. They may complement
+  SHA-256 verification but are not a substitute for a trusted code-signing certificate.
+
+If signing is adopted, normalize the manifest on the temporary unsigned copy first, then sign the
+executable, timestamp the signature, and package and hash the signed bytes. Publish the signer
+identity and verification steps in the release notes and notices, keep SHA-256 verification in the
+updater, and leave releases unsigned when signing credentials are unavailable. Signing does not
+replace provider safety checks or user confirmation.
 
 ## Portable Distribution Scope
 
@@ -134,6 +163,21 @@ limitations, not approval forms or claims that verification occurred.
 
 Run source checkouts via `npm start`. There is no PATH installer.
 Signing, if introduced later, does not replace provider safety checks or user confirmation.
+
+### VirusTotal review of the final executable
+
+`Verify-PortableRelease.py` prints the SHA-256 of `kapsel.exe` inside the verified ZIP
+and a VirusTotal lookup URL. It performs no upload or network lookup.
+
+After publication, verify the downloaded ZIP and compare the extracted executable's
+SHA-256 with `EXE_SHA256` and `PACKAGE-AUDIT.json`. Look up that hash first. If a scan
+is needed, submit only the matching public executable with maintainer authorization.
+Public submissions may be shared with third parties.
+
+Before linking a completed report in the release discussion, match its SHA-256 again.
+Include the version, scan date (UTC), detection count, engine total and any suspicious
+or incomplete results. Investigate detections before drawing conclusions. A scan is
+a point-in-time observation and cannot guarantee safety or predict SmartScreen behavior.
 
 ### In-app portable updates
 

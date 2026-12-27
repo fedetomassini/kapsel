@@ -95,7 +95,12 @@ pub(super) fn row(title: &'static str, hint: &'static str, action: impl IntoElem
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(title)
+                .child(
+                    div()
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(soft_text())
+                        .child(title),
+                )
                 .child(section_label(hint)),
         )
         .child(action)
@@ -105,6 +110,7 @@ impl CatalogView {
     pub(super) fn main_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let owner = cx.weak_entity();
         Button::new("main-menu")
+            .accessibility_label("Main menu")
             .ghost()
             .compact()
             .icon(UiIcon::Menu)
@@ -192,7 +198,7 @@ impl CatalogView {
         }
         self.updates.confirm = false;
         self.settings_scroll.set_offset(gpui::point(px(0.), px(0.)));
-        window.focus(&self.operation_focus);
+        window.focus(&self.operation_focus, cx);
         cx.notify();
     }
 
@@ -207,6 +213,7 @@ impl CatalogView {
                 .take()
                 .as_ref()
                 .unwrap_or(&self.list_focus),
+            cx,
         );
         cx.notify();
     }
@@ -284,7 +291,7 @@ impl CatalogView {
                             .flex()
                             .items_center()
                             .gap_3()
-                            .child("Theme")
+                            .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child("Theme"))
                             .child(section_label("← / → to switch")),
                     )
                     .child(
@@ -306,6 +313,8 @@ impl CatalogView {
                         let selected = scheme == current.scheme;
                         let swatches = crate::theme::palettes(dark)[scheme].swatches();
                         Button::new(("appearance", scheme))
+                            .accessibility_label(item.name)
+                            .selected(selected)
                             .ghost()
                             .w(px(182.))
                             .h(px(height))
@@ -339,7 +348,14 @@ impl CatalogView {
                                             .items_center()
                                             .justify_between()
                                             .text_size(px(12.))
-                                            .text_color(rgb(TEXT))
+                                            .text_color(if selected {
+                                                rgb(TEXT)
+                                            } else {
+                                                soft_text()
+                                            })
+                                            .when(selected, |line| {
+                                                line.font_weight(gpui::FontWeight::SEMIBOLD)
+                                            })
                                             .child(item.name)
                                             .when(selected, |line| {
                                                 line.child(
@@ -574,6 +590,9 @@ impl CatalogView {
                     ("Navigate list or settings", "↑ / ↓"),
                     ("Switch theme in Appearance", "← / →"),
                     ("First or last catalog row", "Home / End"),
+                    ("Toggle current application", "Space"),
+                    ("Select all visible applications", "Ctrl+A"),
+                    ("Clear checked applications", "Ctrl+Shift+A"),
                     ("Open quick result", "Enter"),
                     ("Confirm package action or cleanup", "Ctrl+Enter"),
                     ("Close or cancel", "Esc"),
@@ -651,14 +670,11 @@ impl CatalogView {
                                     .when(item == Page::About, |row| {
                                         row.mt_auto().border_t_1().border_color(rgb(BORDER)).pt_2()
                                     })
-                                    .when(item != Page::About, |row| row.mb_2())
+                                    .when(item != Page::About, |row| row.mb(px(3.)))
                                     .child(
-                                        control(label, label, item == page)
+                                        navigation_control(label, label, icon, item == page)
                                             .when(item != page, |b| b.ghost())
-                                            .w_full()
-                                            .h(px(38.))
-                                            .justify_start()
-                                            .icon(icon)
+                                            .h(px(28.))
                                             .disabled(self.updates.installing)
                                             .on_click(cx.listener(move |this, _, window, cx| {
                                                 this.open_settings(item, window, cx)

@@ -3,6 +3,98 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.7.0 - 2026-12-27
+
+Kapsel 1.7.0 brings sequential installs and updates to the portable Windows app.
+The catalog keeps all 255 applications and their existing keys. Your favorites,
+provider choice and saved appearance carry over without a migration step.
+
+### Install and update several applications
+
+- Check individual rows or use the header checkbox to select all visible applications.
+  Filtering removes hidden selections. Switching between WinGet and Chocolatey clears the selection.
+- Choose Install or Update to see the provider, package names, exact commands and update
+  versions before confirming. The review reports how many selections were excluded.
+  Applications sharing a provider ID run once. Uninstall remains a single-app action.
+- Install from the catalog or Favorites. Installed and Updates only offer verified updates
+  for batch processing. Kapsel checks the inventory between packages and skips hidden
+  applications, changed versions and targets it can no longer verify.
+- Refresh inventory before starting a batch. Single installs remain available without
+  a scan. Switching filters never adds a hidden application back to your selection.
+
+### Follow the queue and recover from failures
+
+- Run one package at a time. The progress bar counts resolved items, including skipped
+  and cancelled packages. Expand Queue for individual results and provider exit codes.
+  The active package shows elapsed time; Activity shows its output.
+- Cancel pending items without interrupting the active installer. A required restart or
+  a worker error cancels the remaining queue. Kapsel never restarts Windows automatically.
+- After a provider failure with an exit code, Kapsel checks the inventory before continuing.
+  Retry failed opens a new review for eligible, visible failures on the original provider.
+  Starting another queue replaces the summary. Queues do not resume after closing Kapsel.
+
+### Desktop, keyboard and appearance
+
+- Use bundled Inter for interface text across all themes. Keep the existing text sizes
+  and monospace fonts for technical output.
+- Soften inactive labels and use semibold text for selected rows, active navigation,
+  settings headings and package confirmation titles.
+- Add Lagoon, Orchid, Nord and Solarized to Settings → Appearance. All 15 themes
+  support Light, Dark and System modes, with five rows of three equally sized previews.
+- Use Kapsel as the Windows process description, product name and internal name.
+  Keep the longer description, license and repository URL in the executable's Comments field.
+- Focus the catalog with Ctrl+L. Press Space to toggle the current row, Ctrl+A to select
+  visible rows or Ctrl+Shift+A to clear the selection. Esc dismisses the review and
+  Ctrl+Enter confirms it.
+- Add accessible names to checkboxes, icon buttons, navigation, theme choices and the main
+  menu. Keep compact, left-aligned navigation and the existing light and dark palettes.
+
+### Application logos
+
+- Add 93 embedded SVGs for 100 more catalog entries. Kapsel now displays artwork for
+  180 of 255 applications using 164 distinct files. All browsers and self-hosted tools
+  have artwork. Entries without verified artwork keep their initials.
+- New utility and development logos include 7-Zip, KeePassXC, ShareX, Notepad++,
+  Windows Terminal, Docker Desktop, CMake, DBeaver, GoLand, RustRover and WezTerm.
+- Other additions include Audacity, VLC, Inkscape, Krita, Kdenlive, Plex, Jellyfin,
+  Signal, Thunderbird, Discord Canary, Playnite, Heroic Games Launcher and Prism Launcher.
+- Load logos locally. Verify the original and bundled SHA-256 hashes, include source
+  credits in portable notices and use light backgrounds behind low-contrast dark symbols.
+
+### Portable updater and resource use
+
+- Limit the download to the size reported for the release. Check the six expected ZIP
+  entries and reject oversized audit metadata or a nonempty portable marker before
+  decompressing those entries.
+- Hash the installed executable and update helper in chunks instead of reading each
+  entire file into memory for verification. Keep SHA-256 checks, explicit restart
+  authorization, backup and rollback.
+- Calculate selection counts without building command arguments for each redraw.
+  Retry checks use the failed jobs and look up their visibility in the sorted catalog.
+- Share package validation between single actions and queues. Check both installed and
+  available versions again before an update starts. Refresh and review again if either
+  version changed while the confirmation was open.
+
+### Dependencies and repository
+
+- Move to GPUI and GPUI Platform 0.3.0, GPUI Component 1.1.0 and Rust 1.101.0.
+  Use upstream Taffy 0.16.1, remove the local patch and refresh dependency notices.
+- Update serde_json to 1.0.157 to address RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659. Reject Chocolatey's reserved `all` target for every package action.
+- Align the Windows build workflows with the pinned toolchain and route new public
+  issue forms to triage. Keep vulnerability reports private.
+- Refresh the README screenshot and the guides for multi-selection, queue recovery
+  and appearance settings.
+
+### Download verification
+
+- Compare the portable ZIP with the published `.sha256` file. After extraction,
+  compare `kapsel.exe` with `executable_sha256` in `PACKAGE-AUDIT.json`.
+  The release workflow prints the executable digest and a VirusTotal lookup link.
+  The link alone does not indicate that a scan has run.
+- The portable build remains unsigned. Windows SmartScreen or enterprise policy may
+  display a warning or block execution.
+
 ## 1.6.12 - 2026-12-26
 
 ### Activity

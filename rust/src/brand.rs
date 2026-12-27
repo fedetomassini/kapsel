@@ -86,7 +86,7 @@ impl AssetSource for Branding {
         let Some(bytes) = app_asset(&format!("apps/{file}")) else {
             return Ok(None);
         };
-        // GPUI 0.2.2's full-color asset loader rasterizes SVGs at 2x their viewport.
+        // GPUI's full-color asset loader rasterizes SVGs at 2x their viewport.
         // Set half the desired DEVICE size so its final texture is exactly 1:1, not
         // a 512px texture reduced by a non-mipmapped GPU sampler. Keep the viewBox
         // untouched: resvg still draws the original vector geometry in full color.
@@ -139,10 +139,17 @@ pub fn application_icon(key: &str, name: &str, size: f32, scale: f32) -> Div {
             let file = apps::APPLICATIONS[index].1.strip_prefix("apps/").unwrap();
             // GPUI caches by resource path, sharing equal physical sizes and selecting
             // a new raster when moving the window to a display with different DPI.
-            let tile = crate::theme::light_background() && file.ends_with("dark.svg");
-            let size = if tile { size * 0.8 } else { size };
+            let tile = match (crate::theme::light_background(), file) {
+                (true, name) if name.ends_with("dark.svg") => Some(0x252525),
+                (false, "posh.svg" | "team-viewer.svg" | "autohotkey.svg" | "rustup.svg") => {
+                    Some(0xf5f5f5)
+                }
+                _ => None,
+            };
+            let size = if tile.is_some() { size * 0.8 } else { size };
             let path = format!("apps/{}/{file}", physical_size(size, scale));
-            let frame = frame.when(tile, |frame| frame.rounded_md().bg(gpui::rgb(0x252525)));
+            let frame =
+                frame.when_some(tile, |frame, color| frame.rounded_md().bg(gpui::rgb(color)));
             frame.child(
                 img(SharedString::from(path))
                     .size(px(size))

@@ -30,8 +30,8 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Add/remove favorites from Details or the row action menu; changes are saved on normal close.
 - Floating search with `Ctrl+K`, keyboard navigation, and collapsible application details.
 - Main menu and Settings (`Ctrl+,`) for provider, window, update and Activity preferences.
-- Eleven color themes with light, dark and Windows system modes in Settings → Appearance.
-- Offline logos for 80 applications, including all 19 browsers.
+- Fifteen color themes with light, dark and Windows system modes in Settings → Appearance.
+- Offline logos for 180 applications, including all 19 browsers.
 - Sidebar views for All applications, Installed, Updates and Favorites, with embedded Lucide controls.
 - Install, Update and confirmed Uninstall actions; right-click an application for its action menu.
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
@@ -54,7 +54,10 @@ See [query scope and limitations](../docs/USER_GUIDE.md#installed-applications-a
 
 Open [Activity](../docs/USER_GUIDE.md#activity) from the bottom status bar to inspect the latest operation.
 
-**Not currently available:** multi-app batches, standalone installer downloads and diagnostics export.
+Use the catalog checkboxes to [install or update several apps](../docs/USER_GUIDE.md#batch-operations)
+in sequence. Review commands first, cancel pending items or retry failed packages.
+
+**Not currently available:** standalone installer downloads and diagnostics export.
 
 ## Verify
 

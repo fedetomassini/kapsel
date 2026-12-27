@@ -101,6 +101,28 @@ Review the confirmation, including exact command, agreement flags and elevation 
 Cancel with Escape, or deliberately confirm. The provider downloads files and manages its installer.
 Kapsel does not elevate itself, bypass enterprise controls or automatically retry.
 
+### Batch operations
+
+1. Choose a provider and wait for a fresh inventory. Check individual rows or use the header
+   checkbox to select all visible apps. Clicking a row still opens its details. Changing filters
+   removes hidden selections; changing providers clears the selection.
+   With the list focused (`Ctrl+L`), use `Space` to toggle the current row, `Ctrl+A` to
+   select all visible rows and `Ctrl+Shift+A` to clear the checkboxes.
+2. Choose **Install** or **Update**. Each count includes only eligible, distinct provider IDs.
+   Install is available in the catalog and Favorites. Updates require a verified, unpinned
+   version. Uninstall remains a single-app action.
+3. Review the exact package list and commands. **Start queue** or **Ctrl+Enter** confirms
+   the displayed list; **Esc** cancels the review. Unlisted selections do not run.
+4. **Queue** expands the per-app results. The bar counts resolved items, including skipped
+   and cancelled ones. The running app shows elapsed time. Open **Activity** for its output.
+   Kapsel refreshes inventory between apps. Keep the targets visible: hidden, changed or
+   unverified targets are skipped.
+5. **Cancel pending** leaves the active installer running. A required restart or worker error
+   cancels remaining items. A provider failure with an exit code allows the queue to continue.
+6. Clear any new selection and choose **Retry failed** to review eligible failures again.
+   Restore the original provider, filters and fresh inventory if needed. A new queue replaces
+   the previous summary. Queues are session-only and never resume automatically.
+
 ### Uninstall
 
 After automatic detection (or **Check for updates**), select a detected application and choose
@@ -129,7 +151,8 @@ restoration on or off and opens Favorites. **Activity** controls word wrap and o
 **Keyboard shortcuts** lists commands. **About Kapsel** shows the version, license and project links.
 
 **Settings → Appearance** lets you choose Kapsel, Cobalt, OLED, Gruvbox, Linear, Absolutely,
-GitHub, Evernight, Everforest, Catppuccin or Hub. Select **Light** or **Dark** to preview
+GitHub, Evernight, Everforest, Catppuccin, Hub, Lagoon, Orchid, Nord or Solarized.
+Select **Light** or **Dark** to preview
 the corresponding palettes, or **System** to follow Windows app colors. The mode label
 shows the current Windows setting. Select a card or use Left/Right in Appearance to
 apply a theme immediately. **Restore default** returns to Kapsel in Dark mode. Changes are
@@ -247,5 +270,5 @@ Colored maintenance notices distinguish active work, warnings and failures; **Di
 an inactive notice. It never deletes files or clears a running task.
 No automatic cleanup runs at startup or on a schedule. Deleted logs cannot be restored by Kapsel.
 
-Batches and standalone downloads are not available.
+Standalone installer downloads are unavailable.
 See [Configuration](CONFIGURATION.md) and [Troubleshooting](TROUBLESHOOTING.md).

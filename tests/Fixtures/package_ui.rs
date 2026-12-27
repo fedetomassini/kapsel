@@ -8,10 +8,12 @@ mod ui {
     include!("../../rust/src/ui.rs");
     pub async fn wait_for_inventory(view: &gpui::Entity<CatalogView>, cx: &mut gpui::AsyncApp) {
         for _ in 0..200 {
-            if cx.update(|cx| !view.read(cx).inventory.busy).unwrap() {
+            if cx.update(|cx| !view.read(cx).inventory.busy) {
                 return;
             }
-            gpui::Timer::after(std::time::Duration::from_millis(50)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(50))
+                .await;
         }
         panic!("Injected startup inventory timed out");
     }
@@ -577,7 +579,7 @@ mod ui {
                     let overflow = view.activity.scroll.max_offset();
                     // The asynchronous read can finish after the previous layout.
                     // Require both scroll ranges on a subsequent frame.
-                    if !(f32::from(overflow.width) > 0. && f32::from(overflow.height) > 0.) {
+                    if !(f32::from(overflow.x) > 0. && f32::from(overflow.y) > 0.) {
                         return false;
                     }
                     assert_eq!(view.activity.preview.len(), kapsel::logs::PREVIEW_LIMIT);
@@ -812,7 +814,7 @@ mod ui {
     }
 }
 
-use gpui::{AppContext, Application, TitlebarOptions, WindowOptions, px, size};
+use gpui::{AppContext, TitlebarOptions, WindowOptions, px, size};
 use kapsel::{
     catalog::{BUNDLED_CATALOG, parse_catalog},
     packages::{Outcome, PackageCommand, ProcessResult},
@@ -1054,7 +1056,9 @@ async fn wait_for_frame(window: gpui::WindowHandle<gpui_component::Root>, cx: &m
     })
     .unwrap();
     for tick in 1..=300 {
-        gpui::Timer::after(std::time::Duration::from_millis(10)).await;
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(10))
+            .await;
         if ready.load(Ordering::Acquire) {
             return;
         }
@@ -1083,52 +1087,31 @@ async fn wait_for_frame(window: gpui::WindowHandle<gpui_component::Root>, cx: &m
 fn check_logo_rasterization() {
     use gpui::{AssetSource, ImageAssetLoader, Resource};
 
-    Application::new().with_assets(brand::Branding).run(|cx| {
-        cx.spawn(async |cx| {
-            let paths = brand::Branding.list("").unwrap();
-            let mut checked = 0;
-            for path in paths {
-                let (directory, file) = path.rsplit_once('/').unwrap();
-                if directory == "icons" {
-                    let source = Resource::Embedded(path.clone());
-                    let (load, _) = cx
-                        .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
-                        .unwrap();
-                    let image = load.await.unwrap_or_else(|error| panic!("{path}: {error}"));
-                    assert_eq!((image.size(0).width.0, image.size(0).height.0), (48, 48));
-                    assert!(
-                        image
-                            .as_bytes(0)
-                            .unwrap()
-                            .as_chunks::<4>()
-                            .0
-                            .iter()
-                            .any(|pixel| pixel[3] > 0),
-                        "Empty UI icon: {path}"
-                    );
-                    checked += 1;
-                    continue;
-                }
-                let sizes: &[f32] = if directory == "branding" {
-                    &[24., 34.]
-                } else {
-                    &[28., 32., 48.]
-                };
-                for size in sizes {
-                    for scale in [1_f32, 1.1, 1.25, 1.5, 1.75, 2., 3.] {
-                        let pixels = (size * scale).ceil() as i32;
-                        let path = format!("{directory}/{pixels}/{file}");
-                        let source = Resource::Embedded(path.clone().into());
-                        let (load, _) = cx
-                            .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
-                            .unwrap();
-                        let image = load.await.unwrap_or_else(|error| panic!("{path}: {error}"));
-                        let actual = image.size(0);
-                        assert_eq!(
-                            (actual.width.0, actual.height.0),
-                            (pixels, pixels),
-                            "Wrong device-pixel resolution: {path}"
-                        );
+    async fn load(cx: &gpui::AsyncApp, source: &Resource) -> std::sync::Arc<gpui::RenderImage> {
+        let started = std::time::Instant::now();
+        loop {
+            if let Some(result) = cx.update(|cx| cx.fetch_asset::<ImageAssetLoader>(source)) {
+                return result.unwrap();
+            }
+            assert!(started.elapsed().as_secs() < 10, "Asset load timed out");
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1))
+                .await;
+        }
+    }
+
+    gpui_platform::application()
+        .with_assets(brand::Branding)
+        .run(|cx| {
+            cx.spawn(async |cx| {
+                let paths = brand::Branding.list("").unwrap();
+                let mut checked = 0;
+                for path in paths {
+                    let (directory, file) = path.rsplit_once('/').unwrap();
+                    if directory == "icons" {
+                        let source = Resource::Embedded(path.clone());
+                        let image = load(cx, &source).await;
+                        assert_eq!((image.size(0).width.0, image.size(0).height.0), (48, 48));
                         assert!(
                             image
                                 .as_bytes(0)
@@ -1137,30 +1120,60 @@ fn check_logo_rasterization() {
                                 .0
                                 .iter()
                                 .any(|pixel| pixel[3] > 0),
-                            "Empty raster: {path}"
+                            "Empty UI icon: {path}"
                         );
-                        if directory == "branding" {
-                            let pixels = image.as_bytes(0).unwrap().as_chunks::<4>().0;
-                            assert!(
-                                pixels.iter().all(|p| p[..3] == [255; 3]),
-                                "Darkened white logo edges: {path}"
-                            );
-                            assert!(pixels.iter().any(|p| p[3] > 0 && p[3] < 255));
-                        }
-                        let (cached, first) = cx
-                            .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
-                            .unwrap();
-                        assert!(!first, "Raster cache miss: {path}");
-                        assert!(std::sync::Arc::ptr_eq(&image, &cached.await.unwrap()));
                         checked += 1;
+                        continue;
+                    }
+                    let sizes: &[f32] = if directory == "branding" {
+                        &[24., 34.]
+                    } else {
+                        &[28., 32., 48.]
+                    };
+                    for size in sizes {
+                        for scale in [1_f32, 1.1, 1.25, 1.5, 1.75, 2., 3.] {
+                            let pixels = (size * scale).ceil() as i32;
+                            let path = format!("{directory}/{pixels}/{file}");
+                            let source = Resource::Embedded(path.clone().into());
+                            let image = load(cx, &source).await;
+                            let actual = image.size(0);
+                            assert_eq!(
+                                (actual.width.0, actual.height.0),
+                                (pixels, pixels),
+                                "Wrong device-pixel resolution: {path}"
+                            );
+                            assert!(
+                                image
+                                    .as_bytes(0)
+                                    .unwrap()
+                                    .as_chunks::<4>()
+                                    .0
+                                    .iter()
+                                    .any(|pixel| pixel[3] > 0),
+                                "Empty raster: {path}"
+                            );
+                            if directory == "branding" {
+                                let pixels = image.as_bytes(0).unwrap().as_chunks::<4>().0;
+                                assert!(
+                                    pixels.iter().all(|p| p[..3] == [255; 3]),
+                                    "Darkened white logo edges: {path}"
+                                );
+                                assert!(pixels.iter().any(|p| p[3] > 0 && p[3] < 255));
+                            }
+                            let cached = cx
+                                .update(|cx| cx.fetch_asset::<ImageAssetLoader>(&source))
+                                .unwrap_or_else(|| panic!("Raster cache miss: {path}"))
+                                .unwrap();
+                            assert!(std::sync::Arc::ptr_eq(&image, &cached));
+                            checked += 1;
+                        }
                     }
                 }
-            }
-            println!("LOGO_RASTER_CHECKS_PASSED: {checked} size/DPI cases");
-            cx.update(|cx| cx.quit()).unwrap();
-        })
-        .detach();
-    });
+                println!("LOGO_RASTER_CHECKS_PASSED: {checked} size/DPI cases");
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
 }
 
 fn main() {
@@ -1258,294 +1271,318 @@ fn main() {
     } else {
         None
     };
-    let application = Application::new().with_assets(brand::Branding);
+    let application = gpui_platform::application().with_assets(brand::Branding);
     application.run(move |cx| {
         gpui_component::init(cx);
         theme::init(cx);
         ui::bind_keys(cx);
-        cx.on_window_closed(|cx| {
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
         })
         .detach();
-        let mut test_view = None;
+        let view_slot = std::rc::Rc::new(std::cell::OnceCell::new());
+        let slot = view_slot.clone();
+        let initial_favorites = favorites_path.clone();
+        let log_root = cleanup_root.clone();
         let automated = cfg!(windows) && std::env::args().any(|arg| arg.starts_with("--check-"));
-        let test_window = cx
-            .open_window(
-                WindowOptions {
-                    focus: !automated,
-                    show: !automated,
-                    window_min_size: Some(size(
-                        px(kapsel::preferences::MIN_WIDTH as f32),
-                        px(kapsel::preferences::MIN_HEIGHT as f32),
-                    )),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Kapsel".into()),
-                        appears_transparent: true,
-                        ..Default::default()
-                    }),
+        let test_window = cx.open_window(
+            WindowOptions {
+                focus: !automated,
+                show: !automated,
+                window_min_size: Some(size(
+                    px(kapsel::preferences::MIN_WIDTH as f32),
+                    px(kapsel::preferences::MIN_HEIGHT as f32),
+                )),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Kapsel".into()),
+                    appears_transparent: true,
                     ..Default::default()
-                },
-                |window, cx| {
-                    let view = cx.new(|cx| {
-                        ui::CatalogView::new(
-                            parse_catalog(BUNDLED_CATALOG).unwrap(),
-                            favorites_path
-                                .as_ref()
-                                .map(|path| kapsel::preferences::load(path).map(Some))
-                                .unwrap_or(Ok(None)),
-                            cleanup_root
-                                .clone()
-                                .or_else(|| {
-                                    std::env::var_os("KAPSEL_DATA_DIRECTORY")
-                                        .map(std::path::PathBuf::from)
+                }),
+                ..Default::default()
+            },
+            move |window, cx| {
+                let view = cx.new(|cx| {
+                    ui::CatalogView::new(
+                        parse_catalog(BUNDLED_CATALOG).unwrap(),
+                        initial_favorites
+                            .as_ref()
+                            .map(|path| kapsel::preferences::load(path).map(Some))
+                            .unwrap_or(Ok(None)),
+                        log_root
+                            .clone()
+                            .or_else(|| {
+                                std::env::var_os("KAPSEL_DATA_DIRECTORY")
+                                    .map(std::path::PathBuf::from)
+                            })
+                            .ok_or("Fixture requires an isolated log directory.".into()),
+                        ui::Runners {
+                            packages: simulate,
+                            inventory: simulate_inventory,
+                            self_update: std::env::args()
+                                .any(|arg| {
+                                    arg == "--check-self-update"
+                                        || arg.starts_with("--self-update-scenario=")
                                 })
-                                .ok_or("Fixture requires an isolated log directory.".into()),
-                            ui::Runners {
-                                packages: simulate,
-                                inventory: simulate_inventory,
-                                self_update: std::env::args()
-                                    .any(|arg| {
-                                        arg == "--check-self-update"
-                                            || arg.starts_with("--self-update-scenario=")
+                                .then_some(simulate_self_update),
+                        },
+                        window,
+                        cx,
+                    )
+                });
+                let weak = view.downgrade();
+                assert!(slot.set(view.clone()).is_ok());
+                window.on_window_should_close(cx, move |_, cx| {
+                    weak.update(cx, |view, cx| view.allow_close(cx))
+                        .unwrap_or(true)
+                });
+                let root = cx.new(|cx| gpui_component::Root::new(view, window, cx));
+                window.on_next_frame(|_, _| {
+                    if let Some(path) = std::env::var_os("KAPSEL_DATA_DIRECTORY") {
+                        std::fs::write(std::path::PathBuf::from(path).join("ui-ready"), b"ready")
+                            .unwrap();
+                    }
+                });
+                root
+            },
+        );
+        cx.spawn(async move |cx| {
+            let test_window = test_window.await.unwrap();
+            let test_view = view_slot.get().cloned();
+            cx.update(move |cx| {
+                if let Some(path) = favorites_path {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
+                        wait_for_frame(test_window, cx).await;
+                        ui::wait_for_inventory(&view, cx).await;
+                        cx.update(|cx| ui::check_favorites(&view, cx));
+                        let restarted = kapsel::preferences::load(&path).unwrap();
+                        assert!(restarted.favorites.contains("firefox"));
+                        assert!(restarted.favorites.contains("unknown.key"));
+                        let saved: serde_json::Value =
+                            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+                        assert_eq!(saved["Extra"]["keep"], true);
+                        println!("FAVORITES_CHECKS_PASSED");
+                        cx.update(|cx| cx.quit());
+                    })
+                    .detach();
+                } else if std::env::args().any(|arg| arg == "--check-inventory") {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
+                        wait_for_frame(test_window, cx).await;
+                        ui::wait_for_inventory(&view, cx).await;
+                        for step in 0..13 {
+                            let started = std::time::Instant::now();
+                            loop {
+                                let ready = cx
+                                    .update_window(test_window.into(), |_, window, cx| {
+                                        ui::inventory_check_step(&view, step, window, cx)
                                     })
-                                    .then_some(simulate_self_update),
-                            },
-                            window,
-                            cx,
-                        )
-                    });
-                    let weak = view.downgrade();
-                    test_view = Some(view.clone());
-                    window.on_window_should_close(cx, move |_, cx| {
-                        weak.update(cx, |view, cx| view.allow_close(cx))
-                            .unwrap_or(true)
-                    });
-                    let root = cx.new(|cx| gpui_component::Root::new(view, window, cx));
-                    window.on_next_frame(|_, _| {
-                        if let Some(path) = std::env::var_os("KAPSEL_DATA_DIRECTORY") {
-                            std::fs::write(
-                                std::path::PathBuf::from(path).join("ui-ready"),
-                                b"ready",
-                            )
-                            .unwrap();
+                                    .unwrap();
+                                if ready {
+                                    break;
+                                }
+                                assert!(
+                                    started.elapsed().as_secs() < 10,
+                                    "Inventory step {step} timed out"
+                                );
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(50))
+                                    .await;
+                            }
+                            wait_for_frame(test_window, cx).await;
                         }
-                    });
-                    root
-                },
-            )
-            .unwrap();
-        if let Some(path) = favorites_path {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                cx.update(|cx| ui::check_favorites(&view, cx)).unwrap();
-                let restarted = kapsel::preferences::load(&path).unwrap();
-                assert!(restarted.favorites.contains("firefox"));
-                assert!(restarted.favorites.contains("unknown.key"));
-                let saved: serde_json::Value =
-                    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-                assert_eq!(saved["Extra"]["keep"], true);
-                println!("FAVORITES_CHECKS_PASSED");
-                cx.update(|cx| cx.quit()).unwrap();
-            })
-            .detach();
-        } else if std::env::args().any(|arg| arg == "--check-inventory") {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                for step in 0..13 {
-                    let started = std::time::Instant::now();
-                    loop {
-                        let ready = cx
-                            .update_window(test_window.into(), |_, window, cx| {
-                                ui::inventory_check_step(&view, step, window, cx)
-                            })
-                            .unwrap();
-                        if ready {
-                            break;
+                        println!("INVENTORY_CHECKS_PASSED");
+                        cx.update(|cx| cx.quit());
+                    })
+                    .detach();
+                } else if let Some(root) = cleanup_root.clone() {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
+                        wait_for_frame(test_window, cx).await;
+                        ui::wait_for_inventory(&view, cx).await;
+                        for step in 0..7 {
+                            let started = std::time::Instant::now();
+                            loop {
+                                let ready = cx
+                                    .update_window(test_window.into(), |_, window, cx| {
+                                        ui::retention_check_step(&view, step, window, cx)
+                                    })
+                                    .unwrap();
+                                if ready {
+                                    break;
+                                }
+                                assert!(
+                                    started.elapsed().as_secs() < 10,
+                                    "Cleanup check timed out at step {step}"
+                                );
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(50))
+                                    .await;
+                            }
+                            if step == 2 {
+                                assert!(root.join("rust-1-1.stdout.log").exists());
+                                assert!(
+                                    root.join("kapsel-2-1-winget-install-Example.App.stderr.log")
+                                        .exists()
+                                );
+                            }
+                            wait_for_frame(test_window, cx).await;
                         }
+                        assert!(!root.join("rust-1-1.stdout.log").exists());
                         assert!(
-                            started.elapsed().as_secs() < 10,
-                            "Inventory step {step} timed out"
-                        );
-                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
-                    }
-                    wait_for_frame(test_window, cx).await;
-                }
-                println!("INVENTORY_CHECKS_PASSED");
-                cx.update(|cx| cx.quit()).unwrap();
-            })
-            .detach();
-        } else if let Some(root) = cleanup_root.clone() {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                for step in 0..7 {
-                    let started = std::time::Instant::now();
-                    loop {
-                        let ready = cx
-                            .update_window(test_window.into(), |_, window, cx| {
-                                ui::retention_check_step(&view, step, window, cx)
-                            })
-                            .unwrap();
-                        if ready {
-                            break;
-                        }
-                        assert!(
-                            started.elapsed().as_secs() < 10,
-                            "Cleanup check timed out at step {step}"
-                        );
-                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
-                    }
-                    if step == 2 {
-                        assert!(root.join("rust-1-1.stdout.log").exists());
-                        assert!(
-                            root.join("kapsel-2-1-winget-install-Example.App.stderr.log")
+                            !root
+                                .join("kapsel-2-1-winget-install-Example.App.stderr.log")
                                 .exists()
                         );
-                    }
-                    wait_for_frame(test_window, cx).await;
-                }
-                assert!(!root.join("rust-1-1.stdout.log").exists());
-                assert!(
-                    !root
-                        .join("kapsel-2-1-winget-install-Example.App.stderr.log")
-                        .exists()
-                );
-                assert_eq!(std::fs::read(root.join("unrelated.log")).unwrap(), b"keep");
-                std::fs::remove_file(root.join("unrelated.log")).unwrap();
-                std::fs::remove_dir(root).unwrap();
-                println!("LOG_RETENTION_CHECKS_PASSED");
-                cx.update(|cx| cx.quit()).unwrap();
-            })
-            .detach();
-        } else if std::env::args().any(|arg| arg == "--check-shortcuts") {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                let steps = [
-                    ("ctrl-f", false, "", "", false),
-                    ("text:7zip", false, "7zip", "", false),
-                    ("ctrl-k", true, "7zip", "", true),
-                    ("text:firefox", true, "7zip", "firefox", true),
-                    ("ctrl-f", true, "7zip", "firefox", true),
-                    ("ctrl-l", true, "7zip", "firefox", true),
-                    ("ctrl-k", false, "7zip", "firefox", false),
-                    ("ctrl-f", false, "7zip", "firefox", false),
-                    ("ctrl-k", true, "7zip", "", true),
-                    ("escape", false, "7zip", "", false),
-                ];
-                for (keys, open, workspace, quick, focus_quick) in steps {
-                    gpui::Timer::after(std::time::Duration::from_millis(150)).await;
-                    let keys: Vec<String> = keys.strip_prefix("text:").map_or_else(
-                        || vec![keys.into()],
-                        |text| text.chars().map(|c| c.to_string()).collect(),
-                    );
-                    for key in keys {
+                        assert_eq!(std::fs::read(root.join("unrelated.log")).unwrap(), b"keep");
+                        std::fs::remove_file(root.join("unrelated.log")).unwrap();
+                        std::fs::remove_dir(root).unwrap();
+                        println!("LOG_RETENTION_CHECKS_PASSED");
+                        cx.update(|cx| cx.quit());
+                    })
+                    .detach();
+                } else if std::env::args().any(|arg| arg == "--check-shortcuts") {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
+                        wait_for_frame(test_window, cx).await;
+                        ui::wait_for_inventory(&view, cx).await;
+                        let steps = [
+                            ("ctrl-f", false, "", "", false),
+                            ("text:7zip", false, "7zip", "", false),
+                            ("ctrl-k", true, "7zip", "", true),
+                            ("text:firefox", true, "7zip", "firefox", true),
+                            ("ctrl-f", true, "7zip", "firefox", true),
+                            ("ctrl-l", true, "7zip", "firefox", true),
+                            ("ctrl-k", false, "7zip", "firefox", false),
+                            ("ctrl-f", false, "7zip", "firefox", false),
+                            ("ctrl-k", true, "7zip", "", true),
+                            ("escape", false, "7zip", "", false),
+                        ];
+                        for (keys, open, workspace, quick, focus_quick) in steps {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(150))
+                                .await;
+                            let keys: Vec<&'static str> = keys.strip_prefix("text:").map_or_else(
+                                || vec![keys],
+                                |text| {
+                                    text.char_indices()
+                                        .map(|(i, c)| &text[i..i + c.len_utf8()])
+                                        .collect()
+                                },
+                            );
+                            for key in keys {
+                                cx.update_window(test_window.into(), |_, window, cx| {
+                                    window.dispatch_keystroke(
+                                        gpui::Keystroke::parse(key).unwrap(),
+                                        cx,
+                                    );
+                                })
+                                .unwrap();
+                                wait_for_frame(test_window, cx).await;
+                            }
+                            cx.update_window(test_window.into(), |_, window, cx| {
+                                if let Err(error) = ui::verify_search(
+                                    &view,
+                                    window,
+                                    cx,
+                                    open,
+                                    workspace,
+                                    quick,
+                                    focus_quick,
+                                ) {
+                                    eprintln!("{error}");
+                                    std::process::exit(1);
+                                }
+                            })
+                            .unwrap();
+                        }
+                        println!("SHORTCUT_CHECKS_PASSED");
+                        cx.update(|cx| cx.quit());
+                    })
+                    .detach();
+                } else if std::env::args().any(|arg| arg.starts_with("--self-update-scenario=")) {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
+                        wait_for_frame(test_window, cx).await;
+                        ui::wait_for_inventory(&view, cx).await;
                         cx.update_window(test_window.into(), |_, window, cx| {
-                            window.dispatch_keystroke(gpui::Keystroke::parse(&key).unwrap(), cx);
+                            ui::show_self_update(&view, window, cx)
                         })
                         .unwrap();
-                        wait_for_frame(test_window, cx).await;
-                    }
-                    cx.update_window(test_window.into(), |_, window, cx| {
-                        if let Err(error) = ui::verify_search(
-                            &view,
-                            window,
-                            cx,
-                            open,
-                            workspace,
-                            quick,
-                            focus_quick,
-                        ) {
-                            eprintln!("{error}");
-                            std::process::exit(1);
-                        }
                     })
-                    .unwrap();
-                }
-                println!("SHORTCUT_CHECKS_PASSED");
-                cx.update(|cx| cx.quit()).unwrap();
-            })
-            .detach();
-        } else if std::env::args().any(|arg| arg.starts_with("--self-update-scenario=")) {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                cx.update_window(test_window.into(), |_, window, cx| {
-                    ui::show_self_update(&view, window, cx)
-                })
-                .unwrap();
-            })
-            .detach();
-        } else if std::env::args().any(|arg| arg == "--check-self-update") {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                for step in 0..8 {
-                    let started = std::time::Instant::now();
-                    loop {
-                        let ready = cx
-                            .update_window(test_window.into(), |_, window, cx| {
-                                ui::self_update_check_step(&view, step, window, cx)
-                            })
-                            .unwrap();
-                        if ready {
-                            break;
-                        }
-                        assert!(
-                            started.elapsed().as_secs() < 10,
-                            "Self-update UI step {step} timed out"
-                        );
-                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
-                    }
-                    wait_for_frame(test_window, cx).await;
-                }
-                println!("SELF_UPDATE_UI_CHECKS_PASSED");
-                cx.update(|cx| cx.quit()).unwrap();
-            })
-            .detach();
-        } else if std::env::args().any(|arg| arg == "--check-logs") {
-            let view = test_view.unwrap();
-            cx.spawn(async move |cx| {
-                wait_for_frame(test_window, cx).await;
-                ui::wait_for_inventory(&view, cx).await;
-                for step in 0..31 {
-                    let started = std::time::Instant::now();
-                    loop {
-                        let ready = cx
-                            .update_window(test_window.into(), |_, window, cx| {
-                                ui::log_check_step(&view, step, window, cx)
-                            })
-                            .unwrap();
-                        if ready {
-                            break;
-                        }
-                        if started.elapsed().as_secs() >= 10 {
-                            eprintln!("Log preview check timed out at step {step}");
-                            std::process::exit(1);
-                        }
+                    .detach();
+                } else if std::env::args().any(|arg| arg == "--check-self-update") {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
                         wait_for_frame(test_window, cx).await;
-                        gpui::Timer::after(std::time::Duration::from_millis(50)).await;
-                    }
-                    wait_for_frame(test_window, cx).await;
-                    gpui::Timer::after(std::time::Duration::from_millis(100)).await;
+                        ui::wait_for_inventory(&view, cx).await;
+                        for step in 0..8 {
+                            let started = std::time::Instant::now();
+                            loop {
+                                let ready = cx
+                                    .update_window(test_window.into(), |_, window, cx| {
+                                        ui::self_update_check_step(&view, step, window, cx)
+                                    })
+                                    .unwrap();
+                                if ready {
+                                    break;
+                                }
+                                assert!(
+                                    started.elapsed().as_secs() < 10,
+                                    "Self-update UI step {step} timed out"
+                                );
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(50))
+                                    .await;
+                            }
+                            wait_for_frame(test_window, cx).await;
+                        }
+                        println!("SELF_UPDATE_UI_CHECKS_PASSED");
+                        cx.update(|cx| cx.quit());
+                    })
+                    .detach();
+                } else if std::env::args().any(|arg| arg == "--check-logs") {
+                    let view = test_view.unwrap();
+                    cx.spawn(async move |cx| {
+                        wait_for_frame(test_window, cx).await;
+                        ui::wait_for_inventory(&view, cx).await;
+                        for step in 0..31 {
+                            let started = std::time::Instant::now();
+                            loop {
+                                let ready = cx
+                                    .update_window(test_window.into(), |_, window, cx| {
+                                        ui::log_check_step(&view, step, window, cx)
+                                    })
+                                    .unwrap();
+                                if ready {
+                                    break;
+                                }
+                                if started.elapsed().as_secs() >= 10 {
+                                    eprintln!("Log preview check timed out at step {step}");
+                                    std::process::exit(1);
+                                }
+                                wait_for_frame(test_window, cx).await;
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(50))
+                                    .await;
+                            }
+                            wait_for_frame(test_window, cx).await;
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(100))
+                                .await;
+                        }
+                        println!("LOG_PREVIEW_CHECKS_PASSED");
+                        cx.update(|cx| cx.quit());
+                    })
+                    .detach();
                 }
-                println!("LOG_PREVIEW_CHECKS_PASSED");
-                cx.update(|cx| cx.quit()).unwrap();
-            })
-            .detach();
-        }
-        if !automated {
-            cx.activate(true);
-        }
+                if !automated {
+                    cx.activate(true);
+                }
+            });
+        })
+        .detach();
     });
 }

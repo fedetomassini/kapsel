@@ -287,7 +287,7 @@ pub fn helper_main(pid: u32, id: &str) -> Result<(), String> {
     plan.release.validate(env!("CARGO_PKG_VERSION"))?;
     if plan.parent_pid != pid
         || !valid_hash(&plan.original_sha256)
-        || hash(&read_bounded(&helper, MAX_EXPANDED as usize)?) != plan.original_sha256
+        || executable_hash(&helper)? != plan.original_sha256
     {
         return Err("Helper does not match the original application/plan.".into());
     }
@@ -299,11 +299,7 @@ pub fn helper_main(pid: u32, id: &str) -> Result<(), String> {
     if read_bounded(&stage.join(format!("permit-{id}")), 16)? != b"apply" {
         return Err("No saved-close authorization; nothing was installed.".into());
     }
-    if hash(&read_bounded(
-        &root.join("kapsel.exe"),
-        MAX_EXPANDED as usize,
-    )?) != plan.original_sha256
-    {
+    if executable_hash(&root.join("kapsel.exe"))? != plan.original_sha256 {
         return Err(
             "Application changed since download; refusing to overwrite another installation."
                 .into(),

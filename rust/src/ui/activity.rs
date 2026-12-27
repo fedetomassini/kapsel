@@ -251,7 +251,7 @@ impl CatalogView {
                             return;
                         }
                         let at_bottom = this.activity.scroll.offset().y
-                            <= -this.activity.scroll.max_offset().height + px(1.);
+                            <= -this.activity.scroll.max_offset().y + px(1.);
                         this.activity.preview = preview.text.into();
                         this.activity.truncated = preview.truncated;
                         this.activity.preview_error = None;
@@ -366,7 +366,7 @@ impl CatalogView {
     fn activity_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let owner = cx.weak_entity();
         icon_control("activity-menu", UiIcon::More, "Activity options").dropdown_menu_with_anchor(
-            gpui::Corner::TopRight,
+            gpui::Anchor::TopRight,
             move |mut menu, _, cx| {
                 let Some(view) = owner.upgrade() else {
                     return menu;

@@ -1,18 +1,42 @@
 use super::activity::{ActivityTab, Operation};
 use super::*;
 use crate::theme::DANGER;
-use gpui::{MouseButton, Timer, rgba};
-use kapsel::packages::{Action, PackageCommand, Provider};
+use gpui::{MouseButton, rgba};
+use kapsel::packages::{Action, PackageCommand};
 use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
 
-pub(super) struct PendingOperation {
+#[path = "batch.rs"]
+mod batch;
+pub(super) use batch::Batch;
+
+pub(super) enum PendingOperation {
+    Single(Job),
+    Batch { jobs: Vec<Job>, excluded: usize },
+}
+
+// Keep the reviewed inventory evidence independent of labels and command formatting.
+#[derive(Clone, PartialEq, Eq)]
+enum Target {
+    Install,
+    Upgrade {
+        installed: String,
+        available: String,
+    },
+    Uninstall {
+        installed: String,
+    },
+}
+
+#[derive(Clone)]
+pub(super) struct Job {
+    index: usize,
     name: String,
     package_id: String,
     command: PackageCommand,
-    target: Option<(String, String)>,
+    target: Target,
 }
 
 enum PackageEvent {
@@ -38,7 +62,9 @@ impl CatalogView {
         if !self.inventory.busy {
             self.activity_open = true;
         }
-        self.feedback = Some(if self.inventory.busy {
+        self.feedback = Some(if self.batch.active() {
+            "Cancel pending packages and wait for the current operation and inventory check to finish.".into()
+        } else if self.inventory.busy {
             "Cancel the inventory check or wait for it to finish.".into()
         } else if self.cleanup.busy {
             "Wait for the log task to finish.".into()
@@ -49,135 +75,153 @@ impl CatalogView {
         false
     }
 
+    fn package_actions_available(&self) -> bool {
+        !self.operation_running
+            && !self.batch.active()
+            && !self.inventory.busy
+            && !self.updates.installing
+            && !self.cleanup.busy
+            && self.cleanup.plan.is_none()
+            && !self.preferences.saving
+            && self.settings.is_none()
+            && !self.quick_open
+    }
+
+    pub(super) fn can_review_single(&self, app: &Application) -> bool {
+        self.package_actions_available()
+            && self.pending_operation.is_none()
+            && self.batch.checked.is_empty()
+            && self.provider_id(app).is_some()
+    }
+
+    fn package_target(&self, app: &Application, action: Action) -> Result<Target, &'static str> {
+        match action {
+            Action::Install if self.inventory.view != inventory::View::All => {
+                Err("Choose the catalog or Favorites to install applications.")
+            }
+            Action::Install if self.installed_package(app).is_some() => {
+                Err("This application is already detected as installed by this provider.")
+            }
+            Action::Install => Ok(Target::Install),
+            Action::Upgrade => {
+                let candidate = self.update_candidate(app).ok_or(
+                    "Check updates first. A fresh, unambiguous, unpinned target is required.",
+                )?;
+                Ok(Target::Upgrade {
+                    installed: candidate.installed.clone(),
+                    available: candidate
+                        .available
+                        .clone()
+                        .ok_or("Missing update version.")?,
+                })
+            }
+            Action::Uninstall => {
+                let package = self.installed_package(app).ok_or(
+                    "Check installed applications first. Uninstall requires a fresh, exact provider match.",
+                )?;
+                Ok(Target::Uninstall {
+                    installed: package.installed.clone(),
+                })
+            }
+        }
+    }
+
+    fn prepare_job(&self, index: usize, action: Action) -> Result<Job, String> {
+        let app = &self.applications[index];
+        let id = self
+            .provider_id(app)
+            .ok_or("Unavailable for this provider.")?;
+        let target = self.package_target(app, action)?;
+        let (name, command) = match &target {
+            Target::Upgrade {
+                installed,
+                available,
+            } => (
+                format!("{} ({installed} → {available})", app.name),
+                PackageCommand::upgrade_to(self.provider, id, available)?,
+            ),
+            Target::Uninstall { installed } => (
+                format!("{} (installed {installed})", app.name),
+                PackageCommand::new(self.provider, action, id)?,
+            ),
+            Target::Install => (
+                app.name.clone(),
+                PackageCommand::new(self.provider, action, id)?,
+            ),
+        };
+        Ok(Job {
+            index,
+            name,
+            package_id: id.into(),
+            command,
+            target,
+        })
+    }
+
+    fn target_matches(&self, job: &Job) -> bool {
+        let app = &self.applications[job.index];
+        job.command.provider == self.provider
+            && self.visible.binary_search(&job.index).is_ok()
+            && self.provider_id(app) == Some(job.package_id.as_str())
+            && self
+                .package_target(app, job.command.action)
+                .is_ok_and(|target| target == job.target)
+    }
+
+    fn review(&mut self, pending: PendingOperation, window: &mut Window, cx: &mut Context<Self>) {
+        self.pending_operation = Some(pending);
+        window.focus(&self.operation_focus, cx);
+        cx.notify();
+    }
+
+    pub(super) fn cancel_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pending_operation = None;
+        window.focus(&self.list_focus, cx);
+        cx.notify();
+    }
+
     pub(super) fn request_operation(
         &mut self,
         action: Action,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.operation_running
-            || self.settings.is_some()
-            || self.updates.installing
-            || self.inventory.busy
-            || self.pending_operation.is_some()
-            || self.cleanup.busy
-            || self.cleanup.plan.is_some()
-            || self.preferences.saving
-        {
-            return;
-        }
-        if action == Action::Install && self.inventory.view != inventory::View::All {
-            return;
-        }
-        let Some(app) = self
-            .visible
-            .iter()
-            .map(|&i| &self.applications[i])
-            .find(|app| Some(app.key.as_str()) == self.selected_key.as_deref())
-        else {
+        let Some(index) = self.selected_index() else {
             return;
         };
-        let id = match self.provider {
-            Provider::Winget => app.winget_id.as_deref(),
-            Provider::Chocolatey => app.choco_id.as_deref(),
-        };
-        let Some(id) = id else { return };
-        if action == Action::Install && self.installed_package(app).is_some() {
-            self.feedback =
-                Some("This application is already detected as installed by this provider.".into());
-            cx.notify();
+        if !self.can_review_single(&self.applications[index]) {
             return;
         }
-        let target = if action == Action::Upgrade {
-            let Some(candidate) = self.update_candidate(app) else {
-                self.feedback = Some(
-                    "Check updates first. A fresh, unambiguous, unpinned target is required."
-                        .into(),
-                );
+        match self.prepare_job(index, action) {
+            Ok(job) => self.review(PendingOperation::Single(job), window, cx),
+            Err(error) => {
+                self.feedback = Some(error);
                 cx.notify();
-                return;
-            };
-            Some((id.to_owned(), candidate.available.clone().unwrap()))
-        } else if action == Action::Uninstall {
-            let Some(installed) = self.installed_package(app) else {
-                self.feedback = Some(
-                    "Check installed applications first. Uninstall requires a fresh, exact provider match.".into(),
-                );
-                cx.notify();
-                return;
-            };
-            Some((id.to_owned(), installed.installed.clone()))
-        } else {
-            None
-        };
-        let command = if let Some((_, version)) = &target
-            && action == Action::Upgrade
-        {
-            PackageCommand::upgrade_to(self.provider, id, version)
-        } else {
-            PackageCommand::new(self.provider, action, id)
-        };
-        match command {
-            Ok(command) => {
-                self.pending_operation = Some(PendingOperation {
-                    package_id: id.to_owned(),
-                    name: if let Some(candidate) = self
-                        .update_candidate(app)
-                        .filter(|_| action == Action::Upgrade)
-                    {
-                        format!(
-                            "{} ({} → {})",
-                            app.name,
-                            candidate.installed,
-                            candidate.available.as_deref().unwrap()
-                        )
-                    } else if action == Action::Uninstall {
-                        format!("{} (installed {})", app.name, target.as_ref().unwrap().1)
-                    } else {
-                        app.name.clone()
-                    },
-                    command,
-                    target,
-                });
-                window.focus(&self.operation_focus);
             }
-            Err(error) => self.feedback = Some(error),
         }
-        cx.notify();
     }
 
     pub(super) fn start_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.operation_running
-            || self.settings.is_some()
-            || self.updates.installing
-            || self.inventory.busy
-            || self.cleanup.busy
-            || self.cleanup.plan.is_some()
-            || self.preferences.saving
-        {
+        if !self.package_actions_available() {
             return;
         }
         let Some(pending) = self.pending_operation.take() else {
             return;
         };
-        if let Some((id, target)) = &pending.target
-            && (match pending.command.action {
-                Action::Upgrade => self
-                    .inventory
-                    .candidate(pending.command.provider, id)
-                    .and_then(|package| package.available.as_deref()),
-                Action::Uninstall => self
-                    .inventory
-                    .installed(pending.command.provider, id)
-                    .map(|package| package.installed.as_str()),
-                Action::Install => None,
-            }) != Some(target.as_str())
-        {
-            self.feedback =
-                Some("The provider result expired or changed. Refresh and confirm again.".into());
-            cx.notify();
-            return;
+        window.focus(&self.list_focus, cx);
+        match pending {
+            PendingOperation::Batch { jobs, .. } => self.start_batch(jobs, cx),
+            PendingOperation::Single(job) if self.target_matches(&job) => self.run_package(job, cx),
+            PendingOperation::Single(_) => {
+                self.feedback = Some(
+                    "The provider result expired or changed. Refresh and confirm again.".into(),
+                );
+                cx.notify();
+            }
         }
+    }
+
+    fn run_package(&mut self, pending: Job, cx: &mut Context<Self>) {
         self.inventory.invalidate();
         self.operation_running = true;
         self.activity.reset_preview();
@@ -197,8 +241,9 @@ impl CatalogView {
             command: pending.command.display(),
         });
         self.feedback = None;
-        self.activity_open = true;
-        window.focus(&self.list_focus);
+        if !self.batch.active() {
+            self.activity_open = true;
+        }
         let (sender, receiver) = mpsc::sync_channel(2);
         let started = Instant::now();
         let runner = self.package_runner;
@@ -213,13 +258,17 @@ impl CatalogView {
         if let Err(error) = worker {
             self.operation_running = false;
             self.activity.error = Some(format!("Cannot start package worker: {error}"));
+            self.batch.worker_failed();
+            self.refresh_inventory(cx);
             self.activity.elapsed = started.elapsed();
             cx.notify();
             return;
         }
         cx.spawn(async move |this, cx| {
             loop {
-                Timer::after(Duration::from_millis(250)).await;
+                cx.background_executor()
+                    .timer(Duration::from_millis(250))
+                    .await;
                 let event = match receiver.try_recv() {
                     Ok(event) => Some(event),
                     Err(mpsc::TryRecvError::Empty) => None,
@@ -252,7 +301,11 @@ impl CatalogView {
                             }
                             // Invalidate an in-flight snapshot and load the final bytes, even if paused.
                             this.refresh_completed_activity(cx);
-                            this.refresh_inventory(cx);
+                            if this.batch.active() {
+                                this.finish_batch_item(cx);
+                            } else {
+                                this.refresh_inventory(cx);
+                            }
                         }
                         this.refresh_live_activity(cx);
                         if redraw {
@@ -275,21 +328,10 @@ impl CatalogView {
         compact: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let app = self
-            .applications
-            .iter()
-            .find(|app| Some(app.key.as_str()) == self.selected_key.as_deref());
-        let supported = app.is_some_and(|app| match self.provider {
-            Provider::Winget => app.winget_id.is_some(),
-            Provider::Chocolatey => app.choco_id.is_some(),
-        });
+        let app = self.selected_index().map(|index| &self.applications[index]);
         let installed = app.is_some_and(|app| self.installed_package(app).is_some());
         let updatable = app.is_some_and(|app| self.update_candidate(app).is_some());
-        let disabled = self.operation_running
-            || self.inventory.busy
-            || self.cleanup.busy
-            || self.preferences.saving
-            || !supported;
+        let disabled = !app.is_some_and(|app| self.can_review_single(app));
         let action = if updatable {
             Action::Upgrade
         } else if installed {
@@ -340,7 +382,7 @@ impl CatalogView {
                     ),
             )
             .when(
-                supported
+                app.is_some_and(|app| self.provider_id(app).is_some())
                     && !self.operation_running
                     && (installed || self.inventory.view == inventory::View::All),
                 |row| {
@@ -370,7 +412,7 @@ impl CatalogView {
             .when(installed && updatable && !disabled, |row| {
                 row.child(
                     icon_control("package-more", UiIcon::More, "More actions")
-                        .dropdown_menu_with_anchor(gpui::Corner::TopRight, move |menu, _, _| {
+                        .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |menu, _, _| {
                             let owner = owner.clone();
                             let selected = selected.clone();
                             menu.item(PopupMenuItem::new("Uninstall…").on_click(
@@ -389,32 +431,76 @@ impl CatalogView {
             })
     }
 
-    pub(super) fn confirmation(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let pending = self
-            .pending_operation
-            .as_ref()
-            .expect("confirmation rendered only for pending operations");
-        div().id("package-confirmation").absolute().inset_0().occlude().bg(rgba(0x000000aa))
-            .flex().items_center().justify_center()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(div().track_focus(&self.operation_focus).w(px(580.)).p_5().rounded(px(8.))
-                .bg(rgb(BACKGROUND)).border_1().border_color(rgb(BORDER)).flex().flex_col().gap_4()
-                .child(div().text_size(px(18.)).child(format!("{} {}?", pending.command.action.label(), pending.name)))
-                .child(div().text_size(px(13.)).child(if pending.command.action == Action::Uninstall {
-                    "This removes the selected application using the shown provider. The uninstaller may remove its settings or data; Kapsel cannot restore them. Dependencies are not explicitly requested for removal. Elevation may be required; Kapsel does not elevate itself or bypass policy."
+    pub(super) fn confirmation(
+        &self,
+        pending: &PendingOperation,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let card = div()
+            .track_focus(&self.operation_focus)
+            .p_5()
+            .rounded(px(8.))
+            .bg(rgb(BACKGROUND))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .flex()
+            .flex_col();
+        let (card, confirm) = match pending {
+            PendingOperation::Single(job) => {
+                let uninstall = job.command.action == Action::Uninstall;
+                let label = if uninstall {
+                    "Uninstall · Ctrl+Enter"
                 } else {
-                    "This changes software on your computer. The provider downloads files and runs its installer. Source/package agreements are accepted by this command. Elevation may be required; Kapsel does not elevate itself or bypass policy."
-                }))
-                .child(div().p_3().bg(rgb(SURFACE)).text_size(px(12.)).child(pending.command.display()))
-                .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child("You cannot close Kapsel while the provider is active. No automatic retry or forced installer termination."))
-                .child(div().flex().gap_3()
-                    .child(control("cancel-package", "Cancel · Esc", false).on_click(cx.listener(|this, _, window, cx| {
-                        this.pending_operation = None; window.focus(&this.list_focus); cx.notify();
-                    })))
-                    .child(control("confirm-package", if pending.command.action == Action::Uninstall { "Uninstall · Ctrl+Enter" } else { "Confirm · Ctrl+Enter" }, true)
-                        .when(pending.command.action == Action::Uninstall, |button| button.danger())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                        this.start_operation(window, cx);
-                    })))))
+                    "Confirm · Ctrl+Enter"
+                };
+                let confirm = control("confirm-package", label, true)
+                    .when(uninstall, |button| button.danger());
+                (
+                    Self::single_confirmation(card.w(px(580.)).gap_4(), job),
+                    confirm,
+                )
+            }
+            PendingOperation::Batch { jobs, excluded } => (
+                Self::batch_confirmation(card.w(px(640.)).gap_3(), jobs, *excluded),
+                Button::new("batch-start")
+                    .primary()
+                    .label("Start queue · Ctrl+Enter"),
+            ),
+        };
+        let buttons = div()
+            .flex()
+            .gap_3()
+            .child(
+                control("cancel-package", "Cancel · Esc", false)
+                    .on_click(cx.listener(|this, _, window, cx| this.cancel_review(window, cx))),
+            )
+            .child(
+                confirm
+                    .on_click(cx.listener(|this, _, window, cx| this.start_operation(window, cx))),
+            );
+        div()
+            .id("package-confirmation")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .bg(rgba(0x000000aa))
+            .flex()
+            .items_center()
+            .justify_center()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(card.child(buttons))
+    }
+
+    fn single_confirmation(card: gpui::Div, job: &Job) -> gpui::Div {
+        let title = format!("{} {}?", job.command.action.label(), job.name);
+        let warning = if job.command.action == Action::Uninstall {
+            "This removes the selected application using the shown provider. The uninstaller may remove its settings or data; Kapsel cannot restore them. Dependencies are not explicitly requested for removal. Elevation may be required; Kapsel does not elevate itself or bypass policy."
+        } else {
+            "This changes software on your computer. The provider downloads files and runs its installer. Source/package agreements are accepted by this command. Elevation may be required; Kapsel does not elevate itself or bypass policy."
+        };
+        card.child(div().text_size(px(18.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+            .child(div().text_size(px(13.)).child(warning))
+            .child(div().p_3().bg(rgb(SURFACE)).text_size(px(12.)).child(job.command.display()))
+            .child(section_label("You cannot close Kapsel while the provider is active. No automatic retry or forced installer termination."))
     }
 }

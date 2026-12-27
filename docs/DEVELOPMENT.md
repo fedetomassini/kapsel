@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Windows 10/11 with a recent stable native compiler toolchain and Cargo.
+- Windows 10/11 with Rust 1.101.0 and Cargo (see `rust-toolchain.toml`).
 - Recommended Windows target: MSVC, Visual Studio Build Tools with Desktop development with C++,
   and a Windows SDK.
 - Node.js 24+ for repository tooling only. No npm dependencies or install step.
@@ -38,7 +38,8 @@ GPUI's release shader compilation also requires Windows SDK `fxc.exe` on PATH or
 Windows desktop builds embed `assets/kapsel.ico` using `windres` on GNU or Windows SDK `rc.exe`
 on MSVC. Put the matching resource compiler on PATH, or set `RC` to its executable path.
 No resource compiler is needed for headless tests. The build embeds icon and VERSIONINFO metadata:
-product/description/author/version come from Cargo; copyright comes from LICENSE.
+Kapsel is used for FileDescription, ProductName and InternalName; Comments contains the Cargo
+description, license and repository; author and version come from Cargo; copyright comes from LICENSE.
 This metadata does not sign the executable or establish a verified publisher.
 Formatting is checked with `cargo fmt --all -- --check`.
 `scripts/Validate-Documentation.mjs` checks local Markdown links, anchors, canonical document
@@ -75,16 +76,17 @@ directly for this desktop-only resizing; no new third-party package is introduce
 Application logos live in `assets/apps` with a pinned provenance manifest and license notices.
 Mappings use stable catalog keys without changing the catalog or preferences. The executable embeds
 the SVGs and renders full-color logos offline; unmatched apps use neutral initials. Current coverage
-is 80/255 applications (71 distinct SVGs), including all 19 browsers. Shared product-family artwork is explicit in the manifest.
+is 180/255 applications (164 distinct SVGs), including all 19 browsers. Shared product-family artwork is explicit in the manifest.
 For rendering, the asset source adjusts each SVG viewport to its device-pixel size using the window's
-current DPI. It compensates for GPUI 0.2.2's 2× SVG rasterization before decoding, rather than reducing
+current DPI. It compensates for GPUI's 2× SVG rasterization before decoding, rather than reducing
 a fixed large bitmap. GPUI caches the resulting resource by artwork and physical size; a DPI change
 selects a matching raster without changing the logo's logical UI size or colors.
 
 - `npm run icons:check`: offline hashes, safe SVGs, mappings and generated Rust consistency.
 - `npm run icons:write`: regenerate `rust/src/brand/apps.rs` from reviewed local assets/manifest.
-- `npm run icons:fetch`: explicitly re-download from the pinned upstream commits, verify source
-  hashes, normalize the viewport and regenerate the Rust table. Not part of normal builds/checks.
+- `npm run icons:fetch`: explicitly re-download from pinned upstream commits or the two
+  allowlisted publisher URLs, verify source hashes, normalize the viewport and regenerate
+  the Rust table. A changed publisher file fails the checksum check. This command is optional.
 
 Review source/brand guidance and update source/bundled hashes when adding artwork. Do not infer
 logos from domains or fuzzy names. See the [logo notice](../assets/apps/NOTICE.md).
@@ -93,10 +95,7 @@ No reproducible native performance baseline is established. Measure startup, fil
 and background work separately with compiler/profile, hardware, DPI and dataset context before
 making performance claims.
 
-## Layout Dependency Security Patch
+## Desktop dependencies
 
-GPUI 0.2.2 pins Taffy to exactly 0.9.0. The Cargo override in `vendor/taffy` retains its upstream
-implementation but selects fixed `grid 1.0.1`, following the dependency change available in Taffy 0.9.2.
-See [patch provenance](../vendor/taffy/NOTICE-KAPSEL.md); the license and patch notice are collected by
-the portable packager. Do not restore vulnerable grid 0.17.0 through 1.0.0 to avoid this override.
-Remove the override once a supported GPUI upgrade permits a corrected upstream dependency.
+Keep `gpui` and `gpui_platform` on matching versions. Verify native linking, theme changes,
+keyboard navigation and the offline logo raster checks when updating GPUI Component.

@@ -100,4 +100,13 @@ The UI worker never installs while discovering; the existing install worker is n
 winget tables are a deliberately conservative EN/ES fallback, not a structured API or complete
 Windows inventory. Provider-side cache/feed freshness is not certified by a successful local query.
 
-Batch orchestration is not currently implemented.
+`ui/operations.rs` prepares single and batch jobs from the same provider inventory.
+Each job keeps its catalog index, provider ID and reviewed versions separately from
+the display label. Confirmation rechecks these values before launching the worker.
+An individual install can proceed without a scan; a batch install requires fresh inventory.
+
+`ui/batch.rs` builds a session-only queue from visible catalog indices, deduplicating
+provider IDs before confirmation. Each job uses the single-package worker. After each
+result, the inventory callback rechecks visibility, provider, installed version and update
+target before dispatching the next job. Cancellation affects waiting jobs only. A restart
+request or worker loss cancels pending jobs. Retrying failures requires a new review.

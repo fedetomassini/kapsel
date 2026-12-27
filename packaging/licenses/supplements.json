@@ -343,6 +343,74 @@
       "archive_sha256": "beffa227304dbaea3ad6a06ac674f9bc83a3dec3b7f63eeb442de37e7cb6bb01",
       "basis": "Published SPDX license declaration",
       "review_required": false
+    },
+    {
+      "file": "upstream/AccessKit-accesskit-a55d3e1a18bb-LICENSE-APACHE",
+      "source": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-APACHE",
+      "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+      "packages": [
+        "accesskit-0.24.1"
+      ]
+    },
+    {
+      "file": "upstream/AccessKit-accesskit-a55d3e1a18bb-LICENSE-MIT",
+      "source": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-MIT",
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "packages": [
+        "accesskit-0.24.1"
+      ]
+    },
+    {
+      "file": "upstream/AccessKit-accesskit-a55d3e1a18bb-LICENSE.chromium",
+      "source": "https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE.chromium",
+      "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "packages": [
+        "accesskit-0.24.1"
+      ]
+    },
+    {
+      "file": "upstream/AccessKit-accesskit-c88605b96d04-LICENSE-APACHE",
+      "source": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE",
+      "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+      "packages": [
+        "accesskit_consumer-0.38.0",
+        "accesskit_windows-0.34.0"
+      ]
+    },
+    {
+      "file": "upstream/AccessKit-accesskit-c88605b96d04-LICENSE-MIT",
+      "source": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT",
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "packages": [
+        "accesskit_consumer-0.38.0",
+        "accesskit_windows-0.34.0"
+      ]
+    },
+    {
+      "file": "upstream/AccessKit-accesskit-c88605b96d04-LICENSE.chromium",
+      "source": "https://raw.githubusercontent.com/AccessKit/accesskit/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE.chromium",
+      "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "packages": [
+        "accesskit_consumer-0.38.0",
+        "accesskit_windows-0.34.0"
+      ]
+    },
+    {
+      "file": "upstream/longbridge-rust-i18n-5f3ea5ba0339-LICENSE",
+      "source": "https://raw.githubusercontent.com/longbridge/rust-i18n/5f3ea5ba03395f2f2908e3587e01788cfdfd3555/LICENSE",
+      "sha256": "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+      "packages": [
+        "rust-i18n-macro-4.2.4",
+        "rust-i18n-support-4.2.4"
+      ]
+    },
+    {
+      "file": "upstream/DioxusLabs-taffy-d0ab9cf7344d-LICENSE",
+      "source": "https://raw.githubusercontent.com/DioxusLabs/taffy/d0ab9cf7344d702d2d24774d31e5237bde989c14/LICENSE",
+      "sha256": "f97daf1a0124413dccf399a4e6626b4b74acd05282f80b6d64ac82225650b77a",
+      "packages": [
+        "taffy-0.16.1"
+      ]
     }
   ],
   "review_required": [

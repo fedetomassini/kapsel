@@ -1,5 +1,20 @@
 # Testing
 
+## Batch operations
+
+Use injected providers and isolated preferences for the following manual checks:
+
+- Focus the list, toggle a row with Space, select all with Ctrl+A and clear with Ctrl+Shift+A.
+  Confirm that Ctrl+A still selects text in search. Check accessible names and the partially
+  selected header with a screen reader. Filter the catalog and change providers.
+- Review aliases, missing IDs, pinned updates and mixed installed/uninstalled rows. Check
+  counts, exclusions and exact commands. Esc must leave the provider idle.
+- Confirm once and check that only one package runs. Change a target or hide a row between
+  scans. Verify skipped results, elapsed time, Activity and pending cancellation during
+  execution and refresh.
+- Compare a numeric failure, worker loss and a restart request. Verify the summary, retry
+  confirmation and close protection. Relaunching must not resume any queue.
+
 ## Appearance and logos
 
 Run `cargo test --locked --bin kapsel` to check text contrast across 22 palettes and SVG
@@ -15,8 +30,8 @@ document, and verify package source identity, manifest and hashes without manual
 
 Headless tests cover stable numeric version selection, trusted URLs/digests, unsafe/duplicate/linked
 ZIP entries, modified executables, separate startup-check settings, managed-file replacement/rollback,
-preservation of private Data/unrelated files and locked executables. Dependencies use Rust 1.89+;
-production automation remains pinned to its configured MSVC toolchain.
+preservation of private Data/unrelated files and locked executables. Use Rust 1.101.0
+for local checks and the Windows MSVC release workflow.
 
 With an isolated absolute `KAPSEL_DATA_DIRECTORY`, run the injected native fixture with
 `--check-self-update` to check Settings navigation, modal operation guards and newer/current/offline transitions.

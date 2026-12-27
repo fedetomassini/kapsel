@@ -2,7 +2,7 @@ name: Bug report
 description: Report reproducible Kapsel behavior that is incorrect or regressed.
 title: "[Bug]: "
 labels:
-  - bug
+  - "status: triage"
 body:
   - type: markdown
     attributes:
