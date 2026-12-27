@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SYSTEM_DLLS = {
     "kernel32.dll", "ntdll.dll", "advapi32.dll", "user32.dll", "userenv.dll",
     "ws2_32.dll", "bcrypt.dll", "bcryptprimitives.dll", "comctl32.dll", "d3d11.dll",
+    "combase.dll", "gdiplus.dll", "uiautomationcore.dll",
     "dcomp.dll", "dwmapi.dll", "dwrite.dll", "dxgi.dll", "gdi32.dll", "icuuc.dll",
     "imm32.dll", "ole32.dll", "oleaut32.dll", "propsys.dll", "shell32.dll",
     "ktmw32.dll", "crypt32.dll", "ncrypt.dll", "secur32.dll", "msvcrt.dll",
