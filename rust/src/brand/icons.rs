@@ -71,6 +71,14 @@ impl IconNamed for UiIcon {
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
+        "icons/check.svg",
+        include_bytes!("../../../assets/ui/check.svg"),
+    ),
+    (
+        "icons/minus.svg",
+        include_bytes!("../../../assets/ui/minus.svg"),
+    ),
+    (
         "icons/palette.svg",
         include_bytes!("../../../assets/ui/palette.svg"),
     ),

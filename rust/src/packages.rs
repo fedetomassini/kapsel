@@ -54,16 +54,17 @@ pub struct PackageCommand {
     arguments: Vec<String>,
 }
 impl PackageCommand {
-    pub fn new(provider: Provider, action: Action, id: &str) -> Result<Self, String> {
-        if id.is_empty()
-            || (provider == Provider::Chocolatey
-                && action == Action::Uninstall
-                && id.eq_ignore_ascii_case("all"))
-            || !id.as_bytes()[0].is_ascii_alphanumeric()
-            || !id
+    pub fn valid_id(provider: Provider, id: &str) -> bool {
+        !id.is_empty()
+            && !(provider == Provider::Chocolatey && id.eq_ignore_ascii_case("all"))
+            && id.as_bytes()[0].is_ascii_alphanumeric()
+            && id
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b"._+-".contains(&c))
-        {
+    }
+
+    pub fn new(provider: Provider, action: Action, id: &str) -> Result<Self, String> {
+        if !Self::valid_id(provider, id) {
             return Err("Invalid package identifier.".into());
         }
         let verb = match action {
@@ -339,6 +340,8 @@ mod tests {
             }
         }
         for id in ["all", "ALL"] {
+            assert!(PackageCommand::upgrade_to(Provider::Chocolatey, id, "1.2.3").is_err());
+            assert!(PackageCommand::new(Provider::Chocolatey, Action::Install, id).is_err());
             assert!(
                 PackageCommand::new(Provider::Chocolatey, Action::Uninstall, id).is_err(),
                 "Chocolatey's special all target must never remove the whole package set"

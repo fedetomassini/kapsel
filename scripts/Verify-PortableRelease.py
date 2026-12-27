@@ -58,7 +58,8 @@ def main():
         if not archive.read(f"{root}/THIRD-PARTY-NOTICES.txt").strip():
             raise ValueError("Empty third-party notices")
         executable = archive.read(f"{root}/kapsel.exe")
-        if hashlib.sha256(executable).hexdigest() != audit["executable_sha256"]:
+        exe_hash = hashlib.sha256(executable).hexdigest()
+        if exe_hash != audit["executable_sha256"]:
             raise ValueError("Executable checksum mismatch")
         if archive.read(f"{root}/kapsel.portable") != b"":
             raise ValueError("Invalid portable marker")
@@ -72,6 +73,9 @@ def main():
                 raise ValueError("Missing icon or version resources")
     for limitation in audit.get("unverified", []):
         print(f"UNVERIFIED: {limitation}")
+    print(f"EXE_SHA256: kapsel.exe {exe_hash}")
+    # A lookup URL does not imply a report exists. Verification stays offline.
+    print(f"VIRUSTOTAL_LOOKUP: https://www.virustotal.com/gui/file/{exe_hash}")
     print(f"RELEASE_VERIFIED: {archive_path.name} {zip_hash}")
 
 

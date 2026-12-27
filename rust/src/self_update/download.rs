@@ -1,6 +1,6 @@
 use super::*;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs::{self, OpenOptions},
     io::{Cursor, Read, Write},
     path::Path,
@@ -32,7 +32,7 @@ pub(super) struct Plan {
 pub fn download(release: Release) -> Result<PreparedUpdate, String> {
     release.validate(env!("CARGO_PKG_VERSION"))?;
     install::portable_target()?;
-    let (status, bytes) = network::get(&release.asset_url, MAX_ZIP)?;
+    let (status, bytes) = network::get(&release.asset_url, release.size)?;
     if status != 200 {
         return Err(format!("Portable download failed (HTTP {status})."));
     }
@@ -52,10 +52,7 @@ pub(super) fn stage_update(root: &Path, update: &PreparedUpdate) -> Result<PathB
     plan_release.notes.clear(); // The helper needs artifact identity, not potentially large UI notes.
     let plan = Plan {
         release: plan_release,
-        original_sha256: hash(&read_bounded(
-            &root.join("kapsel.exe"),
-            MAX_EXPANDED as usize,
-        )?),
+        original_sha256: executable_hash(&root.join("kapsel.exe"))?,
         parent_pid: std::process::id(),
     };
     write_new(
@@ -63,6 +60,21 @@ pub(super) fn stage_update(root: &Path, update: &PreparedUpdate) -> Result<PathB
         &serde_json::to_vec(&plan).map_err(|_| "Cannot encode update plan.")?,
     )?;
     Ok(stage)
+}
+
+#[cfg(windows)]
+pub(super) fn executable_hash(path: &Path) -> Result<String, String> {
+    regular(path, false)?;
+    let mut file = fs::File::open(path)
+        .map_err(|_| "Cannot open update executable.")?
+        .take(MAX_EXPANDED + 1);
+    let mut digest = Sha256::new();
+    let size =
+        std::io::copy(&mut file, &mut digest).map_err(|_| "Cannot read update executable.")?;
+    if size > MAX_EXPANDED {
+        return Err("Update executable exceeds its safety limit.".into());
+    }
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 pub(super) fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
@@ -136,11 +148,10 @@ pub(super) fn verify_archive(
     }
     let mut archive =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "Invalid update ZIP.")?;
-    if archive.len() > 2048 {
-        return Err("Too many files in update ZIP.".into());
+    if archive.len() != ITEMS.len() {
+        return Err("Unexpected file count in update ZIP.".into());
     }
     let prefix = format!("kapsel-{}/", release.version);
-    let mut names = BTreeSet::new();
     let mut files = BTreeMap::new();
     let mut total = 0u64;
     for index in 0..archive.len() {
@@ -153,19 +164,17 @@ pub(super) fn verify_archive(
             .strip_prefix(&prefix)
             .ok_or("Unexpected update package root.")?
             .to_owned();
-        let parts: Vec<_> = name.split('/').collect();
         if file.is_dir()
-            || parts.iter().any(|part| !safe_component(part))
-            || name.len() > 240
-            || !ITEMS.contains(&parts[0])
-            || parts.len() != 1
+            || !ITEMS.contains(&name.as_str())
+            || !safe_component(&name)
             || file
                 .unix_mode()
                 .is_some_and(|mode| mode & 0o170000 != 0 && mode & 0o170000 != 0o100000)
         {
             return Err("Unsafe, linked or unsupported update package entry.".into());
         }
-        if !names.insert(name.to_ascii_lowercase()) {
+        // The exact allowlist above rejects case variants before Windows sees the paths.
+        if files.contains_key(&name) {
             return Err("Duplicate update paths.".into());
         }
         total = total
@@ -175,7 +184,15 @@ pub(super) fn verify_archive(
             return Err("Expanded update exceeds its size limit.".into());
         }
         let size = file.size();
+        if (name == "PACKAGE-AUDIT.json" && size > MAX_METADATA as u64)
+            || (name == "kapsel.portable" && size != 0)
+        {
+            return Err("Invalid update metadata or portable marker size.".into());
+        }
         let mut contents = Vec::new();
+        contents
+            .try_reserve_exact(size as usize + 1)
+            .map_err(|_| "Insufficient memory to verify the update.")?;
         (&mut file)
             .take(size + 1)
             .read_to_end(&mut contents)
@@ -184,17 +201,6 @@ pub(super) fn verify_archive(
             return Err("ZIP entry size mismatch.".into());
         }
         files.insert(name, contents);
-    }
-    for name in ITEMS {
-        if !files.contains_key(name) {
-            return Err(format!("Update package is missing {name}."));
-        }
-    }
-    if !files["kapsel.portable"].is_empty() {
-        return Err("Invalid portable marker.".into());
-    }
-    if files["PACKAGE-AUDIT.json"].len() > MAX_METADATA {
-        return Err("Update audit metadata is too large.".into());
     }
     let audit = crate::preferences::parse_json(
         std::str::from_utf8(&files["PACKAGE-AUDIT.json"])

@@ -1,6 +1,10 @@
 name: Suggest an application
 description: Propose an established Windows app with published WinGet or Chocolatey packages.
 title: "[App suggestion] "
+labels:
+  - app-suggestion
+  - "area: catalog"
+  - "status: triage"
 body:
   - type: markdown
     attributes:

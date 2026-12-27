@@ -5,8 +5,7 @@ mod theme;
 mod ui;
 
 use gpui::{
-    App, AppContext, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px,
-    size,
+    App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px, size,
 };
 use gpui_component::Root;
 use kapsel::catalog::{BUNDLED_CATALOG, parse_catalog};
@@ -112,13 +111,13 @@ fn main() {
     };
 
     let preferences = preferences::path().and_then(|path| preferences::load(&path));
-    Application::new()
+    gpui_platform::application()
         .with_assets(brand::Branding)
         .run(move |cx: &mut App| {
             gpui_component::init(cx);
             theme::init(cx);
             ui::bind_keys(cx);
-            cx.on_window_closed(|cx| {
+            cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
                 }
@@ -206,19 +205,22 @@ fn main() {
                     cx.new(|cx| Root::new(view, window, cx))
                 },
             );
-            let handle = match opened {
-                Ok(handle) => handle,
-                Err(error) => {
-                    eprintln!("Cannot open the Kapsel window: {error}");
-                    cx.quit();
-                    return;
-                }
-            };
-            if let Some((stage, id)) = &restart {
-                let (stage, id) = (stage.clone(), id.clone());
-                if handle
-                    .update(cx, |_, window, _| {
-                        window.on_next_frame(move |_, cx| {
+            cx.spawn(async move |cx| {
+                let opened = opened.await;
+                cx.update(move |cx| {
+                    let handle = match opened {
+                        Ok(handle) => handle,
+                        Err(error) => {
+                            eprintln!("Cannot open the Kapsel window: {error}");
+                            cx.quit();
+                            return;
+                        }
+                    };
+                    if let Some((stage, id)) = &restart {
+                        let (stage, id) = (stage.clone(), id.clone());
+                        if handle
+                            .update(cx, |_, window, _| {
+                                window.on_next_frame(move |_, cx| {
                             if let Err(error) =
                                 kapsel::self_update::acknowledge_restart(&stage, &id)
                             {
@@ -228,14 +230,19 @@ fn main() {
                                 cx.quit();
                             }
                         });
-                    })
-                    .is_err()
-                {
-                    eprintln!("Cannot schedule updated application startup acknowledgement.");
-                    cx.quit();
-                    return;
-                }
-            }
-            cx.activate(true);
+                            })
+                            .is_err()
+                        {
+                            eprintln!(
+                                "Cannot schedule updated application startup acknowledgement."
+                            );
+                            cx.quit();
+                            return;
+                        }
+                    }
+                    cx.activate(true);
+                });
+            })
+            .detach();
         });
 }

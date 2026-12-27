@@ -2,7 +2,9 @@ name: Catalog correction or removal
 description: Correct or request removal of an existing catalog entry. Not for new applications.
 title: "[Catalog correction]: "
 labels:
-  - bug
+  - catalog-correction
+  - "area: catalog"
+  - "status: triage"
 body:
   - type: markdown
     attributes:

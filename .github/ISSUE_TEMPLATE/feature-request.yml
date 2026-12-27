@@ -2,7 +2,7 @@ name: Feature request
 description: Propose a focused improvement to the Kapsel catalog workflow.
 title: "[Feature]: "
 labels:
-  - enhancement
+  - "status: triage"
 body:
   - type: markdown
     attributes:

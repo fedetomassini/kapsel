@@ -287,6 +287,7 @@ impl CatalogView {
                     )
                     .child(
                         Button::new("check-kapsel-update")
+                            .secondary()
                             .label(if self.updates.checking {
                                 "Checking…"
                             } else {

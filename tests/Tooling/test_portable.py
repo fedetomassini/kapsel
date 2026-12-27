@@ -35,7 +35,8 @@ class PortableArchiveTests(unittest.TestCase):
     def test_layout_dependency_excludes_vulnerable_grid_versions(self):
         packages = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))["package"]
         grids = [package for package in packages if package["name"] == "grid"]
-        self.assertTrue(grids, "The desktop dependency graph must be checked, not just headless code")
+        # GPUI 0.3 uses a Taffy release without a separate grid crate.
+        self.assertTrue({"gpui", "gpui_platform_windows", "taffy"} <= {p["name"] for p in packages})
         for package in grids:
             version = tuple(map(int, package["version"].split(".")))
             self.assertFalse((0, 17, 0) <= version <= (1, 0, 0), "CVE-2026-42199 must not return")

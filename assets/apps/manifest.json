@@ -734,6 +734,988 @@
       "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/zoom.svg",
       "sha256": "5d1bf4d38bc5fc437578292dafc3cb4a678682e3124f1e2910d817aee9658615",
       "normalizedSha256": "95687da346f1201fc29f3682d06d345f6db1418acf9f119c9904f2896b375bf9"
+    },
+    {
+      "file": "7zip.svg",
+      "title": "7-Zip",
+      "applications": [
+        "7zip"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/7zip.svg",
+      "sha256": "8a49e0cef8359be9140d8f2e26ca281d5d5ac55ee4c020c1e50c4478837c5e2c",
+      "normalizedSha256": "1b2a00a7c4a0c54c242967ef98c57cdbabac7c39b091b8ba81043215bfc8ce22"
+    },
+    {
+      "file": "anydesk.svg",
+      "title": "AnyDesk",
+      "applications": [
+        "anydesk"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/anydesk.svg",
+      "sha256": "2256a0e1855a499045259cc50a423b7debd0d96e3b15c6e80c03aab48d981c04",
+      "normalizedSha256": "3851a3d74eff9aca2894770c4aec4d86f4d6f59a2804833ce90f5d52cdd5f735"
+    },
+    {
+      "file": "audacity.svg",
+      "title": "Audacity",
+      "applications": [
+        "audacity"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/audacity.svg",
+      "sha256": "e452f47ce7df87e088bbfbe8073c3385bda59f0f0a4dce8bf0b5c42ab2f5caca",
+      "normalizedSha256": "8dd436b2d6263a9cd8f41d99c0d3ad8a3da1d36e285e69c6f5e366c6d54a359c"
+    },
+    {
+      "file": "calibre.svg",
+      "title": "Calibre",
+      "applications": [
+        "calibre"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/calibre.svg",
+      "sha256": "67c209898cf4e1f6ec8e91bd2d1a3f5cf5027841e34efadfc3897ab2eb8eabf8",
+      "normalizedSha256": "fa2d4a466771849fec7de7c38149ca9b173c15369cd2c8eebdb404434ed74571"
+    },
+    {
+      "file": "cryptomator.svg",
+      "title": "Cryptomator",
+      "applications": [
+        "cryptomator"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/cryptomator.svg",
+      "sha256": "46d70530973568900ecf7e7677cb75a3f90959ddd023a70546ed6e8e38b25377",
+      "normalizedSha256": "58e6fe8b2cd7c21d47df304a2d4a486fc44047bce531ace299202f92c8c1f112"
+    },
+    {
+      "file": "datagrip.svg",
+      "title": "DataGrip",
+      "applications": [
+        "datagrip"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/datagrip.svg",
+      "sha256": "4168a2b860bef4b3126439581ab79b4712add972feab7c99118052eba5def945",
+      "normalizedSha256": "c4611d67926ee08e371b318c619a300b5c365d671ba8c6ad27506004c8af33c9"
+    },
+    {
+      "file": "handbrake.svg",
+      "title": "HandBrake",
+      "applications": [
+        "handbrake"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/handbrake.svg",
+      "sha256": "018f7ac7b8e3210bd0888a93160c91f025a3b32b8e6099b9ff294dc0a196a91e",
+      "normalizedSha256": "2845efa5c44a33ae2051a6976fabeb0875cafed81e8f8b817ea6b5009e8c75c2"
+    },
+    {
+      "file": "jetbrains-toolbox.svg",
+      "title": "JetBrains Toolbox",
+      "applications": [
+        "jetbrainstoolbox",
+        "jetbrains"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/jetbrains-toolbox.svg",
+      "sha256": "6322225e83c089e4efcb121436293c03247d1fc144b5da3430c865f7633e3558",
+      "normalizedSha256": "b0f82052a98ec9319f3e6a513d799ea8c6e7e92f60516f86545bf36c6f68b055"
+    },
+    {
+      "file": "joplin.svg",
+      "title": "Joplin",
+      "applications": [
+        "joplin"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/joplin.svg",
+      "sha256": "9e6ba425b6f1899222001efa82c37afe0bcf8896879abeec7ac50292e8e7b6aa",
+      "normalizedSha256": "b9c66196841c231119083e5ce7d1039fb79763849199c82261c39e8d6aaa8a1d"
+    },
+    {
+      "file": "keepassxc.svg",
+      "title": "KeePassXC",
+      "applications": [
+        "keepassxc"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/keepassxc.svg",
+      "sha256": "665e6c4a63668c2d7c69a68205b507f383598425656af3db576017891e418589",
+      "normalizedSha256": "4eae2f131d51e567b83f4dd85e85ef954b3f8fb2c37acc56eabd1452026a8ef5"
+    },
+    {
+      "file": "kodi.svg",
+      "title": "Kodi Media Center",
+      "applications": [
+        "kodi"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/kodi.svg",
+      "sha256": "146a379662dcf735008810e84b21356d617e3e7c154f68b64fdaef55a16be350",
+      "normalizedSha256": "60b0fca62e82aa291153c95e0f1cd39492e2d903206a4fa8f3ef2e38d37b39c4"
+    },
+    {
+      "file": "libreoffice.svg",
+      "title": "LibreOffice",
+      "applications": [
+        "libreoffice"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/libreoffice.svg",
+      "sha256": "59053150fcdb4161cdb087194e538304711b9da6908975300e7683ffb530c13d",
+      "normalizedSha256": "89eebafe0cd4e06f7e91cf5e0f8ca5b0d8e8ced2e824818a731262959510e6b3"
+    },
+    {
+      "file": "mullvad-vpn.svg",
+      "title": "Mullvad VPN",
+      "applications": [
+        "mullvadvpn"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/mullvad-vpn.svg",
+      "sha256": "e3e4c1f4a3be54cd9b3418cf7bf0567309e584e3da2f8188fecff11a6a54d973",
+      "normalizedSha256": "bb42710cf3b1b621f6d5fbb371075183fc5f915d41bf9654ff097d7f3638170d"
+    },
+    {
+      "file": "netbird.svg",
+      "title": "NetBird",
+      "applications": [
+        "netbird"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/netbird.svg",
+      "sha256": "afe6ae99e35a60153d080e989b549f6f5f7c72a8f220afc1e3864fb48d5059ed",
+      "normalizedSha256": "bf6bc9274d152041efd14cd995cbaadc609342046344587c5b5649a11a7f6d68"
+    },
+    {
+      "file": "openvpn.svg",
+      "title": "OpenVPN Connect",
+      "applications": [
+        "OpenVPN"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/openvpn.svg",
+      "sha256": "8cfaea990be8c0df5601eec1a577a47036e71416cd5a3b74807578fc166aa623",
+      "normalizedSha256": "8c0c5d7b00dfab4db5c9b913a611c3a43b228ebde34c25c176a69b27bc307081"
+    },
+    {
+      "file": "podman.svg",
+      "title": "Podman",
+      "applications": [
+        "podman"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/podman.svg",
+      "sha256": "a47bb85420e90e263eefea9132b8b4db40fb007deecbefd79e158b9e55636031",
+      "normalizedSha256": "aa9f062aa429fa7e5ab8ae7fffc71b59ea0021827d235b6735677a241f6f0c2d"
+    },
+    {
+      "file": "proton-drive.svg",
+      "title": "Proton Drive",
+      "applications": [
+        "protondrive"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/proton-drive.svg",
+      "sha256": "41e54bcece802d099563caad1918b5f8d37af68d4fa51c95017eb58af807de1d",
+      "normalizedSha256": "f5151a93d81ada3bb7bb859ea9383de9c813e80d561075253c3b969f296ffee2"
+    },
+    {
+      "file": "proton-pass.svg",
+      "title": "Proton Pass",
+      "applications": [
+        "protonpass"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/proton-pass.svg",
+      "sha256": "b84237cf6fb3128afb235c44ac841732c01fbfb30ba9ebedbdb2a93afe55c2fb",
+      "normalizedSha256": "f022ce43f5abf3ab507a2a47844a32d23f9768d4c2112f072cb74db2d5a8de4d"
+    },
+    {
+      "file": "putty.svg",
+      "title": "PuTTY",
+      "applications": [
+        "putty"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/putty.svg",
+      "sha256": "06b34263735e53a5fdf33cc4778b79a6f407030e23d83aecd1014a5cd17be0fa",
+      "normalizedSha256": "134b40ba26c24f5c774604fc71fe4d985b77269d54dd957e8fa201578bf6a2b2"
+    },
+    {
+      "file": "qbittorrent.svg",
+      "title": "qBittorrent",
+      "applications": [
+        "qbittorrent"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/qbittorrent.svg",
+      "sha256": "dc6a5e20879ad37b6e9367ccc9143fdf90351f40eb08c200cd7d003ff1b1c275",
+      "normalizedSha256": "f6e9bc82e3d53b7fddcc12b82ddb4eccdab447cfcd708a2795a397838ae404f7"
+    },
+    {
+      "file": "rustdesk.svg",
+      "title": "RustDesk",
+      "applications": [
+        "rustdesk"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/rustdesk.svg",
+      "sha256": "f14e275f8b60adde7a026a54a44a4c5b79ff73ddbc21bcc7a338af04563029ce",
+      "normalizedSha256": "b0d0004ec7b2328af6f05ecddeecbf832447b5e88a0b63d8e6a5839868822a6d"
+    },
+    {
+      "file": "signal.svg",
+      "title": "Signal",
+      "applications": [
+        "signal"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/signal.svg",
+      "sha256": "437ffbaa9a9f7ac579e40d267e0a55f83e66eefb716b3b4a05a2ab70ce7fd4e7",
+      "normalizedSha256": "fd5ff540d92fa584bc424ce242a65f20a5a4e9f0ea8e7feab1463e4d5fb6a36b"
+    },
+    {
+      "file": "syncthing.svg",
+      "title": "Syncthing",
+      "applications": [
+        "syncthing"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/syncthing.svg",
+      "sha256": "65d1430f7522bea0507259929f0033d7c62539d14757d7c6f5b62574eb4da2d3",
+      "normalizedSha256": "a777549bc5b7a3f8389932664b2ecac0aac07ceb046ca60d80038de61c9ec782"
+    },
+    {
+      "file": "thunderbird.svg",
+      "title": "Thunderbird",
+      "applications": [
+        "thunderbird"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/thunderbird.svg",
+      "sha256": "93320abba2cc712c76168bb5efa0350e200f701253de411b670b4a5a9ad94757",
+      "normalizedSha256": "d4b8b70a2b21818314d0e06f52453faf6f3905e8b2729a8ad5fce68d9429e00d"
+    },
+    {
+      "file": "virtualbox.svg",
+      "title": "VirtualBox",
+      "applications": [
+        "virtualbox",
+        "OVirtualBox"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/virtualbox.svg",
+      "sha256": "fd15e1ba8fce943caa7a1c4b9b3b28ac03a9c2e7556c8098d7868d040b5d5f03",
+      "normalizedSha256": "3013982dcba52b8d2da8a77e63d1d3847650f5816149a8b79942dc1fbcd74292"
+    },
+    {
+      "file": "wireguard.svg",
+      "title": "WireGuard",
+      "applications": [
+        "wireguard"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/wireguard.svg",
+      "sha256": "900c0e96c80d0afb010fa490cb794de761b39cce26437b1f35a13641cfeb7c89",
+      "normalizedSha256": "725dac4ddd020fbe045d7ea60a26641173bc9fb209e9ccf8f9a7ca030ef758bf"
+    },
+    {
+      "file": "balena-etcher.svg",
+      "title": "balenaEtcher",
+      "applications": [
+        "etcher"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/balena-etcher.svg",
+      "sha256": "b5710079865f76438a547f6d00d7fc38b620c670d9b964c91a0ae22e8ff4331f",
+      "normalizedSha256": "63e8034e292e203364326ac110dbdb39eda291dd3e79cec71e1641cd58323b70"
+    },
+    {
+      "file": "element.svg",
+      "title": "Element",
+      "applications": [
+        "element",
+        "matrix"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/element.svg",
+      "sha256": "dadef7649160a6b19b8e288e31da2b960091ba049f6f140e785b8be8388dc3c6",
+      "normalizedSha256": "a63e1aa23d3e87f5aedc5860d73dbbf6727ecd4243b972e32158eaca3ca12db9"
+    },
+    {
+      "file": "ente-auth.svg",
+      "title": "Ente Auth",
+      "applications": [
+        "enteauth"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/ente-auth.svg",
+      "sha256": "6d6fc853541b0ba370299915aef5fd1a718f21af7b131394a3ff440ebf7d2133",
+      "normalizedSha256": "c6cd1169dcc3868c2098328bbff34e729ff3b2756f7d66747e595b82ad5ac7d7"
+    },
+    {
+      "file": "files-community.svg",
+      "title": "Files",
+      "applications": [
+        "files"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/files-community.svg",
+      "sha256": "073353427bb375f5632e3d7ed344e08c519dfab1452cced74d5828c94dfe6a94",
+      "normalizedSha256": "82153c061a68fed96cddd620ee6f80d45a148ebc624d7e46fee0490534d410d8"
+    },
+    {
+      "file": "helix.svg",
+      "title": "Helix",
+      "applications": [
+        "helix"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/helix.svg",
+      "sha256": "88e1cc4119b9fff7cb4b5d7e926a72360731eab365c8d4e2b5e1efd74966f0dd",
+      "normalizedSha256": "f7dddcbf3a332fdfa458adaf3e46bba957151d6c6607b562e2ee546e7426c7d9"
+    },
+    {
+      "file": "jellyfin.svg",
+      "title": "Jellyfin Media Player",
+      "applications": [
+        "jellyfinmediaplayer",
+        "jellyfinserver"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/jellyfin.svg",
+      "sha256": "7f53cf083dbb3119ec8c5acbd8049c5033227617e461540f70591ac109124306",
+      "normalizedSha256": "1e75455cfa8da7f47ea90e4ed6125ecfe8ad731b96dfddddc600fc108f1001f1"
+    },
+    {
+      "file": "microsoft-365.svg",
+      "title": "Microsoft 365 Apps",
+      "applications": [
+        "office365"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/microsoft-365.svg",
+      "sha256": "40521c746de4fc4420c6e7ff8bd8fdb60ea2989e56974e6049fb452254ff437b",
+      "normalizedSha256": "a5d66444ee0944f0bb9957d2642c6253c299847a741b831b202f98da35fe8598"
+    },
+    {
+      "file": "modrinth.svg",
+      "title": "Modrinth App",
+      "applications": [
+        "modrinth"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/modrinth.svg",
+      "sha256": "884e249f17be1159f22c524b5dbdf0e54f9e71289f8e8112d5ab80d0bce0c3b6",
+      "normalizedSha256": "0f933d0f1d5dd9f8217c688895791118221a4e649eb99878acdf8a029bb63be3"
+    },
+    {
+      "file": "mumble.svg",
+      "title": "Mumble",
+      "applications": [
+        "mumble"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/mumble.svg",
+      "sha256": "c37ca46503224fb2e2c418eed6214836890b939be1456e4fa0948e774acca65c",
+      "normalizedSha256": "c25b9bee4d11ca6eb11e7528ec81c0deb408beab160afb415b9605ecdc13ff91"
+    },
+    {
+      "file": "nextcloud-blue.svg",
+      "title": "Nextcloud Desktop",
+      "applications": [
+        "nextclouddesktop"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/nextcloud-blue.svg",
+      "sha256": "4ff15d1cdbbf74c05a35138be41b51dabf0df069e872b35dabc15d8754926018",
+      "normalizedSha256": "7f37277c5fce0142039dd0c15f6565ee078f69c4facb495582834865e019c296"
+    },
+    {
+      "file": "onlyoffice.svg",
+      "title": "ONLYOffice Desktop",
+      "applications": [
+        "onlyoffice"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/onlyoffice.svg",
+      "sha256": "3c7e93dea26a992e3946424eb3ba0d7bc2acadf992141f37d0956c2e0877eb02",
+      "normalizedSha256": "fa48f75fe48578d4eeb4881c1827055bc285b91a85f7f66c5fead3d8b316149f"
+    },
+    {
+      "file": "plex.svg",
+      "title": "Plex Media Server",
+      "applications": [
+        "plex",
+        "plexdesktop"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/plex.svg",
+      "sha256": "ae6e754dc2644c7ad6b41853cdac75812ccaeed4c2f08fcd88d81e2f3ec01dba",
+      "normalizedSha256": "2ea2d694457a87b94bac7b063aad51b31844c00680fffee7c056c7ae7b2ed2ef"
+    },
+    {
+      "file": "sqlitebrowser.svg",
+      "title": "DB Browser for SQLite",
+      "applications": [
+        "sqlitebrowser"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/sqlitebrowser.svg",
+      "sha256": "4bd55da6b7ffc9a08b1bd551eec0317f35d26efc8f5346ee8d4e072a400511b3",
+      "normalizedSha256": "dcf6d22b193a1c2255397a38750d9afcef39b5c3ac14c4832c8bcdfbcd7b4f94"
+    },
+    {
+      "file": "sunshine.svg",
+      "title": "Sunshine/GameStream Server",
+      "applications": [
+        "sunshine"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/sunshine.svg",
+      "sha256": "8649340c5580364d5dc0b293719fecfd53bcdcab0c441164aab05d05f7a49d2d",
+      "normalizedSha256": "fbe54251c719a57f88a3787586dbc9e3f7c2ff8961f21ac2a435a26881317cee"
+    },
+    {
+      "file": "team-viewer.svg",
+      "title": "TeamViewer",
+      "applications": [
+        "teamviewer"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/team-viewer.svg",
+      "sha256": "a563582d449c5084c240e473f28b90c4e6e4a5af7b45ed6d60f2750205ba2a27",
+      "normalizedSha256": "7e51557d18d5c5741de2b296eeb96fb2097f2c43c24a8a8dd7e02ef548e0586d"
+    },
+    {
+      "file": "teamspeak.svg",
+      "title": "TeamSpeak 3",
+      "applications": [
+        "teamspeak3"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/teamspeak.svg",
+      "sha256": "aa8df765272cb155c77334780fbd89319bbbeac287ffcf952e5a0a21adfdecbe",
+      "normalizedSha256": "02917938567346c72a43e49d7cf156a462e3048c8de70756e8df9694c51c6de7"
+    },
+    {
+      "file": "treesize.svg",
+      "title": "TreeSize Free",
+      "applications": [
+        "treesize"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/treesize.svg",
+      "sha256": "f804f1a2133607004d084e4f16cfc4549ca772de97b37ddfd58dd7005837e7f3",
+      "normalizedSha256": "f710519fdfc06acfb7445be0e4779f30c9c78a62f3e7dca07f5ebbb62488ece9"
+    },
+    {
+      "file": "vera-crypt.svg",
+      "title": "VeraCrypt",
+      "applications": [
+        "veracrypt"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/vera-crypt.svg",
+      "sha256": "015840a8da885e795af6c974789e59cdad0c42456b0a7a861ee5224d31bd8c87",
+      "normalizedSha256": "d9ae7e53f98fcbbb033c5dc7746951e4530d407328aad4bc488092baddf9e8bc"
+    },
+    {
+      "file": "viber.svg",
+      "title": "Viber",
+      "applications": [
+        "viber"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/viber.svg",
+      "sha256": "cb20c4ab4116025e14be0ea4c7499c819f52283ee9406ab9b2560c19b1b3d304",
+      "normalizedSha256": "1feddf68c4c9728d2f75c775ad0f635fed6763f4407a2ac7b94f7677f38f8e9b"
+    },
+    {
+      "file": "vmware-workstation.svg",
+      "title": "VMware Workstation Pro",
+      "applications": [
+        "vmwareworkstationpro"
+      ],
+      "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/vmware-workstation.svg",
+      "sha256": "08d3ab9d4f7691d3fe3c10d18de8d817a4780e3f650f5bb8cfcc0bf2ad92b0d4",
+      "normalizedSha256": "28320e5bbcae5392ae88e367fec755d7dd35ce99cd27345e361cc3a2aa96a28f"
+    },
+    {
+      "file": "cmake.svg",
+      "title": "CMake",
+      "applications": [
+        "cmake"
+      ],
+      "source": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/icons/cmake/cmake-original.svg",
+      "sha256": "c3a8a666d1ceaa0ab92e8d267c3e03e56a62a73c84a6722c92b23e79886f99b4",
+      "normalizedSha256": "3f18d5fa5c7b7cb7c5bcae1ec16e49f6c93f2ba490da0408ec689c035b66211c",
+      "licenseSource": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE"
+    },
+    {
+      "file": "dbeaver.svg",
+      "title": "DBeaver",
+      "applications": [
+        "dbeaver"
+      ],
+      "source": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/icons/dbeaver/dbeaver-original.svg",
+      "sha256": "018524d7da97118afe2e46c6d6c93b25b8218f2aa423ece0959b5a692a14cd79",
+      "normalizedSha256": "56f5b3ddb95aaad86352cba3a9e1bb633f78ff1f8a26c6939a5e077e3500122a",
+      "licenseSource": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE"
+    },
+    {
+      "file": "filezilla.svg",
+      "title": "FileZilla",
+      "applications": [
+        "filezilla"
+      ],
+      "source": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/icons/filezilla/filezilla-original.svg",
+      "sha256": "3379bc7876336e1fba576ce5db58f995f451a76c3901eca6199417d29fd865f8",
+      "normalizedSha256": "c3444c42671fb9bd85401e3c00034f448b353757b9a82d979435955c197ee3ca",
+      "licenseSource": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE"
+    },
+    {
+      "file": "goland.svg",
+      "title": "GoLand",
+      "applications": [
+        "goland"
+      ],
+      "source": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/icons/goland/goland-original.svg",
+      "sha256": "a2d9522e2209cc9d5336ade9691650febaa471625fc20ff2c3634625ca593229",
+      "normalizedSha256": "e42e1e18330a1ca0fc82f5d3a2a440f09ce8e3bc79f3d732b375ee0691df1955",
+      "licenseSource": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE"
+    },
+    {
+      "file": "inkscape.svg",
+      "title": "Inkscape",
+      "applications": [
+        "inkscape"
+      ],
+      "source": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/icons/inkscape/inkscape-original.svg",
+      "sha256": "f5a8856a8bcbaf563948872ee6fd41236112e37e8c5abfc5784290c84495532e",
+      "normalizedSha256": "22da34b7a0ee6de0cb4560e8d2c3684d3bce54925f3786270dd9385d79ff1940",
+      "licenseSource": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE"
+    },
+    {
+      "file": "insomnia.svg",
+      "title": "Insomnia",
+      "applications": [
+        "insomnia"
+      ],
+      "source": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/icons/insomnia/insomnia-original.svg",
+      "sha256": "f72832a242263cd2c5543ab3cd44144069241a62da23fc36b19a1ba6aeda48a1",
+      "normalizedSha256": "f68ba6263203862a65f0092229a0733b874764eeea1677ba88d80320e417b50e",
+      "licenseSource": "https://raw.githubusercontent.com/devicons/devicon/32fe1d3b3f36ad11f90ab94f7db59738139c2bf6/LICENSE"
+    },
+    {
+      "file": "localsend.svg",
+      "title": "LocalSend",
+      "applications": [
+        "localsend"
+      ],
+      "source": "https://raw.githubusercontent.com/selfhst/icons/4d7b48c00d31214d2860c6fb5cd215a3377a3308/svg/localsend.svg",
+      "sha256": "6dc5e727eb47ad61ac41137d706fabdcff41d01018f61bbe3a3c47f87da38c58",
+      "normalizedSha256": "c8a60ea14a374047e23cf40f318abf48170dd1f5380972fd4a9e30acc210583b",
+      "licenseSource": "https://raw.githubusercontent.com/selfhst/icons/4d7b48c00d31214d2860c6fb5cd215a3377a3308/LICENSE"
+    },
+    {
+      "file": "notepad-plus-plus.svg",
+      "title": "Notepad++",
+      "applications": [
+        "notepadplus",
+        "notepadplusplus"
+      ],
+      "source": "https://raw.githubusercontent.com/selfhst/icons/4d7b48c00d31214d2860c6fb5cd215a3377a3308/svg/notepad-plus-plus.svg",
+      "sha256": "794d9e1bef0a4922080b08a6e8c60fa0bf618dc5d040afefe05171aeafabdf3d",
+      "normalizedSha256": "b7817b1e145cc27c1d295488ee8b945ec279fd31e3d7e139753790ceba1f743c",
+      "licenseSource": "https://raw.githubusercontent.com/selfhst/icons/4d7b48c00d31214d2860c6fb5cd215a3377a3308/LICENSE"
+    },
+    {
+      "file": "terminal.svg",
+      "title": "Windows Terminal",
+      "applications": [
+        "terminal"
+      ],
+      "source": "https://raw.githubusercontent.com/microsoft/terminal/105bb39c99541ebe0e3a52ba4e8815b6d2bac2b9/res/terminal/Terminal.svg",
+      "sha256": "035e8e1982ee01c203fd1bf0212c8b28816f72a4ab2f12b6c77316de05d13f85",
+      "normalizedSha256": "ab061f6e55ea08544063572ba64698a0386628038a496698d8719f56b2b64e13",
+      "licenseSource": "https://raw.githubusercontent.com/microsoft/terminal/105bb39c99541ebe0e3a52ba4e8815b6d2bac2b9/LICENSE"
+    },
+    {
+      "file": "playnite.svg",
+      "title": "Playnite",
+      "applications": [
+        "playnite"
+      ],
+      "source": "https://raw.githubusercontent.com/JosefNemec/Playnite/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/media/playnite-logo-default.svg",
+      "sha256": "cd259b3b8ee269623762bab5f6d15f4c79708b8c50e2de143962f17525a913cb",
+      "normalizedSha256": "626b4d852ad40d8092125dfb53327bfc8f47e42cfbe21c56fcca0c39b46ac369",
+      "licenseSource": "https://raw.githubusercontent.com/JosefNemec/Playnite/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/LICENSE.md"
+    },
+    {
+      "file": "sharex.svg",
+      "title": "ShareX (Screenshots)",
+      "applications": [
+        "sharex"
+      ],
+      "source": "https://raw.githubusercontent.com/ShareX/sharex.github.io/4ca6332ce6cfb854bc1fc25591b1ae72032bc8d8/img/ShareX_Logo.svg",
+      "sha256": "b6d4005b7026632cd05d696627de15fdaa08700a27fe244e8bd1e2cf04aab4e9",
+      "normalizedSha256": "963385e36fc3f7110706324f1a4871d91f348eeb5f75b127a19e2ccdea8fde89",
+      "licenseSource": "https://raw.githubusercontent.com/ShareX/sharex.github.io/4ca6332ce6cfb854bc1fc25591b1ae72032bc8d8/LICENSE.txt"
+    },
+    {
+      "file": "angryipscanner.svg",
+      "title": "Angry IP Scanner",
+      "applications": [
+        "angryipscanner"
+      ],
+      "source": "https://raw.githubusercontent.com/angryip/ipscan/5646aa840f4bead5ae491eefc81f5fd3e01e9267/resources/images/icon.svg",
+      "sha256": "1b2d31740d3d3bbd51d3d9a71d65d3859e38d10e99dd978d32fe86ed1e5d7416",
+      "normalizedSha256": "3afe72ef3e7f776b6446a94057b281f10cb95fcf7023921264bd5a08505b6e54",
+      "licenseSource": "https://raw.githubusercontent.com/angryip/ipscan/5646aa840f4bead5ae491eefc81f5fd3e01e9267/LICENSE"
+    },
+    {
+      "file": "quicklook.svg",
+      "title": "QuickLook",
+      "applications": [
+        "quicklook"
+      ],
+      "source": "https://raw.githubusercontent.com/QL-Win/QuickLook/ec269de31438a127cddd52caf1e247dc10118f8b/QuickLook/Resources/app.svg",
+      "sha256": "f225a5c6f49137077bcce71b2cc554ca6694a80b25c63918064232e9f5861f55",
+      "normalizedSha256": "c512a8be5f80dbedf523b53e65f9b177db0bbfe45b992060dd9cb3b04ae166a8",
+      "licenseSource": "https://raw.githubusercontent.com/QL-Win/QuickLook/ec269de31438a127cddd52caf1e247dc10118f8b/LICENSE-GPL.txt"
+    },
+    {
+      "file": "mpv.svg",
+      "title": "mpv",
+      "applications": [
+        "mpv"
+      ],
+      "source": "https://raw.githubusercontent.com/mpv-player/mpv/a3348ef2157da77f184044b85b183c9e17c3cedc/etc/mpv.svg",
+      "sha256": "03e9c5e45e4c87009fb6ce1aa6c88bc65b5a3ce7d396800fa072cec5dde0f666",
+      "normalizedSha256": "e4b6650c9dba46faa7c4f90bb0a6034f451ce097eedb09e23071f2a6bcae0d4a",
+      "licenseSource": "https://raw.githubusercontent.com/mpv-player/mpv/a3348ef2157da77f184044b85b183c9e17c3cedc/LICENSE.GPL"
+    },
+    {
+      "file": "kdenlive.svg",
+      "title": "Kdenlive",
+      "applications": [
+        "kdenlive"
+      ],
+      "source": "https://raw.githubusercontent.com/KDE/kdenlive/3e9f6c3f8c36011e7f364a17bba1ac4ca8ff876f/data/icons/sc-apps-kdenlive.svg",
+      "sha256": "d352167b719391a814d624571ae8de8bd681d573abd6fb14ff72a0c843a55560",
+      "normalizedSha256": "ef7f8970e3fc59ce0d87a93f9671f54cb838a3dace21d65efa96d4c72de4fd19",
+      "licenseSource": "https://raw.githubusercontent.com/KDE/kdenlive/3e9f6c3f8c36011e7f364a17bba1ac4ca8ff876f/COPYING"
+    },
+    {
+      "file": "heroic.svg",
+      "title": "Heroic Games Launcher",
+      "applications": [
+        "heroic",
+        "heroiclauncher"
+      ],
+      "source": "https://raw.githubusercontent.com/Heroic-Games-Launcher/HeroicGamesLauncher/d26d71887bd3425605fd7ff4b5ea6c315b3c806d/src/frontend/assets/brand/heroic-app-icon.svg",
+      "sha256": "6d322005b82849ff6f2222da9a6589e66c1d784f614704ceea6766925da82a7c",
+      "normalizedSha256": "d506906664657f8af11f5641a9f24f24c1d30b2a2f6d8f06e6524092d7144508",
+      "licenseSource": "https://raw.githubusercontent.com/Heroic-Games-Launcher/HeroicGamesLauncher/d26d71887bd3425605fd7ff4b5ea6c315b3c806d/COPYING"
+    },
+    {
+      "file": "wezterm.svg",
+      "title": "WezTerm",
+      "applications": [
+        "wezterm"
+      ],
+      "source": "https://raw.githubusercontent.com/wezterm/wezterm/5bd1a6af071cb65279e1bd0bd2aa2b455adb0050/assets/icon/wezterm-icon.svg",
+      "sha256": "69e9c1bc42eb9a876c2e2474c0bb0aa56a8b86b0883e168bfba16fa16fe85e1b",
+      "normalizedSha256": "8e59778f0e051a42506f7d7c6712fcc772bb0423ee2890d66ffd654f4cb4e807",
+      "licenseSource": "https://raw.githubusercontent.com/wezterm/wezterm/5bd1a6af071cb65279e1bd0bd2aa2b455adb0050/LICENSE.md"
+    },
+    {
+      "file": "chatterino.svg",
+      "title": "Chatterino",
+      "applications": [
+        "chatterino"
+      ],
+      "source": "https://raw.githubusercontent.com/Chatterino/chatterino2/7b6db8e7aa998277b9b709ed94eebede83807049/resources/icon.svg",
+      "sha256": "c1f43606d474de9d17af6fee852fc6eadb74cd360cf5fb7180df3ecce0cd8671",
+      "normalizedSha256": "a6b72957eb179192431e689c27c75542557c6db8a6d48b009d6598b65445d53b",
+      "licenseSource": "https://raw.githubusercontent.com/Chatterino/chatterino2/7b6db8e7aa998277b9b709ed94eebede83807049/LICENSE"
+    },
+    {
+      "file": "prismlauncher.svg",
+      "title": "Prism Launcher",
+      "applications": [
+        "prismlauncher"
+      ],
+      "source": "https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/40dc36e340238f6966c5f343d2ecd05712079fbc/program_info/org.prismlauncher.PrismLauncher.svg",
+      "sha256": "2aa61eb4041e301366fad368b6d8507b1c6aa7c8629e66fb1df43b3be5a1a184",
+      "normalizedSha256": "14629d7ea727222341ed6b2fe3c767ea3b407f94a4274919d8b4e80aad10e487",
+      "licenseSource": "https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/40dc36e340238f6966c5f343d2ecd05712079fbc/LICENSE"
+    },
+    {
+      "file": "posh.svg",
+      "title": "Oh My Posh (Prompt)",
+      "applications": [
+        "posh"
+      ],
+      "source": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/b9482015c4542751944b87340a626374ea7abe1f/website/static/img/logo-dark.svg",
+      "sha256": "de8b75aed419f7712b0c1a4dcb1f1ebfa52eefffc0d7eb529d18eb01d911fd90",
+      "normalizedSha256": "0e1f3fbf5fdcdb7371f5b09796432c690c5fd46808788515a12b2aa11f6612b0",
+      "licenseSource": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/b9482015c4542751944b87340a626374ea7abe1f/COPYING"
+    },
+    {
+      "file": "peazip.svg",
+      "title": "PeaZip",
+      "applications": [
+        "peazip"
+      ],
+      "source": "https://raw.githubusercontent.com/peazip/PeaZip/f66634611dc81739ab3d066622f120c2c58ba110/PeaZip.ShellEx/PeaZip.Package/Images/peazip.svg",
+      "sha256": "54673c069cb774d4a370b6b982c7548da7a4701a97ccc9633d6fef7daf0e1eb1",
+      "normalizedSha256": "e9a299f0c7d0ebbab87d074b1f03b470beffc4270d9578e7df44de9a931c933d",
+      "licenseSource": "https://raw.githubusercontent.com/peazip/PeaZip/f66634611dc81739ab3d066622f120c2c58ba110/LICENSE"
+    },
+    {
+      "file": "unigetui.svg",
+      "title": "UniGetUI",
+      "applications": [
+        "wingetui"
+      ],
+      "source": "https://raw.githubusercontent.com/Devolutions/UniGetUI/b4120db84e9db763b2306b2afcc7f7ab5f26c2db/media/assets/devolutions-unigetui-icon.svg",
+      "sha256": "adbf20b97cac068b006d0d9ac8902fdea81d0ead863e1b7861ec4c66c1e544b5",
+      "normalizedSha256": "6384ba46648a495d5ca17fee70c72bc17369da575cf3cbbbc8a66c88a3c411f0",
+      "licenseSource": "https://raw.githubusercontent.com/Devolutions/UniGetUI/b4120db84e9db763b2306b2afcc7f7ab5f26c2db/LICENSE"
+    },
+    {
+      "file": "bleachbit.svg",
+      "title": "BleachBit",
+      "applications": [
+        "bleachbit"
+      ],
+      "source": "https://raw.githubusercontent.com/bleachbit/bleachbit/959d3409f7107af7b4a76e189737db71fcf7b57a/bleachbit.svg",
+      "sha256": "8c5f4646ce24850e63c4036aae860ef0ef472c95de5b5d433bc5c8eda9ad1f23",
+      "normalizedSha256": "2d5279f4f480c7dc98eb70e0c4fd955fbfd295e4b281a69d240fec6f396b1b41",
+      "licenseSource": "https://raw.githubusercontent.com/bleachbit/bleachbit/959d3409f7107af7b4a76e189737db71fcf7b57a/COPYING"
+    },
+    {
+      "file": "moonlight.svg",
+      "title": "Moonlight/GameStream Client",
+      "applications": [
+        "moonlight"
+      ],
+      "source": "https://raw.githubusercontent.com/moonlight-stream/moonlight-qt/8a23de3dc7ca6a3fab90b9d157e69706f4afd08f/app/res/moonlight.svg",
+      "sha256": "6fd0ee4fe5b4aad5abaa5d5c9acb9f7d1bda0abadfe9d1582115de9b4ba16aa2",
+      "normalizedSha256": "007edd4a15182013bc31df1492153baabea331328ff27439feba8fb14df8751b",
+      "licenseSource": "https://raw.githubusercontent.com/moonlight-stream/moonlight-qt/8a23de3dc7ca6a3fab90b9d157e69706f4afd08f/LICENSE"
+    },
+    {
+      "file": "losslesscut.svg",
+      "title": "LosslessCut",
+      "applications": [
+        "losslesscut"
+      ],
+      "source": "https://raw.githubusercontent.com/mifi/lossless-cut/89a3d70d40ef6deaae8b7e72c283917b2289374e/src/renderer/src/icon.svg",
+      "sha256": "d3d3da3f403ce1b9f846ae2a38a8fe9938fc458024352a9741b59a920eefacf9",
+      "normalizedSha256": "2ae0f355089acb600aec603796d7bd08a479f85f4725becc600651b56cb6e8c0",
+      "licenseSource": "https://raw.githubusercontent.com/mifi/lossless-cut/89a3d70d40ef6deaae8b7e72c283917b2289374e/LICENSE"
+    },
+    {
+      "file": "vesktop.svg",
+      "title": "Vesktop",
+      "applications": [
+        "vesktop"
+      ],
+      "source": "https://raw.githubusercontent.com/vencord/vesktop/1fa14377b7ad008a27e6358fb940fb03558b5d83/build/icon.svg",
+      "sha256": "7d0f9dbdb3c86f800577d7fb26a22defeb7025d10c405f634d3c2b939a75be7f",
+      "normalizedSha256": "c4b90e20f2b03ac5b92f415874aee266f621b2a274db08d1dd04be1b833850d1",
+      "licenseSource": "https://raw.githubusercontent.com/vencord/vesktop/1fa14377b7ad008a27e6358fb940fb03558b5d83/LICENSE"
+    },
+    {
+      "file": "deskflow.svg",
+      "title": "Deskflow",
+      "applications": [
+        "deskflow"
+      ],
+      "source": "https://raw.githubusercontent.com/deskflow/deskflow/df2e604e7853a2d43d125d0e0d0216435cbb54a2/src/apps/res/icons/deskflow-light/apps/64/org.deskflow.deskflow.svg",
+      "sha256": "beae566e22d577fc60f6cfe9e3568c1673b2d4ca5c8f114f824a2d1bda19406d",
+      "normalizedSha256": "a32acc948e73538fd5e600a6004b0d7544d6094d77104ff20529651be1c94a21",
+      "licenseSource": "https://raw.githubusercontent.com/deskflow/deskflow/df2e604e7853a2d43d125d0e0d0216435cbb54a2/LICENSE"
+    },
+    {
+      "file": "glazewm.svg",
+      "title": "GlazeWM",
+      "applications": [
+        "glazewm"
+      ],
+      "source": "https://raw.githubusercontent.com/glzr-io/glazewm/5709ad0a3c7c386bbc3e38166a865ffc12937515/resources/assets/logo.svg",
+      "sha256": "52375978ba29c7538b901433f1a057285d0af87959332813eb1a9430a0432cb1",
+      "normalizedSha256": "23130763607c48a77f1a7021a5da2f857bbd38df12e58599abb0c7005ba00f7e",
+      "licenseSource": "https://raw.githubusercontent.com/glzr-io/glazewm/5709ad0a3c7c386bbc3e38166a865ffc12937515/LICENSE.md"
+    },
+    {
+      "file": "qtox.svg",
+      "title": "QTox",
+      "applications": [
+        "qtox"
+      ],
+      "source": "https://raw.githubusercontent.com/qTox/qTox/2b9cbdcac1f5f140e054513d03a53b68b2ba843a/img/icons/qtox.svg",
+      "sha256": "b162e236aa55d5b48c45f94c03b6a1bfaf4ed2b77e285b62d271197ad71d3ce5",
+      "normalizedSha256": "94fb415323440329b3f26db2685dd202702993025295c82a618a11e9ab74c483",
+      "licenseSource": "https://raw.githubusercontent.com/qTox/qTox/2b9cbdcac1f5f140e054513d03a53b68b2ba843a/LICENSE"
+    },
+    {
+      "file": "autohotkey.svg",
+      "title": "AutoHotkey",
+      "applications": [
+        "autohotkey"
+      ],
+      "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/icons/autohotkey.svg",
+      "sha256": "35442ef97ca7c906d3f882a64eb1eaea6ab351bfd4303c1b0b19793d3246b7f0",
+      "normalizedSha256": "46eece01cedd8557aeaa2ae3ecb4811258fc7807c91bc42e198be25352196b4f",
+      "brandSource": "https://www.autohotkey.com",
+      "licenseSource": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/LICENSE.md"
+    },
+    {
+      "file": "itchdotio.svg",
+      "title": "Itch.io",
+      "applications": [
+        "itch"
+      ],
+      "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/icons/itchdotio.svg",
+      "sha256": "27773dda3b6a55485de3edf6166ee9a4ead80844c4086086d772b21e57246138",
+      "normalizedSha256": "6d564026c366cf864034e7569ab5e12a7a437e25a68992b298126737dd6e62d3",
+      "brandSource": "https://itch.io/press-kit",
+      "licenseSource": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/LICENSE.md"
+    },
+    {
+      "file": "itunes.svg",
+      "title": "iTunes",
+      "applications": [
+        "itunes"
+      ],
+      "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/icons/itunes.svg",
+      "sha256": "5b8108bf84d1ed4ea424157b2d14720cab07734c7119379de7d58567c7495dbe",
+      "normalizedSha256": "43173aef3ee0de537ba29690e065ef473b3052ec88ef454b1d0cea93dc32c8bd",
+      "brandSource": "https://commons.wikimedia.org/wiki/File:ITunes_logo.svg",
+      "licenseSource": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/LICENSE.md"
+    },
+    {
+      "file": "krita.svg",
+      "title": "Krita",
+      "applications": [
+        "krita"
+      ],
+      "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/icons/krita.svg",
+      "sha256": "b1aa1ab3c77a60252884b17d59fc05c884bf5b00b040a14b26b88feee87edf3d",
+      "normalizedSha256": "93ac0bc8d3819edcbbc27f3757d1b4faf3208a145f9685c5269e385ef2ee14a2",
+      "brandSource": "https://krita.org/en/about/press/",
+      "licenseSource": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/LICENSE.md"
+    },
+    {
+      "file": "ueli.svg",
+      "title": "ueli",
+      "applications": [
+        "ueli"
+      ],
+      "source": "https://raw.githubusercontent.com/OliverSchwendener/ueli-website/8e6e44f3c2a242f4fc1c23e822c4c5ae175e271f/ueli-logo-dark.svg",
+      "sha256": "6c8adc0413c926b6b64b75650d7d66f35c9ec62818052949d329acea9aee3f08",
+      "normalizedSha256": "3e1071333e5d45264768db4ec24185497407aaa0bcb474537b334955fade8023"
+    },
+    {
+      "file": "mremoteng.svg",
+      "title": "mRemoteNG",
+      "applications": [
+        "mremoteng"
+      ],
+      "source": "https://raw.githubusercontent.com/mRemoteNG/mremoteng.github.io/07ae2f54254af516ce0c305951cfcb74997ebdbd/static/favicon/favicon.svg",
+      "sha256": "705ba2255202abc6c9343111853678b3896e281a951eea1623915f66952ddf64",
+      "normalizedSha256": "c8b84440116db24df284efaf972ae953c599bec7145f931ada581c73d9f64662"
+    },
+    {
+      "file": "rustup.svg",
+      "title": "Rustup",
+      "applications": [
+        "rustup"
+      ],
+      "source": "https://raw.githubusercontent.com/rust-lang/www.rust-lang.org/4625b4c7d072e3a00b28c74370f3b1022565ca00/static/logos/rust-logo-blk.svg",
+      "sha256": "6d6e0fd29e2015bec5ca9bdbdc11ede1e84fb792c560599b58e564346825a229",
+      "normalizedSha256": "4f24adfcb3e7a68518874f988a6b659a5334525c22e8579fd158a7d77f6f5d07"
+    },
+    {
+      "file": "rustrover.svg",
+      "title": "RustRover",
+      "applications": [
+        "rustrover"
+      ],
+      "source": "https://raw.githubusercontent.com/JetBrains/logos/bd546d72ed1408ba96d8b4c132a5e19c6d6f919b/web/rustrover/rustrover.svg",
+      "sha256": "5d797ed5e7342a454bbe6e6ddd51f5e74d6aa3a36f970b200707539aab9e2a8e",
+      "normalizedSha256": "44ea5613fc441a2e565ffb46861b1a5e4628f1f9d6be85b6751291004dc6cdfa",
+      "licenseSource": "https://raw.githubusercontent.com/JetBrains/logos/bd546d72ed1408ba96d8b4c132a5e19c6d6f919b/LICENSE.txt"
+    },
+    {
+      "file": "protonauth.svg",
+      "title": "Proton Authenticator",
+      "applications": [
+        "protonauth"
+      ],
+      "source": "https://raw.githubusercontent.com/ProtonMail/WebClients/321ec53056fdbc409cdcb03358eb3f0ecf9df04e/packages/components/containers/account/authenticatorPromotion/assets/authenticator-logo.svg",
+      "sha256": "8bb208df9bd0cbfa5f81a623daffa14ff871836f3281e6748ef5d69a6cfbf5d2",
+      "normalizedSha256": "6fcbe6aaf3da8f8245e142bb9bb89e6352195cab88e6e7aed13b874b50fd8853",
+      "licenseSource": "https://raw.githubusercontent.com/ProtonMail/WebClients/321ec53056fdbc409cdcb03358eb3f0ecf9df04e/LICENSE"
+    },
+    {
+      "file": "vlc.svg",
+      "title": "VLC (Video Player)",
+      "applications": [
+        "vlc"
+      ],
+      "source": "https://raw.githubusercontent.com/VectorLogoZone/vectorlogozone/7442420d3dc3ae97476fc57a64edfbfd7be95e24/src/content/logos/videolan_vlc/videolan_vlc-icon.svg",
+      "sha256": "3426bc17a3fadc0375a699fe0f8aa0ea5b7ae389beee084b715ae7487f60d032",
+      "normalizedSha256": "149666d80fb69aca7fccf28ba681a11630c09fb13bf77268402f927dfe24f86b",
+      "licenseSource": "https://raw.githubusercontent.com/VectorLogoZone/vectorlogozone/7442420d3dc3ae97476fc57a64edfbfd7be95e24/LICENSE.txt"
+    },
+    {
+      "file": "mpc-qt.svg",
+      "title": "mpc-qt",
+      "applications": [
+        "mpc-qt"
+      ],
+      "source": "https://raw.githubusercontent.com/MPC-QT/mpc-qt/d09e7c02595e2dd61aa50f94aa9a08a6a878a1b8/res/images/icon/io.github.mpc_qt.mpc-qt.svg",
+      "sha256": "90f6f61f8ffb12606c4dd2d8d02b3f40b7aecb97622d3ef3ddec81baa450987d",
+      "normalizedSha256": "cb8d43d480f58172e844748ebe882c54ee15e4ed30519c6f8f417cfa03440dea",
+      "licenseSource": "https://raw.githubusercontent.com/MPC-QT/mpc-qt/d09e7c02595e2dd61aa50f94aa9a08a6a878a1b8/LICENSE"
+    },
+    {
+      "file": "betterbird.svg",
+      "title": "Betterbird",
+      "applications": [
+        "betterbird"
+      ],
+      "source": "https://raw.githubusercontent.com/Betterbird/thunderbird-patches/179857163c9d63909f402a0a559a496368f9930d/metadata/icons/betterbird.svg",
+      "sha256": "076882a25b6717d47e285e343959f2431f4dbf7c8c01c600710baa7df5488d1f",
+      "normalizedSha256": "fadafd1f22ecf8412e9f6e602c1797c50e1cac691e4b25e85a30adbef78296bc",
+      "licenseSource": "https://raw.githubusercontent.com/Betterbird/thunderbird-patches/179857163c9d63909f402a0a559a496368f9930d/LICENSE"
+    },
+    {
+      "file": "nanazip.svg",
+      "title": "NanaZip",
+      "applications": [
+        "nanazip"
+      ],
+      "source": "https://raw.githubusercontent.com/M2Team/NanaZip/4dde0560f9926016248a9c7fdc23709f0a99b15e/Assets/OriginalAssets/NanaZip/Standard/Standard.svg",
+      "sha256": "6587b82131bb9d4b29a343456a350268cac4bdd8c4cb3fcaf24b10a9d96b12a8",
+      "normalizedSha256": "37ba9ee77b4d713bf6b3e72df5c7db29674f17b69a28ee2b263a6487b34d5b48",
+      "licenseSource": "https://raw.githubusercontent.com/M2Team/NanaZip/4dde0560f9926016248a9c7fdc23709f0a99b15e/License.md"
+    },
+    {
+      "file": "wireshark.svg",
+      "title": "Wireshark",
+      "applications": [
+        "wireshark"
+      ],
+      "source": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/icons/wireshark.svg",
+      "sha256": "9e8004c9afb3b98f8b4ecd4ad69d19b9af62258b496c262fafb36a51e7c5bd81",
+      "normalizedSha256": "6f8a0208d84ee1d3633bf547439829959fc50610eb6f8868d93d2eaebcfc2643",
+      "brandSource": "https://gitlab.com/wanduow/wireshark/-/blob/cd5539b0f76975474869984a9d2f0fce29d5c21e/image/wsicon.svg",
+      "licenseSource": "https://raw.githubusercontent.com/simple-icons/simple-icons/a338307deef6e0736d05b83bc93573210a267ba7/LICENSE.md"
+    },
+    {
+      "file": "discordcanary.svg",
+      "title": "Discord Canary",
+      "applications": [
+        "discordcanary"
+      ],
+      "source": "https://raw.githubusercontent.com/flathub/com.discordapp.DiscordCanary/b7a8a7b6cb3f632866138d95c12a6c5d464e6951/com.discordapp.DiscordCanary.svg",
+      "sha256": "e83d0628633dd8800ad8e31db51ea8d093840c40ec9534ca382505b937cfa5f9",
+      "normalizedSha256": "ea50f2ff93e73bfac9ca6cb57768ccd1ed1f1760ae0b5e03c591529cf78e5529"
+    },
+    {
+      "file": "systeminformer.svg",
+      "title": "System Informer",
+      "applications": [
+        "systeminformer"
+      ],
+      "source": "https://systeminformer.com/favicon.svg",
+      "sha256": "50a2cd8af0a9debccf12dc3b3b4e3b9b358ce5a148f40d5f82dc3ffc105cee47",
+      "normalizedSha256": "155f10d90184d90bb4df67dd98b0a809d78853f57497e19963cc47c9b24f82d4"
+    },
+    {
+      "file": "nilesoft-shell.svg",
+      "title": "Nilesoft Shell",
+      "applications": [
+        "nilesoftShell"
+      ],
+      "source": "https://nilesoft.org/images/favicon.svg",
+      "sha256": "e274d5060ba506293f3e55b670b1365bc361f2bbdd5389de47bcb66fc0bf5395",
+      "normalizedSha256": "1d7d9f5921bfb8cfda2c25b5f0501016b07f44590f14b688aeff24d6bd74596e"
+    },
+    {
+      "file": "docker.svg",
+      "title": "Docker Desktop",
+      "applications": [
+        "dockerdesktop"
+      ],
+      "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/docker.svg",
+      "sha256": "29e91bf0593f02cf32efc849f2e9707dfddd4684b4d72b2a2b6a89da9626c60d",
+      "normalizedSha256": "51d0d1a227e25bc6302e23a6a77baace121cbaa47afb28f17533e10b04b11b96"
     }
   ]
 }

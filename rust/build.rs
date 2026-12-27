@@ -1,5 +1,7 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
+const PRODUCT_NAME: &str = "Kapsel";
+
 fn main() {
     println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=assets/kapsel.ico");
@@ -27,7 +29,14 @@ fn main() {
     let numeric_version = format!("{},{},{},0", number[0], number[1], number[2]);
     let file_version = format!("{}.{}.{}.0", number[0], number[1], number[2]);
     let product_version = rc_string(&env::var("CARGO_PKG_VERSION").unwrap());
-    let description = rc_string(&env::var("CARGO_PKG_DESCRIPTION").unwrap());
+    // Task Manager can use FileDescription as the process label. Keep the longer
+    // description and project URL in Comments, separate from the product name.
+    let comments = rc_string(&format!(
+        "{}. {} License. {}",
+        env::var("CARGO_PKG_DESCRIPTION").unwrap(),
+        env::var("CARGO_PKG_LICENSE").unwrap(),
+        env::var("CARGO_PKG_REPOSITORY").unwrap()
+    ));
     let author = rc_string(&env::var("CARGO_PKG_AUTHORS").unwrap());
     let license = fs::read_to_string(root.join("LICENSE")).expect("Cannot read copyright notice");
     let copyright = rc_string(
@@ -58,13 +67,14 @@ BEGIN
  BEGIN
   BLOCK "040904b0"
   BEGIN
+   VALUE "Comments", "{comments}\0"
    VALUE "CompanyName", "{author}\0"
-   VALUE "FileDescription", "{description}\0"
+   VALUE "FileDescription", "{PRODUCT_NAME}\0"
    VALUE "FileVersion", "{file_version}\0"
-   VALUE "InternalName", "kapsel\0"
+   VALUE "InternalName", "{PRODUCT_NAME}\0"
    VALUE "LegalCopyright", "{copyright}\0"
    VALUE "OriginalFilename", "kapsel.exe\0"
-   VALUE "ProductName", "Kapsel\0"
+   VALUE "ProductName", "{PRODUCT_NAME}\0"
    VALUE "ProductVersion", "{product_version}\0"
   END
  END

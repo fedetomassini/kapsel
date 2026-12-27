@@ -64,6 +64,10 @@ if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -
 $data = Join-Path $package 'Data'
 if (Test-Path -LiteralPath $data) { throw 'Archive must not contain user Data.' }
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+if ($version.FileDescription -cne 'Kapsel' -or $version.ProductName -cne 'Kapsel' -or
+    $version.InternalName -cne 'Kapsel' -or $version.OriginalFilename -cne 'kapsel.exe') {
+    throw 'Windows application identity mismatch.'
+}
 if ($version.ProductVersion -cne $audit.version -or $version.FileVersion -cne ($audit.version + '.0')) {
     throw 'Windows version metadata mismatch.'
 }

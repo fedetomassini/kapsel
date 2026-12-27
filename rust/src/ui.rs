@@ -34,7 +34,7 @@ use kapsel::catalog::{Application, CatalogFilter, SearchCatalog};
 
 use crate::theme::{
     ACCENT, Appearance, BACKGROUND, BORDER, HOVER, MUTED, Mode, SCHEMES, SELECTION, SIDEBAR,
-    SUCCESS, SURFACE, TEXT, rgb,
+    SUCCESS, SURFACE, TEXT, rgb, soft_text,
 };
 
 actions!(
@@ -110,6 +110,7 @@ pub struct CatalogView {
     _bounds_subscription: Subscription,
     provider: kapsel::packages::Provider,
     pending_operation: Option<operations::PendingOperation>,
+    batch: operations::Batch,
     operation_focus: FocusHandle,
     operation_running: bool,
     activity_open: bool,
@@ -161,7 +162,7 @@ impl CatalogView {
         let visible = applications.matching_indices(&filter);
         let selected_key = applications.first().map(|app| app.key.clone());
         let list_focus = cx.focus_handle().tab_stop(true);
-        window.focus(&search.focus_handle(cx));
+        window.focus(&search.focus_handle(cx), cx);
         let quick_results = (0..applications.len()).collect();
         let owner = cx.entity().downgrade();
         let owner_window = window.window_handle();
@@ -244,6 +245,7 @@ impl CatalogView {
             _bounds_subscription: bounds_subscription,
             provider,
             pending_operation: None,
+            batch: Default::default(),
             operation_focus: cx.focus_handle(),
             operation_running: false,
             activity_open: false,
@@ -264,6 +266,17 @@ impl CatalogView {
         view
     }
 
+    fn selected_row(&self) -> Option<usize> {
+        let key = self.selected_key.as_deref()?;
+        self.visible
+            .iter()
+            .position(|&i| self.applications[i].key == key)
+    }
+
+    fn selected_index(&self) -> Option<usize> {
+        self.selected_row().map(|row| self.visible[row])
+    }
+
     fn refilter(&mut self, cx: &mut Context<Self>) {
         let mut visible = self.applications.matching_indices(&self.filter);
         if self.inventory.view != inventory::View::All {
@@ -275,11 +288,14 @@ impl CatalogView {
                     .contains(&self.applications[index].key.to_lowercase())
             });
         }
+        // Catalog indices stay sorted through filtering. A hidden checkbox must never
+        // silently rejoin the selection when a filter is cleared.
+        self.batch
+            .checked
+            .retain(|i| visible.binary_search(i).is_ok());
         self.visible = visible;
         self.feedback = None;
-        let row = self.visible.iter().position(|&index| {
-            Some(self.applications[index].key.as_str()) == self.selected_key.as_deref()
-        });
+        let row = self.selected_row();
         if row.is_none() {
             self.selected_key = self
                 .visible
@@ -307,10 +323,10 @@ impl CatalogView {
         } else {
             &self.search
         };
-        window.focus(&input.focus_handle(cx));
+        window.focus(&input.focus_handle(cx), cx);
     }
 
-    fn focus_catalog(&mut self, _: &FocusCatalog, window: &mut Window, _: &mut Context<Self>) {
+    fn focus_catalog(&mut self, _: &FocusCatalog, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.is_some()
             || self.quick_open
             || self.pending_operation.is_some()
@@ -318,7 +334,7 @@ impl CatalogView {
         {
             return;
         }
-        window.focus(&self.list_focus);
+        window.focus(&self.list_focus, cx);
     }
 
     fn clear_search(&mut self, _: &ClearSearch, window: &mut Window, cx: &mut Context<Self>) {
@@ -327,9 +343,7 @@ impl CatalogView {
             return;
         }
         if self.pending_operation.is_some() {
-            self.pending_operation = None;
-            window.focus(&self.list_focus);
-            cx.notify();
+            self.cancel_review(window, cx);
             return;
         }
         if self.quick_open {
@@ -361,7 +375,7 @@ impl CatalogView {
     }
 
     fn inspect_application(&mut self, index: usize, cx: &mut Context<Self>) {
-        if !self.visible.contains(&index) {
+        if self.visible.binary_search(&index).is_err() {
             return;
         }
         self.selected_key = Some(self.applications[index].key.clone());
@@ -374,10 +388,8 @@ impl CatalogView {
         if self.visible.is_empty() {
             return;
         }
-        let current = self.visible.iter().position(|&index| {
-            Some(self.applications[index].key.as_str()) == self.selected_key.as_deref()
-        });
-        let row = current
+        let row = self
+            .selected_row()
             .map(|row| row.saturating_add_signed(delta).min(self.visible.len() - 1))
             .unwrap_or(0);
         self.select_row(row, cx);
@@ -497,34 +509,41 @@ impl CatalogView {
             .clone()
             .unwrap_or_else(|| "All applications".into());
         Button::new(("navigation", index))
+            .accessibility_label(format!("{label}, {count} applications"))
             .ghost()
             .selected(selected)
             .w_full()
-            .h(px(34.))
+            .h(px(if category.is_some() { 28. } else { 30. }))
+            .when(index > 1, |button| button.mt(px(3.)))
             .px_3()
             .rounded(px(4.))
-            .justify_start()
             .child(
                 div()
                     .flex()
-                    .w(px(180.))
+                    .flex_1()
+                    .min_w_0()
                     .items_center()
                     .justify_between()
-                    .gap_2()
-                    .text_size(px(13.))
+                    .gap_3()
+                    .text_size(px(12.))
+                    .text_left()
                     .child(
                         div()
                             .text_color(rgb(if selected { ACCENT } else { TEXT }))
                             .flex()
+                            .min_w_0()
                             .items_center()
                             .gap_2()
                             .when(category.is_none(), |view| {
                                 view.child(Icon::new(UiIcon::Catalog).size(px(16.)))
                             })
-                            .child(label),
+                            .child(div().truncate().child(label)),
                     )
                     .child(
                         div()
+                            .flex_shrink_0()
+                            .text_right()
+                            .w(px(22.))
                             .text_size(px(11.))
                             .text_color(rgb(MUTED))
                             .font_family(cx.theme().mono_font_family.clone())
@@ -585,15 +604,13 @@ impl CatalogView {
                     .overflow_y_scroll()
                     .child(self.navigation_item(0, None, self.applications.len(), cx))
                     .child(
-                        control(
+                        navigation_control(
                             "sidebar-installed",
                             "Installed",
+                            UiIcon::Installed,
                             self.inventory.view == inventory::View::Installed,
                         )
-                        .icon(UiIcon::Installed)
-                        .w_full()
-                        .mt_2()
-                        .justify_start()
+                        .mt_1()
                         .tooltip("Show catalog applications detected by the selected provider")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.inventory.view = inventory::View::Installed;
@@ -604,15 +621,13 @@ impl CatalogView {
                         })),
                     )
                     .child(
-                        control(
+                        navigation_control(
                             "sidebar-updates",
                             "Updates",
+                            UiIcon::Refresh,
                             self.inventory.view == inventory::View::Updates,
                         )
-                        .icon(UiIcon::Refresh)
-                        .w_full()
-                        .mt_2()
-                        .justify_start()
+                        .mt_1()
                         .tooltip("Show available updates reported by the selected provider")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.inventory.view = inventory::View::Updates;
@@ -623,19 +638,21 @@ impl CatalogView {
                         })),
                     )
                     .child(
-                        control("favorites", "Favorites", self.favorites_only)
-                            .icon(UiIcon::Favorite)
-                            .w_full()
-                            .mt_2()
-                            .justify_start()
-                            .disabled(self.favorites_error.is_some())
-                            .tooltip("Show favorite applications")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.favorites_only = !this.favorites_only;
-                                this.filter.category = None;
-                                this.inventory.view = inventory::View::All;
-                                this.refilter(cx);
-                            })),
+                        navigation_control(
+                            "favorites",
+                            "Favorites",
+                            UiIcon::Favorite,
+                            self.favorites_only,
+                        )
+                        .mt_1()
+                        .disabled(self.favorites_error.is_some())
+                        .tooltip("Show favorite applications")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.favorites_only = !this.favorites_only;
+                            this.filter.category = None;
+                            this.inventory.view = inventory::View::All;
+                            this.refilter(cx);
+                        })),
                     )
                     .when_some(self.favorites_error.clone(), |view, error| {
                         view.child(
@@ -759,10 +776,20 @@ impl CatalogView {
                             })),
                     ),
             )
+            .when(self.batch.active(), |view| view.child(self.queue_panel(cx)))
             .child(self.inventory_controls(cx))
-            .when(self.selected_key.is_some(), |view| {
-                view.child(self.package_controls(compact, cx))
+            .when(!self.batch.checked.is_empty(), |view| {
+                view.child(self.batch_actions(cx))
             })
+            .when(self.batch.has_jobs() && !self.batch.active(), |view| {
+                view.child(self.queue_panel(cx))
+            })
+            .when(
+                self.selected_key.is_some()
+                    && self.batch.checked.is_empty()
+                    && !self.batch.active(),
+                |view| view.child(self.package_controls(compact, cx)),
+            )
     }
 
     fn application_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -830,7 +857,14 @@ impl CatalogView {
                     .justify_between()
                     .border_b_1()
                     .border_color(rgb(BORDER))
-                    .child(section_label("Application"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(self.batch_checkbox(None, cx))
+                            .child(section_label("Application")),
+                    )
                     .child(section_label("License")),
             )
             .when(self.visible.is_empty(), |view| {
@@ -907,7 +941,7 @@ impl CatalogView {
                                         .collect::<Vec<_>>()
                                 }),
                             )
-                            .track_scroll(self.scroll.clone())
+                            .track_scroll(&self.scroll)
                             .size_full(),
                         )
                         .vertical_scrollbar(&self.scroll),
@@ -942,8 +976,9 @@ impl CatalogView {
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.inspect_application(index, cx);
-                window.focus(&this.list_focus);
+                window.focus(&this.list_focus, cx);
             }))
+            .child(self.batch_checkbox(Some(index), cx))
             .child(crate::brand::application_icon(
                 &app.key, &app.name, 32., scale,
             ))
@@ -958,8 +993,12 @@ impl CatalogView {
                         div()
                             .truncate()
                             .text_size(px(13.))
-                            .font_weight(gpui::FontWeight::MEDIUM)
-                            .text_color(rgb(if selected { ACCENT } else { TEXT }))
+                            .font_weight(if selected {
+                                gpui::FontWeight::SEMIBOLD
+                            } else {
+                                gpui::FontWeight::MEDIUM
+                            })
+                            .text_color(if selected { rgb(ACCENT) } else { soft_text() })
                             .child(app.name.clone()),
                     )
                     .child(
@@ -990,18 +1029,10 @@ impl CatalogView {
                 let state = context_owner.update(cx, |this, cx| {
                     this.inspect_application(index, cx);
                     let app = &this.applications[index];
-                    let supported = match this.provider {
-                        kapsel::packages::Provider::Winget => app.winget_id.is_some(),
-                        kapsel::packages::Provider::Chocolatey => app.choco_id.is_some(),
-                    };
                     (
                         app.name.clone(),
                         this.provider,
-                        supported
-                            && !this.operation_running
-                            && !this.cleanup.busy
-                            && !this.inventory.busy
-                            && !this.preferences.saving,
+                        this.can_review_single(app),
                         this.update_candidate(app).is_some(),
                         this.installed_package(app).is_some(),
                         this.favorites.contains(&app.key.to_lowercase()),
@@ -1053,7 +1084,9 @@ impl CatalogView {
                             )
                             .on_click(move |_, window, cx| {
                                 let _ = owner.update(cx, |this, cx| {
-                                    if this.visible.contains(&index) && this.provider == provider {
+                                    if this.visible.binary_search(&index).is_ok()
+                                        && this.provider == provider
+                                    {
                                         this.inspect_application(index, cx);
                                         this.request_operation(action, window, cx);
                                     }
@@ -1125,11 +1158,6 @@ impl CatalogView {
         narrow: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let app = self
-            .applications
-            .iter()
-            .enumerate()
-            .find(|(_, app)| Some(app.key.as_str()) == self.selected_key.as_deref());
         let mut content = div()
             .id("details-content")
             .flex_1()
@@ -1140,7 +1168,8 @@ impl CatalogView {
             .flex()
             .flex_col()
             .gap_5();
-        if let Some((index, app)) = app {
+        if let Some(index) = self.selected_index() {
+            let app = &self.applications[index];
             let favorite = self.favorites.contains(&app.key.to_lowercase());
             let star = icon_control(
                 "toggle-favorite",
@@ -1382,8 +1411,8 @@ impl Render for CatalogView {
             .when(self.quick_open, |view| {
                 view.child(self.quick_search_overlay(window, cx))
             })
-            .when(self.pending_operation.is_some(), |view| {
-                view.child(self.confirmation(cx))
+            .when_some(self.pending_operation.as_ref(), |view, pending| {
+                view.child(self.confirmation(pending, cx))
             })
             .when(self.cleanup.plan.is_some(), |view| {
                 view.child(self.cleanup_confirmation(cx))
@@ -1396,6 +1425,7 @@ impl Render for CatalogView {
 
 fn icon_control(id: &'static str, icon: UiIcon, tooltip: &'static str) -> Button {
     Button::new(id)
+        .accessibility_label(tooltip)
         .ghost()
         .compact()
         .icon(icon)
@@ -1403,8 +1433,39 @@ fn icon_control(id: &'static str, icon: UiIcon, tooltip: &'static str) -> Button
         .tooltip(tooltip)
 }
 
+fn navigation_control(
+    id: &'static str,
+    label: &'static str,
+    icon: UiIcon,
+    selected: bool,
+) -> Button {
+    Button::new(id)
+        .accessibility_label(label)
+        .secondary()
+        .compact()
+        .selected(selected)
+        .w_full()
+        .h(px(30.))
+        .px_3()
+        .rounded(px(4.))
+        .text_color(if selected { rgb(ACCENT) } else { soft_text() })
+        .icon(icon)
+        .child(
+            div()
+                .flex_1()
+                .text_size(px(12.))
+                .text_left()
+                .when(selected, |label| {
+                    label.font_weight(gpui::FontWeight::SEMIBOLD)
+                })
+                .child(label),
+        )
+}
+
 fn control(id: &'static str, label: &'static str, selected: bool) -> Button {
     Button::new(id)
+        .accessibility_label(label)
+        .secondary()
         .compact()
         .selected(selected)
         .h(px(30.))

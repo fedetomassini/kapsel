@@ -1,12 +1,14 @@
 [package]
 name = "kapsel"
-version = "1.6.12"
+version = "1.7.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.101"
 publish = false
 license = "MIT"
 authors = ["Federico Tomassini"]
 description = "Native Windows application catalog and package manager"
+repository = "https://github.com/fedetomassini/kapsel"
+readme = ".github/README.md"
 default-run = "kapsel"
 build = "rust/build.rs"
 
@@ -29,17 +31,18 @@ path = "rust/src/bin/catalog.rs"
 
 [features]
 default = ["desktop"]
-desktop = ["dep:gpui", "dep:gpui-component", "dep:image"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:image"]
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde_json = "1.0.157"
 url = "2.5"
 unicode-width = "=0.2.3"
 sha2 = "=0.10.9"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-gpui = { version = "=0.2.2", optional = true }
-gpui-component = { version = "=0.5.1", optional = true }
+gpui = { version = "=0.3.0", optional = true }
+gpui_platform = { version = "=0.3.0", optional = true }
+gpui-component = { version = "=1.1.0", optional = true }
 image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
 
 [target.'cfg(windows)'.dev-dependencies]
@@ -47,7 +50,3 @@ raw-window-handle = "0.6.2"
 
 [profile.dev]
 debug = 1
-
-# GPUI pins Taffy 0.9.0; its local manifest-only patch selects fixed grid 1.0.1.
-[patch.crates-io]
-taffy = { path = "vendor/taffy" }

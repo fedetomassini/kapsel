@@ -20,16 +20,16 @@ impl CatalogView {
         self.quick_row = 0;
         self.quick_input
             .update(cx, |input, cx| input.set_value("", window, cx));
-        window.focus(&self.quick_input.focus_handle(cx));
+        window.focus(&self.quick_input.focus_handle(cx), cx);
         cx.notify();
     }
 
     pub(super) fn close_quick_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quick_open = false;
         if let Some(focus) = self.previous_focus.take() {
-            window.focus(&focus);
+            window.focus(&focus, cx);
         } else {
-            window.focus(&self.list_focus);
+            window.focus(&self.list_focus, cx);
         }
         cx.notify();
     }
@@ -43,7 +43,7 @@ impl CatalogView {
         self.inspect_application(index, cx);
         self.show_details = true;
         self.scroll.scroll_to_item(index, ScrollStrategy::Center);
-        window.focus(&self.list_focus);
+        window.focus(&self.list_focus, cx);
     }
 
     pub(super) fn quick_keys(
@@ -76,12 +76,12 @@ impl CatalogView {
                 self.open_settings(page.adjacent(key == "down"), window, cx);
             } else if key == "tab" {
                 if keystroke.modifiers.shift {
-                    window.focus_prev();
+                    window.focus_prev(cx);
                 } else {
-                    window.focus_next();
+                    window.focus_next(cx);
                 }
                 if !self.operation_focus.contains_focused(window, cx) {
-                    window.focus(&self.operation_focus);
+                    window.focus(&self.operation_focus, cx);
                 }
             }
             if cycle_theme
@@ -105,11 +105,30 @@ impl CatalogView {
         }
         if self.pending_operation.is_some() {
             if key == "escape" {
-                self.pending_operation = None;
-                window.focus(&self.list_focus);
-                cx.notify();
+                self.cancel_review(window, cx);
             } else if key == "enter" && keystroke.modifiers.control {
                 self.start_operation(window, cx);
+            }
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        let toggle_row = key == "space" && keystroke.modifiers == gpui::Modifiers::default();
+        let select_all = key == "a"
+            && keystroke.modifiers.control
+            && !keystroke.modifiers.alt
+            && !keystroke.modifiers.platform;
+        if (toggle_row || select_all)
+            && !self.quick_open
+            && self.list_focus.is_focused(window)
+            && self.can_change_selection()
+        {
+            if toggle_row {
+                if let Some(index) = self.selected_index() {
+                    self.set_checked(Some(index), !self.batch.checked.contains(&index), cx);
+                }
+            } else {
+                self.set_checked(None, !keystroke.modifiers.shift, cx);
             }
             window.prevent_default();
             cx.stop_propagation();
@@ -147,7 +166,7 @@ impl CatalogView {
                     self.quick_row = self.quick_row.saturating_sub(1);
                     cx.notify();
                 }
-                "tab" => window.focus(&self.quick_input.focus_handle(cx)),
+                "tab" => window.focus(&self.quick_input.focus_handle(cx), cx),
                 // Keep workspace shortcuts from moving focus behind the overlay.
                 "l" | "i" if keystroke.modifiers.control => {}
                 _ => return,

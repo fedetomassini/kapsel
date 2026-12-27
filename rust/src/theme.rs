@@ -1,6 +1,6 @@
 use gpui::{App, Window, px};
-use gpui_component::{Theme, ThemeMode, scroll::ScrollbarShow};
-use std::cell::Cell;
+use gpui_component::{Theme, ThemeMode, scroll::ScrollbarMode};
+use std::{borrow::Cow, cell::Cell};
 
 #[derive(Clone, Copy)]
 pub enum Role {
@@ -33,7 +33,7 @@ pub struct Scheme {
 
 // Background, foreground and primary. Secondary surfaces inherit the palette tint.
 #[rustfmt::skip]
-pub const SCHEMES: [Scheme; 11] = [
+pub const SCHEMES: [Scheme; 15] = [
     Scheme { name: "Kapsel",     light: [0xfaf6f2,0x302821,0x975025], dark: [0x181818,0xe4e4e4,0xf0bd94] },
     Scheme { name: "Cobalt",     light: [0xf2f2f4,0x202024,0x3b5de8], dark: [0x09090a,0xececef,0x456af6] },
     Scheme { name: "OLED",       light: [0xefeff0,0x151515,0x688eff], dark: [0x000000,0xf5f5f5,0x688eff] },
@@ -45,6 +45,10 @@ pub const SCHEMES: [Scheme; 11] = [
     Scheme { name: "Everforest", light: [0xf4f0d9,0x374342,0x8da101], dark: [0x252c30,0xd3c6aa,0xa7c080] },
     Scheme { name: "Catppuccin",light: [0xeff1f5,0x4c4f69,0x8839ef], dark: [0x11111b,0xcdd6f4,0xcba6f7] },
     Scheme { name: "Hub",        light: [0xefeff0,0x242424,0xd97b00], dark: [0x000000,0xeeeeee,0xff9000] },
+    Scheme { name: "Lagoon",     light: [0xedfaf8,0x123633,0x00766c], dark: [0x092325,0xdbf7f2,0x47dfc6] },
+    Scheme { name: "Orchid",     light: [0xfcf3fc,0x39213c,0x922b90], dark: [0x25172b,0xf4e5f8,0xef99ed] },
+    Scheme { name: "Nord",       light: [0xeceff4,0x2e3440,0x5e81ac], dark: [0x2e3440,0xeceff4,0x88c0d0] },
+    Scheme { name: "Solarized",  light: [0xfdf6e3,0x073642,0x268bd2], dark: [0x002b36,0xeee8d5,0x2aa198] },
 ];
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -99,7 +103,9 @@ impl Appearance {
     pub fn apply(self, window: &mut Window, cx: &mut App) {
         let dark = self.dark(window);
         if Theme::global(cx).mode.is_dark() != dark {
-            let mono = Theme::global(cx).mono_font_family.clone();
+            let theme = Theme::global(cx);
+            let family = theme.font_family.clone();
+            let mono = theme.mono_font_family.clone();
             Theme::change(
                 if dark {
                     ThemeMode::Dark
@@ -109,7 +115,7 @@ impl Appearance {
                 None,
                 cx,
             );
-            configure(mono, cx);
+            configure(family, mono, cx);
         }
         apply_colors(palettes(dark)[self.scheme], cx);
         window.refresh();
@@ -148,10 +154,12 @@ pub struct Palette {
     primary: u32,
 }
 
-pub fn palettes(dark: bool) -> &'static [Palette; 11] {
+pub fn palettes(dark: bool) -> &'static [Palette; SCHEMES.len()] {
     use std::sync::LazyLock;
-    static LIGHT: LazyLock<[Palette; 11]> = LazyLock::new(|| SCHEMES.map(|s| s.palette(false)));
-    static DARK: LazyLock<[Palette; 11]> = LazyLock::new(|| SCHEMES.map(|s| s.palette(true)));
+    static LIGHT: LazyLock<[Palette; SCHEMES.len()]> =
+        LazyLock::new(|| SCHEMES.map(|s| s.palette(false)));
+    static DARK: LazyLock<[Palette; SCHEMES.len()]> =
+        LazyLock::new(|| SCHEMES.map(|s| s.palette(true)));
     if dark { &DARK } else { &LIGHT }
 }
 
@@ -228,11 +236,27 @@ pub fn rgb(role: Role) -> gpui::Rgba {
     gpui::rgb(role.value())
 }
 
+pub fn soft_text() -> gpui::Rgba {
+    gpui::rgb(mix(TEXT.value(), MUTED.value(), 24))
+}
+
 pub fn light_background() -> bool {
     !ACTIVE.get().dark
 }
 
 pub fn init(cx: &mut App) {
+    // Register the static faces once, before the first window measures text.
+    let family = match cx.text_system().add_fonts(vec![
+        Cow::Borrowed(include_bytes!("../../assets/fonts/Inter-Regular.ttf")),
+        Cow::Borrowed(include_bytes!("../../assets/fonts/Inter-Medium.ttf")),
+        Cow::Borrowed(include_bytes!("../../assets/fonts/Inter-SemiBold.ttf")),
+    ]) {
+        Ok(()) => "Inter",
+        Err(error) => {
+            eprintln!("Could not load Inter, using Segoe UI: {error}");
+            "Segoe UI"
+        }
+    };
     Theme::change(ThemeMode::Dark, None, cx);
     let fonts = cx.text_system().all_font_names();
     let mono = if fonts.iter().any(|name| name == "JetBrains Mono") {
@@ -240,65 +264,85 @@ pub fn init(cx: &mut App) {
     } else {
         "Consolas"
     };
-    configure(mono.into(), cx);
+    configure(family.into(), mono.into(), cx);
     apply_colors(palettes(true)[0], cx);
 }
 
-fn configure(mono: gpui::SharedString, cx: &mut App) {
-    let theme = Theme::global_mut(cx);
-    theme.font_family = "Segoe UI".into();
-    theme.font_size = px(14.);
-    theme.mono_font_family = mono;
-    theme.radius = px(4.);
-    theme.shadow = false;
-    theme.scrollbar_show = ScrollbarShow::Always;
+fn configure(family: gpui::SharedString, mono: gpui::SharedString, cx: &mut App) {
+    Theme::update(cx, |theme| {
+        theme.font_family = family;
+        theme.font_size = px(14.);
+        theme.mono_font_family = mono;
+        theme.radius = px(4.);
+        theme.shadow = false;
+        theme.scrollbar_mode = ScrollbarMode::Always;
+    });
 }
 
 fn apply_colors(palette: Palette, cx: &mut App) {
     ACTIVE.set(palette);
-    let colors = &mut Theme::global_mut(cx).colors;
-    let primary = palette.primary;
-    let ink = if contrast(primary, 0) > contrast(primary, 0xffffff) {
-        0
-    } else {
-        0xffffff
-    };
-    let highlight = ink ^ 0xffffff;
-    colors.background = rgb(BACKGROUND).into();
-    colors.foreground = rgb(TEXT).into();
-    colors.border = rgb(BORDER).into();
-    colors.input = rgb(BORDER).into();
-    colors.ring = rgb(ACCENT).into();
-    colors.caret = rgb(ACCENT).into();
-    colors.selection = rgb(SELECTION).into();
-    colors.primary = gpui::rgb(primary).into();
-    colors.primary_foreground = gpui::rgb(ink).into();
-    colors.primary_hover = gpui::rgb(mix(primary, highlight, 10)).into();
-    colors.primary_active = gpui::rgb(mix(primary, highlight, 18)).into();
-    colors.secondary = rgb(SURFACE).into();
-    colors.secondary_foreground = rgb(TEXT).into();
-    colors.secondary_hover = rgb(HOVER).into();
-    colors.secondary_active = rgb(SELECTION).into();
-    colors.danger = rgb(DANGER).into();
-    colors.danger_foreground = rgb(SIDEBAR).into();
-    colors.danger_hover = gpui::rgb(mix(DANGER.value(), TEXT.value(), 10)).into();
-    colors.danger_active = gpui::rgb(mix(DANGER.value(), TEXT.value(), 18)).into();
-    colors.accent = rgb(SELECTION).into();
-    colors.accent_foreground = rgb(ACCENT).into();
-    colors.muted = rgb(SURFACE).into();
-    colors.muted_foreground = rgb(MUTED).into();
-    colors.list = rgb(BACKGROUND).into();
-    colors.list_hover = rgb(HOVER).into();
-    colors.list_active = rgb(SELECTION).into();
-    colors.list_active_border = rgb(ACCENT).into();
-    colors.title_bar = rgb(SIDEBAR).into();
-    colors.title_bar_border = rgb(BORDER).into();
-    colors.popover = rgb(SIDEBAR).into();
-    colors.popover_foreground = rgb(TEXT).into();
-    colors.switch = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 30)).into();
-    colors.switch_thumb = gpui::rgb(ink).into();
-    colors.scrollbar_thumb = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 26)).into();
-    colors.scrollbar_thumb_hover = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 42)).into();
+    Theme::update(cx, |theme| {
+        let colors = &mut theme.colors;
+        let primary = palette.primary;
+        let ink = if contrast(primary, 0) > contrast(primary, 0xffffff) {
+            0
+        } else {
+            0xffffff
+        };
+        let highlight = ink ^ 0xffffff;
+        colors.background = rgb(BACKGROUND).into();
+        colors.foreground = rgb(TEXT).into();
+        colors.border = rgb(BORDER).into();
+        colors.input = rgb(BORDER).into();
+        colors.ring = rgb(ACCENT).into();
+        colors.caret = rgb(ACCENT).into();
+        colors.selection = rgb(SELECTION).into();
+        colors.primary = gpui::rgb(primary).into();
+        colors.primary_foreground = gpui::rgb(ink).into();
+        colors.primary_hover = gpui::rgb(mix(primary, highlight, 10)).into();
+        colors.primary_active = gpui::rgb(mix(primary, highlight, 18)).into();
+        colors.secondary = rgb(SURFACE).into();
+        colors.secondary_foreground = rgb(TEXT).into();
+        colors.secondary_hover = rgb(HOVER).into();
+        colors.secondary_active = rgb(SELECTION).into();
+        colors.danger = rgb(DANGER).into();
+        colors.danger_foreground = rgb(SIDEBAR).into();
+        colors.danger_hover = gpui::rgb(mix(DANGER.value(), TEXT.value(), 10)).into();
+        colors.danger_active = gpui::rgb(mix(DANGER.value(), TEXT.value(), 18)).into();
+        // GPUI Component 1.x reads dedicated button colors, including for ghost hover.
+        colors.button = colors.secondary;
+        colors.button_foreground = colors.secondary_foreground;
+        colors.button_hover = colors.secondary_hover;
+        colors.button_active = colors.secondary_active;
+        colors.button_secondary = colors.secondary;
+        colors.button_secondary_foreground = colors.secondary_foreground;
+        colors.button_secondary_hover = colors.secondary_hover;
+        colors.button_secondary_active = colors.secondary_active;
+        colors.button_primary = colors.primary;
+        colors.button_primary_foreground = colors.primary_foreground;
+        colors.button_primary_hover = colors.primary_hover;
+        colors.button_primary_active = colors.primary_active;
+        colors.button_danger = colors.danger;
+        colors.button_danger_foreground = colors.danger_foreground;
+        colors.button_danger_hover = colors.danger_hover;
+        colors.button_danger_active = colors.danger_active;
+        colors.accent = rgb(SELECTION).into();
+        colors.accent_foreground = rgb(ACCENT).into();
+        colors.muted = rgb(SURFACE).into();
+        colors.muted_foreground = rgb(MUTED).into();
+        colors.list = rgb(BACKGROUND).into();
+        colors.list_hover = rgb(HOVER).into();
+        colors.list_active = rgb(SELECTION).into();
+        colors.list_active_border = rgb(ACCENT).into();
+        colors.title_bar = rgb(SIDEBAR).into();
+        colors.title_bar_border = rgb(BORDER).into();
+        colors.popover = rgb(SIDEBAR).into();
+        colors.popover_foreground = rgb(TEXT).into();
+        colors.switch = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 30)).into();
+        colors.switch_thumb = gpui::rgb(ink).into();
+        colors.scrollbar_thumb = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 26)).into();
+        colors.scrollbar_thumb_hover = gpui::rgb(mix(BACKGROUND.value(), TEXT.value(), 42)).into();
+    });
 }
 
 #[cfg(test)]
