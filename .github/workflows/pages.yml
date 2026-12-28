@@ -1,0 +1,52 @@
+name: Kapsel website
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Portable release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Resolve published portable assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          version=$(jq -er '.tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | .[1:]' "$RUNNER_TEMP/release.json")
+          zip="kapsel-$version-windows-x64-msvc-portable.zip"
+          jq -e --arg zip "$zip" '[.assets[].name] | contains([$zip, ($zip + ".sha256")])' "$RUNNER_TEMP/release.json"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci --prefix web --ignore-scripts
+      - run: npm --prefix web run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publish

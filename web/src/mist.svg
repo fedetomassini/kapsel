@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 360" preserveAspectRatio="none">
+  <filter id="mist" x="-25%" y="-50%" width="150%" height="200%">
+    <feTurbulence type="fractalNoise" baseFrequency=".007 .014" numOctaves="5" seed="17" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="220" xChannelSelector="R" yChannelSelector="B"/>
+    <feGaussianBlur stdDeviation="7"/>
+  </filter>
+  <g filter="url(#mist)" fill="none" stroke-linecap="round">
+    <path stroke="#2948bd" stroke-width="165" d="M-100 64Q270 140 380 350M1540 15Q1230 180 1070 325"/>
+    <path stroke="#658aff" stroke-width="65" d="M-60 80Q80 78 290 254T700 360M1500 84Q1290 130 1110 265T750 330"/>
+  </g>
+</svg>

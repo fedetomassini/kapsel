@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Kapsel — Windows package manager</title>
+        <meta
+            name="description"
+            content="Browse, install and update Windows applications with WinGet and Chocolatey in one portable desktop app."
+        />
+        <link rel="icon" href="../assets/logo.png" />
+        <link rel="stylesheet" href="./src/style.css" />
+        <script type="module" src="./src/main.ts"></script>
+    </head>
+    <body id="top" class="bg-night font-sans text-zinc-100 antialiased">
+        <header>
+            <nav class="wrap" aria-label="Main">
+                <a class="brand" href="#top"><img src="../assets/logo.png" alt="" />Kapsel</a>
+                <div class="links">
+                    <a href="#features">Features</a><a href="#catalog">Catalog</a
+                    ><a href="#changelog">Changelog</a>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a class="github" href="https://github.com/fedetomassini/kapsel">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path
+                                d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z"
+                            />
+                        </svg>
+                        GitHub <span aria-hidden="true">↗</span>
+                    </a>
+                    <a
+                        class="hidden rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-blue-100 md:block"
+                        href="https://github.com/fedetomassini/kapsel/releases/download/v__VERSION__/kapsel-__VERSION__-windows-x64-msvc-portable.zip"
+                        >Download</a
+                    >
+                </div>
+            </nav>
+        </header>
+        <main>
+            <div class="relative isolate overflow-hidden">
+                <div
+                    aria-hidden="true"
+                    class="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_85%_50%_at_50%_65%,#355dda_0%,#152453_48%,transparent_100%)]"
+                ></div>
+                <div class="hero wrap" id="download">
+                    <a class="badge" href="#changelog"><span>v__VERSION__</span> What's new ›</a>
+                    <h1>
+                        Manage your Windows apps<br class="hidden sm:block" />
+                        in one place.
+                    </h1>
+                    <p>
+                        Search, install and update software with WinGet and Chocolatey.<br
+                            class="hidden sm:block"
+                        />
+                        Download Kapsel, unzip it and get started.
+                    </p>
+                    <div class="actions">
+                        <a
+                            class="download"
+                            href="https://github.com/fedetomassini/kapsel/releases/download/v__VERSION__/kapsel-__VERSION__-windows-x64-msvc-portable.zip"
+                        >
+                            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path
+                                    d="M1 4l9-1.3v8.4H1zm10.5-1.5L23 1v10.1H11.5zM1 12.6h9V21l-9-1.3zm10.5 0H23V23l-11.5-1.7z"
+                                />
+                            </svg>
+                            Download for Windows <small>v__VERSION__</small>
+                        </a>
+                        <a
+                            class="secondary"
+                            href="https://github.com/fedetomassini/kapsel/blob/main/docs/USER_GUIDE.md"
+                            >User guide <span aria-hidden="true">↗</span></a
+                        >
+                    </div>
+                    <div class="meta">
+                        Windows 10 / 11 x64 · Portable ZIP ·
+                        <a
+                            href="https://github.com/fedetomassini/kapsel/releases/download/v__VERSION__/kapsel-__VERSION__-windows-x64-msvc-portable.zip.sha256"
+                            >SHA-256</a
+                        >
+                    </div>
+                </div>
+                <div class="wrap relative">
+                    <a
+                        class="preview"
+                        href="https://github.com/fedetomassini/kapsel/blob/main/assets/app.png"
+                        ><img
+                            src="../assets/app.png"
+                            width="1919"
+                            height="1032"
+                            alt="Kapsel’s Windows catalog with batch selection and package details. Open full screenshot."
+                    /></a>
+                </div>
+                <div
+                    class="sky pointer-events-none absolute inset-x-0 bottom-0 h-[21%]"
+                    aria-hidden="true"
+                ></div>
+            </div>
+            <div class="wrap">
+                <div class="flex items-center justify-evenly gap-4 py-10" aria-hidden="true">
+                    <img src="../assets/apps/firefox.svg" alt="" /><img
+                        src="../assets/apps/vscode.svg"
+                        alt=""
+                    />
+                    <img src="../assets/apps/steam.svg" alt="" /><img
+                        src="../assets/apps/discord.svg"
+                        alt=""
+                    />
+                    <img src="../assets/apps/vlc.svg" alt="" /><img
+                        src="../assets/apps/obsidian.svg"
+                        alt=""
+                    />
+                </div>
+                <section id="features">
+                    <div class="eyebrow">Features</div>
+                    <h2>From first install to daily updates</h2>
+                    <div class="features">
+                        <article>
+                            <img src="../assets/ui/package-check.svg" alt="" />
+                            <h3>Install in batches</h3>
+                            <p>
+                                Select several apps, review the commands and run them one at a time.
+                                Cancel pending installs without interrupting the current one.
+                            </p>
+                        </article>
+                        <article>
+                            <img src="../assets/ui/refresh-cw.svg" alt="" />
+                            <h3>Stay up to date</h3>
+                            <p>
+                                Compare installed and available versions. Kapsel checks each target again
+                                before updating and skips packages that have changed.
+                            </p>
+                        </article>
+                        <article>
+                            <img src="../assets/ui/palette.svg" alt="" />
+                            <h3>Make it yours</h3>
+                            <p>
+                                Save favorites, switch between 15 themes and follow the Windows color
+                                mode. Your portable settings travel with the app.
+                            </p>
+                        </article>
+                    </div>
+                </section>
+                <section id="catalog">
+                    <div class="eyebrow">Explore</div>
+                    <h2>Application catalog</h2>
+                    <div class="filters">
+                        <input
+                            type="search"
+                            placeholder="Search names, descriptions or IDs"
+                            aria-label="Search names, descriptions or package IDs"
+                        />
+                        <details class="picker" id="provider">
+                            <summary><span>All providers</span></summary>
+                            <div role="group" aria-label="Package provider"></div>
+                        </details>
+                        <details class="picker" id="category">
+                            <summary><span>All categories</span></summary>
+                            <div role="group" aria-label="Category"></div>
+                        </details>
+                    </div>
+                    <div class="result-bar">
+                        <p id="count" role="status"></p>
+                        <button id="reset" hidden>Clear filters</button>
+                    </div>
+                    <div id="apps"></div>
+                    <div id="pages" role="group" aria-label="Catalog pages"></div>
+                </section>
+                <section id="changelog">
+                    <div class="eyebrow">Release notes</div>
+                    <div class="release-bar">
+                        <h2>Changelog</h2>
+                        <details class="picker" id="versions">
+                            <summary><span>Version</span></summary>
+                            <div role="group" aria-label="Version"></div>
+                        </details>
+                    </div>
+                    <div id="release-info" role="status"></div>
+                    <div id="history"></div>
+                    <a
+                        class="archive"
+                        href="https://github.com/fedetomassini/kapsel/blob/main/.github/CHANGELOG.md"
+                        >Full history on GitHub ↗</a
+                    >
+                </section>
+                <footer>
+                    <a href="#top">↑ Kapsel</a
+                    ><a href="https://github.com/fedetomassini/kapsel/issues">Report an issue</a
+                    ><a href="https://github.com/fedetomassini/kapsel/releases">Releases</a
+                    ><a href="./notices.txt">Notices</a>
+                </footer>
+                <div class="wordmark" aria-hidden="true">Kapsel</div>
+            </div>
+        </main>
+    </body>
+</html>

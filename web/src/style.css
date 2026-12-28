@@ -1,0 +1,288 @@
+@import 'tailwindcss' source('../');
+
+@font-face {
+    font-family: Inter;
+    src: url('../../assets/fonts/Inter-Regular.ttf');
+    font-display: swap;
+}
+@font-face {
+    font-family: Inter;
+    src: url('../../assets/fonts/Inter-SemiBold.ttf');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@theme {
+    --font-sans: Inter, sans-serif;
+    --color-night: #09090a;
+    --color-panel: #141415;
+    --color-cobalt: #456af6;
+    --color-ice: #a5baff;
+    --animate-rise: rise 0.6s ease-out backwards;
+    @keyframes rise {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+@layer base {
+    html {
+        @apply scheme-dark scroll-pt-32 md:scroll-pt-24 motion-safe:scroll-smooth;
+    }
+    ::selection {
+        @apply bg-cobalt/40 text-white;
+    }
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-ice;
+    }
+    a,
+    button,
+    summary,
+    input {
+        @apply motion-safe:transition duration-200;
+    }
+    button,
+    summary {
+        @apply cursor-pointer;
+    }
+    svg {
+        @apply size-4;
+    }
+    p {
+        @apply text-[15px] leading-relaxed text-zinc-400;
+    }
+    section {
+        @apply border-t border-white/10 py-16 md:py-24;
+    }
+    h2 {
+        @apply text-balance text-3xl tracking-[-.045em] md:text-[42px] md:leading-tight;
+    }
+    summary {
+        @apply flex list-none items-center justify-between gap-3;
+    }
+    summary::-webkit-details-marker {
+        @apply hidden;
+    }
+    summary::after {
+        @apply mr-1 size-2 shrink-0 rotate-45 border-r border-b border-current opacity-70 motion-safe:transition-transform;
+        content: '';
+    }
+    details[open] > summary {
+        @apply text-ice;
+    }
+    details[open] > summary::after {
+        @apply rotate-225;
+    }
+}
+
+@layer components {
+    .wrap {
+        @apply mx-auto w-[91%] max-w-[1120px];
+    }
+    header {
+        @apply sticky top-0 z-30 border-b border-white/5 bg-night/90 backdrop-blur-xl;
+    }
+    nav {
+        @apply flex flex-wrap items-center justify-between gap-y-4 py-4 text-sm md:py-5;
+    }
+    .brand {
+        @apply flex items-center gap-2 text-xl font-semibold tracking-tight;
+    }
+    .brand img {
+        @apply size-8;
+    }
+    .links {
+        @apply order-last flex w-full justify-center gap-6 text-zinc-400 md:order-none md:w-auto md:gap-9;
+    }
+    .links a,
+    footer a,
+    .meta a {
+        @apply hover:text-white;
+    }
+    .github {
+        @apply flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 hover:bg-white/10;
+    }
+    .hero {
+        @apply flex flex-col items-center pt-14 pb-12 text-center md:pt-22 md:pb-18 motion-safe:animate-rise;
+    }
+    .badge {
+        @apply inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 pr-3 pl-1 text-xs text-zinc-300 hover:border-cobalt/70;
+    }
+    .badge span {
+        @apply rounded-full bg-cobalt/25 px-2 py-1 font-semibold text-ice;
+    }
+    h1 {
+        @apply my-6 text-balance text-[clamp(2.45rem,5.6vw,4.75rem)] leading-[1.04] tracking-[-.065em] text-white;
+    }
+    .hero p {
+        @apply max-w-xl text-pretty text-base tracking-tight sm:text-lg;
+    }
+    .actions {
+        @apply mt-8 flex flex-wrap items-center justify-center gap-3;
+    }
+    .actions a {
+        @apply inline-flex h-12 items-center gap-3 rounded-xl border border-white/15 px-5 text-sm font-semibold motion-safe:hover:-translate-y-0.5;
+    }
+    .download {
+        @apply bg-cobalt text-white shadow-[inset_0_1px_0_#ffffff38,0_5px_28px_#456af630] hover:bg-blue-600;
+    }
+    .download small {
+        @apply border-l border-white/30 pl-3 text-xs font-normal;
+    }
+    .secondary {
+        @apply bg-panel hover:bg-zinc-800;
+    }
+    .meta {
+        @apply mt-5 text-xs text-zinc-300;
+    }
+    .meta a {
+        @apply underline underline-offset-4;
+    }
+    .preview {
+        @apply block overflow-hidden rounded-xl border border-white/20 bg-white/5 p-1 shadow-2xl sm:rounded-3xl sm:p-2 motion-safe:animate-rise;
+    }
+    .preview img {
+        @apply w-full rounded-lg sm:rounded-2xl;
+    }
+    .sky {
+        @apply bg-linear-to-t from-night via-night/50 to-transparent;
+    }
+    .sky::before {
+        @apply absolute inset-0 bg-[url('./mist.svg')] bg-size-[100%_100%] opacity-60 mix-blend-screen;
+        content: '';
+        mask-image: linear-gradient(transparent, #000 55%, transparent);
+    }
+    .wrap > [aria-hidden] img {
+        @apply size-7 opacity-60 grayscale transition duration-300 hover:opacity-100 hover:grayscale-0 sm:size-10;
+    }
+    .eyebrow {
+        @apply mb-3 font-mono text-xs tracking-widest text-ice uppercase;
+    }
+    .features {
+        @apply mt-10 grid gap-8 md:grid-cols-3 md:gap-12;
+    }
+    article img {
+        @apply size-7 opacity-80 invert;
+    }
+    article h3 {
+        @apply mt-5 mb-2 text-lg font-semibold tracking-tight;
+    }
+    .filters {
+        @apply relative mt-8 grid gap-3 lg:grid-cols-[1fr_180px_224px];
+    }
+    .filters::before {
+        @apply pointer-events-none absolute top-3.5 left-4 size-4 bg-zinc-400;
+        mask: url('../../assets/ui/search.svg') center/contain no-repeat;
+        content: '';
+    }
+    .filters input,
+    .picker summary {
+        @apply h-11 min-w-0 rounded-xl border border-white/10 bg-panel px-4 text-sm hover:border-white/25 focus:border-cobalt;
+    }
+    .filters input {
+        @apply pl-11;
+    }
+    .picker {
+        @apply relative;
+    }
+    .picker > div {
+        @apply absolute top-full right-0 z-10 mt-2 max-h-[min(43dvh,340px)] w-full overflow-auto rounded-xl border border-white/10 bg-panel p-1.5 shadow-2xl motion-safe:animate-rise;
+    }
+    .picker button {
+        @apply flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm hover:bg-white/5 aria-pressed:bg-cobalt/15 aria-pressed:text-ice;
+    }
+    .picker button[aria-pressed='true']::after {
+        content: '✓';
+    }
+    .result-bar,
+    .release-bar,
+    #release-info {
+        @apply flex flex-wrap items-center justify-between gap-3;
+    }
+    .result-bar {
+        @apply my-4 min-h-8 scroll-mt-3;
+    }
+    #count,
+    #reset,
+    .archive {
+        @apply text-sm;
+    }
+    #reset,
+    .archive {
+        @apply text-ice hover:text-white;
+    }
+    #apps {
+        @apply grid gap-2 sm:grid-cols-2 lg:grid-cols-3;
+    }
+    #apps a {
+        @apply flex min-h-20 items-center gap-4 rounded-xl border border-white/8 bg-white/3 px-4 py-3 text-[15px] tracking-tight hover:border-cobalt/50 hover:bg-cobalt/10;
+    }
+    #apps span {
+        @apply min-w-0 wrap-anywhere;
+    }
+    #apps img,
+    #apps b {
+        @apply grid size-7 shrink-0 place-items-center rounded-md object-contain;
+    }
+    #apps b {
+        @apply bg-white/5 text-zinc-400;
+    }
+    #apps small {
+        @apply mt-1 block text-xs text-zinc-400;
+    }
+    #pages {
+        @apply mt-6 flex flex-wrap items-center justify-center gap-1 text-zinc-400;
+    }
+    #pages button {
+        @apply h-9 min-w-8 rounded-lg px-1 text-sm enabled:hover:bg-white/10 disabled:cursor-default disabled:opacity-30 sm:min-w-9;
+    }
+    #pages [aria-current] {
+        @apply bg-cobalt/20 text-ice ring-1 ring-cobalt/50;
+    }
+    #versions {
+        @apply w-36;
+    }
+    #release-info {
+        @apply my-6 justify-start text-sm text-zinc-400;
+    }
+    #release-info strong {
+        @apply rounded-full bg-cobalt/15 px-3 py-1 text-xs font-semibold text-ice;
+    }
+    #history {
+        @apply mb-6 divide-y divide-white/10 border-y border-white/10;
+    }
+    #history summary {
+        @apply py-5 text-base tracking-tight hover:text-ice md:text-lg;
+    }
+    #history p,
+    #history ul {
+        @apply max-w-[90ch] pb-6 leading-7 text-zinc-400;
+    }
+    #history > p {
+        @apply pt-6;
+    }
+    #history ul {
+        @apply list-disc space-y-3 pl-5 marker:text-cobalt;
+    }
+    #history details[open] > :not(summary) {
+        @apply motion-safe:animate-rise;
+    }
+    footer {
+        @apply flex flex-wrap gap-5 border-t border-white/10 py-8 text-sm text-zinc-400;
+    }
+    footer a:first-child {
+        @apply mr-auto text-white;
+    }
+    .wordmark {
+        @apply select-none overflow-hidden bg-clip-text pb-6 text-center text-[min(27vw,340px)] leading-none font-semibold tracking-[-.085em] text-transparent;
+        background-image: radial-gradient(circle, #7591ff 1px, transparent 1.3px);
+        background-size: 5px 5px;
+        mask-image: linear-gradient(#000, transparent);
+    }
+}
