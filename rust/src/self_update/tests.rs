@@ -212,6 +212,134 @@ fn failed_handshake_publication_never_leaves_an_authorization_marker() {
 }
 
 #[test]
+fn update_settings_schema_one_and_two_parse_serialize_and_migrate() {
+    let legacy = json!({"schema":1, "check_on_startup":true});
+    let migrated = parse_update_settings(&legacy).unwrap();
+    assert_eq!(
+        migrated,
+        UpdateSettings {
+            check_on_startup: true,
+            frequency: CheckFrequency::Launch,
+            last_check: None,
+        }
+    );
+    let rewritten: serde_json::Value =
+        crate::preferences::parse_json(&serialize_update_settings(&migrated)).unwrap();
+    assert_eq!(rewritten["schema"], 2);
+    assert_eq!(rewritten["check_frequency"], "launch");
+    assert_eq!(rewritten["check_on_startup"], true);
+    assert!(rewritten.get("last_check").is_none());
+    assert_eq!(parse_update_settings(&rewritten).unwrap(), migrated);
+
+    for frequency in CheckFrequency::OPTIONS {
+        let settings = UpdateSettings {
+            check_on_startup: false,
+            frequency,
+            last_check: Some(1_700_000_000),
+        };
+        let document: serde_json::Value =
+            crate::preferences::parse_json(&serialize_update_settings(&settings)).unwrap();
+        assert_eq!(document["check_frequency"], frequency.key());
+        assert_eq!(parse_update_settings(&document).unwrap(), settings);
+    }
+    let null_last_check = json!({
+        "schema": 2,
+        "check_on_startup": true,
+        "check_frequency": "daily",
+        "last_check": null,
+    });
+    assert_eq!(
+        parse_update_settings(&null_last_check).unwrap().last_check,
+        None
+    );
+}
+
+#[test]
+fn malformed_or_unknown_update_settings_are_rejected() {
+    for source in [
+        json!({"schema": 2}),
+        json!({"schema": 2, "check_on_startup": true}),
+        json!({"schema": 2, "check_on_startup": true, "check_frequency": "hourly"}),
+        json!({"schema": 2, "check_on_startup": true, "check_frequency": 1}),
+        json!({"schema": 2, "check_on_startup": "yes", "check_frequency": "launch"}),
+        json!({
+            "schema": 2, "check_on_startup": true, "check_frequency": "launch",
+            "last_check": -1
+        }),
+        json!({
+            "schema": 2, "check_on_startup": true, "check_frequency": "launch",
+            "last_check": 1.5
+        }),
+        json!({
+            "schema": 2, "check_on_startup": true, "check_frequency": "launch",
+            "last_check": "1700000000"
+        }),
+        json!({
+            "schema": 2, "check_on_startup": true, "check_frequency": "launch",
+            "last_check": 1, "Future": true
+        }),
+        json!({"schema": 1, "check_on_startup": true, "Future": true}),
+        json!({"schema": 1}),
+        json!({"schema": 1, "check_on_startup": 1}),
+        json!({"schema": 3, "check_on_startup": true, "check_frequency": "launch"}),
+    ] {
+        assert!(
+            parse_update_settings(&source).is_none(),
+            "unexpectedly accepted {source}"
+        );
+    }
+}
+
+#[test]
+fn update_check_frequency_respects_startup_preference_and_schedule() {
+    let settings = |check_on_startup, frequency, last_check| UpdateSettings {
+        check_on_startup,
+        frequency,
+        last_check,
+    };
+    assert!(!settings(false, CheckFrequency::Launch, None).due(1_000));
+    assert!(!settings(false, CheckFrequency::Daily, None).due(1_000));
+    assert!(!settings(true, CheckFrequency::Manual, None).due(1_000));
+    assert!(!settings(true, CheckFrequency::Manual, Some(0)).due(u64::MAX));
+    assert!(settings(true, CheckFrequency::Launch, None).due(0));
+    assert!(settings(true, CheckFrequency::Launch, Some(1_000)).due(1_000));
+    assert!(settings(true, CheckFrequency::Daily, None).due(0));
+    let daily = settings(true, CheckFrequency::Daily, Some(1_000_000));
+    assert!(!daily.due(1_000_000 + 86_399));
+    assert!(daily.due(1_000_000 + 86_400));
+    let weekly = settings(true, CheckFrequency::Weekly, Some(2_000_000));
+    assert!(!weekly.due(2_000_000 + 604_799));
+    assert!(weekly.due(2_000_000 + 604_800));
+    // A clock that moves backwards never makes a check due until the interval elapses again.
+    assert!(!daily.due(500_000));
+    assert!(!weekly.due(0));
+    assert!(!settings(true, CheckFrequency::Daily, Some(u64::MAX)).due(u64::MAX));
+}
+
+#[test]
+fn legacy_update_settings_migrate_on_safe_rewrite_only() {
+    let root = temporary("migration");
+    let path = root.join("update-settings.json");
+    let legacy = r#"{"schema":1,"check_on_startup":false}"#;
+    fs::write(&path, legacy).unwrap();
+    assert!(!read_startup_setting(&path));
+    write_startup_setting(&path, true).unwrap();
+    let rewritten: serde_json::Value =
+        crate::preferences::parse_json(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(rewritten["schema"], 2);
+    assert_eq!(rewritten["check_on_startup"], true);
+    assert_eq!(rewritten["check_frequency"], "launch");
+    assert!(rewritten.get("last_check").is_none());
+    // A malformed schema-2 file stays byte-for-byte intact after any attempted update.
+    let damaged = r#"{"schema":2,"check_on_startup":true,"check_frequency":"weekly","Future":1}"#;
+    fs::write(&path, damaged).unwrap();
+    assert!(!read_startup_setting(&path));
+    assert!(write_startup_setting(&path, false).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), damaged);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn startup_check_defaults_on_and_damaged_unknown_or_ambiguous_settings_are_preserved() {
     let root = temporary("settings");
     let preferences = root.join("preferences.json");
@@ -230,6 +358,11 @@ fn startup_check_defaults_on_and_damaged_unknown_or_ambiguous_settings_are_prese
     for source in [
         "broken",
         r#"{"schema":2,"check_on_startup":true}"#,
+        r#"{"schema":2,"check_on_startup":true,"check_frequency":"launch","check_frequency":"daily"}"#,
+        r#"{"schema":2,"check_on_startup":true,"check_frequency":"hourly"}"#,
+        r#"{"schema":2,"check_on_startup":true,"check_frequency":"daily","last_check":-1}"#,
+        r#"{"schema":2,"check_on_startup":true,"check_frequency":"daily","last_check":1.5}"#,
+        r#"{"schema":2,"check_on_startup":true,"check_frequency":"daily","Future":true}"#,
         r#"{"schema":1,"check_on_startup":true,"Future":"keep"}"#,
         r#"{"schema":1,"check_on_startup":false,"check_on_startup":true}"#,
     ] {

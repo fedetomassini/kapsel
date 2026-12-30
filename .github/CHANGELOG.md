@@ -3,6 +3,84 @@
 Changes are grouped by product version, not by implementation task or pull request.
 Dates identify source milestones in UTC; they do not announce a downloadable binary release.
 
+## 1.7.1 - 2026-12-30
+
+Kapsel 1.7.1 brings the catalog down to 247 distinct applications, keeps existing
+favorites and makes installed status visible by default. You can now choose where
+Kapsel opens, customize the catalog and control how often it checks for new releases.
+
+### Catalog cleanup
+
+- Merged eight duplicate listings across nine categories: Element, Go, GOG Galaxy,
+  Heroic Games Launcher, JetBrains Toolbox, Notepad++, Process Explorer and VirtualBox.
+  All 242 WinGet IDs, 233 Chocolatey IDs and 164 SVG files remain available.
+- Favorites saved under either key resolve to one application. Find Notepad++ in Utilities
+  and VirtualBox in Pro Tools.
+
+### Installation safeguards
+
+- Install stays unavailable when the provider lists the same package ID more than
+  once or reports an update without a matching installed record. The catalog now
+  flags these cases for review instead of showing “Not detected”.
+- Previously detected packages stay blocked from installation when inventory
+  expires or a refresh fails. Refresh after removing software outside Kapsel.
+  The same checks apply to individual actions, batch selection and retries.
+
+### Startup preferences
+
+- Choose All, Favorites, Installed or Updates as the opening page in Settings → General.
+  Installed and Updates always check the saved provider. All and Favorites let you
+  skip the startup scan independently of Kapsel release checks.
+- Optionally restore the last category and search when opening All. Remembered
+  searches are stored locally in plain text.
+- Start with keyboard focus in search or the application list and choose whether to show
+  Details. Existing configurations keep the full catalog, search focus and visible details.
+  These preferences are saved on normal close and apply on the next launch.
+
+### Catalog preferences
+
+- Choose Compact, Default or Comfortable row spacing in Settings → Catalog.
+  Hide application icons in the list, Details and quick search with one switch.
+- Optionally group favorites first without changing the reviewed execution order.
+  Selection and quick search follow the application through changes in display order.
+- Limit the catalog, quick search and category counts to applications with an ID for
+  the selected provider. Hidden rows leave the checked selection; favorites are retained.
+- Installed and Update labels appear by default when provider inventory is fresh.
+  Settings → Catalog respects an existing choice to hide them.
+- Sort each group A–Z or Z–A, show package IDs, narrow searches by
+  excluding descriptions and optionally start with the FOSS filter enabled.
+
+### Catalog shortcuts
+
+- Clear the main or floating search with one click while keeping other filters intact.
+- Use Page Up and Page Down in quick search (`Ctrl+K`) to move by the number of
+  rows that fit in the window. The counter tracks the selected result.
+- Copy the selected provider's package ID from the application's context menu.
+  Copy buttons in Details now identify their field in tooltips and accessible labels.
+- With the list focused, refresh inventory with `F5`, toggle a favorite with `Ctrl+D`
+  and copy a provider ID with `Ctrl+Shift+C`. Double-click a row to show Details.
+  The context menu also offers a shortcut to the official website.
+- See inventory age, catalog counts and stale or unavailable results in the sidebar.
+
+### Settings and local data
+
+- Search Settings by name to jump directly to the matching page.
+- Adjust sidebar width, category counts, the FOSS label and reduced motion.
+- About now shows storage usage, portable status, folder shortcuts and project links.
+  Copy the version or preview and copy local system information.
+- Check for Kapsel releases at every launch, daily, weekly or manually. See the last
+  attempt in UTC and open official release notes. Existing startup preferences carry
+  over. Downloads and restarts still require confirmation.
+
+### Activity and maintenance
+
+- Optionally reopen Activity on failures and restart requests, control auto-scroll and
+  display UTC observation times without modifying logs or copied output.
+- Inspect log count and size, open the logs folder and review logs older than 7, 14,
+  30, 60 or 90 days. The default remains 30 days. Deletion always requires confirmation.
+- Fixed duplicate desktop manifests in x64 MinGW builds and updated `zbus` to 6.10.0
+  for non-Windows targets. The website now opens the latest published changelog entry.
+
 ## 1.7.0 - 2026-12-27
 
 Kapsel 1.7.0 brings sequential installs and updates to the portable Windows app.

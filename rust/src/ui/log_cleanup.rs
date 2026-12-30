@@ -1,6 +1,6 @@
 use super::activity::Tone;
 use super::*;
-use kapsel::logs::retention::{CleanupPlan, RETENTION_DAYS, Scope};
+use kapsel::logs::retention::{CleanupPlan, Scope};
 
 #[derive(Default)]
 pub(super) struct CleanupState {
@@ -36,13 +36,24 @@ impl CatalogView {
                 return;
             }
         };
+        let retention_days = self
+            .preferences
+            .session
+            .as_ref()
+            .map(|session| session.retention_days())
+            .unwrap_or(30);
         self.cleanup.busy = true;
         self.cleanup.status = Some((
             "Reviewing logs… Nothing has been deleted.".into(),
             Tone::Info,
         ));
         let task = cx.background_executor().spawn(async move {
-            kapsel::logs::retention::review(&directory, std::time::SystemTime::now(), scope)
+            kapsel::logs::retention::review_with_days(
+                &directory,
+                std::time::SystemTime::now(),
+                scope,
+                retention_days,
+            )
         });
         cx.spawn(async move |this, cx| {
             let plan = task.await;
@@ -59,7 +70,7 @@ impl CatalogView {
                     }
                     Ok(_) => {
                         this.cleanup.status = Some((format!(
-                            "No eligible logs older than {RETENTION_DAYS} days. Nothing deleted."
+                            "No eligible logs older than {retention_days} days. Nothing deleted."
                         ), Tone::Neutral))
                     }
                     Err(error) => this.cleanup.status = Some((error, Tone::Danger)),
@@ -101,6 +112,7 @@ impl CatalogView {
                     "Log cleanup: {} deleted · {} changed/missing (skipped) · {} could not be deleted.",
                     report.deleted, report.skipped, report.failed
                 ), tone));
+                this.refresh_log_summary(cx);
                 cx.notify();
             });
         }).detach();
@@ -120,7 +132,7 @@ impl CatalogView {
             ),
             Scope::Old => (
                 "Delete old Kapsel logs?",
-                format!("Older than {RETENTION_DAYS} days."),
+                format!("Older than {} days.", plan.retention_days()),
             ),
         };
         div().id("log-cleanup-confirmation").absolute().inset_0().occlude()

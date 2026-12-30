@@ -86,6 +86,18 @@ END
 "#
     );
     let gnu = env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu");
+    // GPUI already embeds the desktop manifest. MinGW GCC also searches its
+    // startup paths for default-manifest.o. Supply an empty AMD64 COFF header
+    // in a dedicated prefix for just the two GPUI links.
+    let prefix = (env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-gnu")).then(|| {
+        let dir = out.join("gpui-startup");
+        fs::create_dir_all(&dir).expect("Cannot create MinGW startup directory");
+        let mut header = [0u8; 20];
+        header[..2].copy_from_slice(&0x8664u16.to_le_bytes());
+        fs::write(dir.join("default-manifest.o"), header)
+            .expect("Cannot write MinGW startup object");
+        dir
+    });
     let compiler =
         env::var_os("RC").unwrap_or_else(|| if gnu { "windres" } else { "rc.exe" }.into());
     // The simulator gets the same icon, but must not identify itself as the product executable.
@@ -115,6 +127,9 @@ END
             "Cannot start Windows resource compiler; put windres (GNU) or rc.exe (Windows SDK) on PATH, or set RC",
         );
         assert!(status.success(), "Windows resource compilation failed");
+        if let Some(dir) = &prefix {
+            println!("{target}=-B{}/", dir.display());
+        }
         println!("{target}={}", resource.display());
     }
 }

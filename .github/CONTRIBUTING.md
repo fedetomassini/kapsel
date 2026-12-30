@@ -29,7 +29,7 @@ Do not introduce a provider framework or new dependency without a concrete requi
 For catalog data, edit `src/applications.json`, then run `npm run docs:catalog`;
 never hand-edit the generated table.
 Use exact provider IDs, official HTTPS links, boolean FOSS values and existing categories.
-Use `na` for an unavailable provider. Check aliases before adding duplicate package identifiers.
+Use `na` for an unavailable provider. Check for existing names and package IDs before suggesting a new entry.
 Use the [app suggestion issue](https://github.com/fedetomassini/kapsel/issues/new?template=app-suggestion.yml)
 for new apps. Include independent adoption, publisher/release history and a supported published provider
 package; disclose any publisher or paid relationship. Maintainers select candidates, run read-only

@@ -61,9 +61,15 @@ impl CatalogView {
         if self.preferences.saved {
             return self.authorize_update_close(cx);
         }
-        let Some(session) = self.preferences.session.clone() else {
+        let Some(mut session) = self.preferences.session.clone() else {
             return true;
         };
+        if session.catalog_flag(CatalogFlag::RememberLastSearch) {
+            session.set_last_search(&self.filter.query);
+        }
+        if session.catalog_flag(CatalogFlag::RememberLastCategory) {
+            session.set_last_category(self.filter.category.as_deref());
+        }
         let provider = self.provider;
         let state = self.preferences.window;
         self.preferences.saving = true;

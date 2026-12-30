@@ -5,6 +5,7 @@ use std::{
 };
 
 pub const RETENTION_DAYS: u64 = 30;
+pub const MAX_RETENTION_DAYS: u64 = 365;
 const MAX_DIRECTORY_ENTRIES: usize = 10_000;
 
 struct Candidate {
@@ -16,6 +17,7 @@ struct Candidate {
 
 pub struct CleanupPlan {
     pub scope: Scope,
+    retention_days: u64,
     root: PathBuf,
     cutoff: SystemTime,
     candidates: Vec<Candidate>,
@@ -38,6 +40,9 @@ impl CleanupPlan {
     }
     pub fn directory(&self) -> &Path {
         &self.root
+    }
+    pub fn retention_days(&self) -> u64 {
+        self.retention_days
     }
 }
 
@@ -142,14 +147,27 @@ pub fn plan_cleanup(root: &Path, now: SystemTime) -> Result<CleanupPlan, String>
 }
 
 pub fn review(root: &Path, now: SystemTime, scope: Scope) -> Result<CleanupPlan, String> {
+    review_with_days(root, now, scope, RETENTION_DAYS)
+}
+
+pub fn review_with_days(
+    root: &Path,
+    now: SystemTime,
+    scope: Scope,
+    retention_days: u64,
+) -> Result<CleanupPlan, String> {
+    if !(1..=MAX_RETENTION_DAYS).contains(&retention_days) {
+        return Err("Log retention must be between 1 and 365 days.".into());
+    }
     let cutoff = if scope == Scope::All {
         now
     } else {
-        now.checked_sub(Duration::from_secs(RETENTION_DAYS * 24 * 60 * 60))
+        now.checked_sub(Duration::from_secs(retention_days * 24 * 60 * 60))
             .ok_or("Cannot determine log retention cutoff.")?
     };
     let mut plan = CleanupPlan {
         scope,
+        retention_days,
         root: root.to_owned(),
         cutoff,
         candidates: Vec::new(),

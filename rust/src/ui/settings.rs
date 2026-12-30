@@ -9,6 +9,7 @@ use kapsel::{
 pub(super) enum Page {
     General,
     Appearance,
+    Catalog,
     Updates,
     Activity,
     Shortcuts,
@@ -16,9 +17,10 @@ pub(super) enum Page {
 }
 
 impl Page {
-    const ALL: [(Self, &str, UiIcon); 6] = [
+    const ALL: [(Self, &str, UiIcon); 7] = [
         (Self::General, "General", UiIcon::Settings),
         (Self::Appearance, "Appearance", UiIcon::Palette),
+        (Self::Catalog, "Catalog", UiIcon::Catalog),
         (Self::Updates, "Updates", UiIcon::Refresh),
         (Self::Activity, "Activity", UiIcon::Activity),
         (Self::Shortcuts, "Keyboard shortcuts", UiIcon::Keyboard),
@@ -30,6 +32,217 @@ impl Page {
         let count = Self::ALL.len();
         Self::ALL[(index + if forward { 1 } else { count - 1 }) % count].0
     }
+
+    fn keywords(self) -> &'static [&'static str] {
+        match self {
+            Self::General => &[
+                "provider",
+                "startup page",
+                "focus search on startup",
+                "show details on startup",
+                "remember last category",
+                "remember last search",
+                "check provider inventory on startup",
+                "remember window",
+                "favorites",
+            ],
+            Self::Appearance => &[
+                "theme",
+                "color mode",
+                "sidebar width",
+                "show category counts",
+                "show foss label",
+                "reduced motion",
+                "contrast",
+            ],
+            Self::Catalog => &[
+                "row density",
+                "sort order",
+                "show application icons",
+                "favorites first",
+                "hide unsupported applications",
+                "installed indicators",
+                "inline package ids",
+                "search descriptions",
+                "foss-only startup filter",
+                "foss filter",
+            ],
+            Self::Updates => &[
+                "automatic kapsel update checks",
+                "check frequency",
+                "last check",
+                "release notes",
+                "changelog",
+                "github",
+            ],
+            Self::Activity => &[
+                "word wrap",
+                "auto-scroll output",
+                "observed timestamps",
+                "reopen activity on failure",
+                "log retention",
+                "log cleanup",
+                "logs folder",
+                "search cache",
+            ],
+            Self::Shortcuts => &["keyboard", "shortcuts", "keys", "f5", "ctrl"],
+            Self::About => &[
+                "copy version",
+                "website",
+                "release history",
+                "system information",
+                "data folder",
+                "storage",
+                "portable",
+                "notices",
+                "license",
+            ],
+        }
+    }
+
+    fn matches_query(self, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        if query.is_empty() {
+            return true;
+        }
+        let label = Self::ALL
+            .iter()
+            .find(|entry| entry.0 == self)
+            .map_or("", |entry| entry.1);
+        label.to_lowercase().contains(&query)
+            || self
+                .keywords()
+                .iter()
+                .any(|keyword| keyword.contains(&query))
+    }
+
+    pub(super) fn search(query: &str) -> Option<Self> {
+        let query = query.trim().to_lowercase();
+        if query.is_empty() {
+            return None;
+        }
+        Self::ALL
+            .iter()
+            .map(|entry| entry.0)
+            .find(|page| page.matches_query(&query))
+    }
+}
+
+#[derive(Default)]
+pub(super) struct AboutInfo {
+    pub(super) loading: bool,
+    generation: u64,
+    pub(super) system: Option<Result<String, String>>,
+    pub(super) storage: Option<Result<StorageUsage, String>>,
+}
+
+pub(super) struct StorageUsage {
+    data_directory: std::path::PathBuf,
+    portable: bool,
+    preferences_bytes: u64,
+    update_settings_bytes: u64,
+    log_files: usize,
+    log_bytes: u64,
+    unreadable_logs: usize,
+    favorites: usize,
+}
+
+fn regular_file_size(path: Option<&std::path::Path>) -> u64 {
+    path.and_then(|path| std::fs::symlink_metadata(path).ok())
+        .filter(|metadata| metadata.is_file())
+        .map_or(0, |metadata| metadata.len())
+}
+
+fn gather_storage(
+    preferences_path: Option<&std::path::Path>,
+    update_settings_path: Option<&std::path::Path>,
+    log_directory: Option<&std::path::Path>,
+    favorites: usize,
+) -> Result<StorageUsage, String> {
+    let preferences_path = preferences_path.ok_or("Cannot resolve the preferences path.")?;
+    let data_directory = preferences_path
+        .parent()
+        .ok_or("Cannot resolve the data directory.")?
+        .to_path_buf();
+    let portable = kapsel::data::portable_directory()
+        .map(|directory| directory.is_some())
+        .map_err(|error| error.to_string())?;
+    let logs = match log_directory {
+        Some(directory) => kapsel::logs::summarize(directory)?,
+        None => return Err("Cannot resolve the logs directory.".into()),
+    };
+    Ok(StorageUsage {
+        data_directory,
+        portable,
+        preferences_bytes: regular_file_size(Some(preferences_path)),
+        update_settings_bytes: regular_file_size(update_settings_path),
+        log_files: logs.files,
+        log_bytes: logs.bytes,
+        unreadable_logs: logs.inaccessible,
+        favorites,
+    })
+}
+
+#[cfg(windows)]
+fn windows_version() -> String {
+    #[repr(C)]
+    struct OsVersionInfoW {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform_id: u32,
+        csd_version: [u16; 128],
+    }
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn RtlGetVersion(info: *mut OsVersionInfoW) -> i32;
+    }
+    let mut info: OsVersionInfoW = unsafe { std::mem::zeroed() };
+    info.size = std::mem::size_of::<OsVersionInfoW>() as u32;
+    if unsafe { RtlGetVersion(&mut info) } == 0 {
+        format!(
+            "Windows {}.{} (build {})",
+            info.major, info.minor, info.build
+        )
+    } else {
+        "Windows (version unavailable)".into()
+    }
+}
+
+#[cfg(not(windows))]
+fn windows_version() -> String {
+    "Windows (not detected on this host)".into()
+}
+
+fn sanitized_system_info() -> String {
+    let mut lines = vec![
+        format!("Kapsel {}", env!("CARGO_PKG_VERSION")),
+        windows_version(),
+        format!("Architecture: {}", std::env::consts::ARCH),
+    ];
+    for provider in [Provider::Winget, Provider::Chocolatey] {
+        let version =
+            kapsel::inventory::provider_version(provider).unwrap_or_else(|| "not available".into());
+        lines.push(format!("{}: {version}", provider.display_name()));
+    }
+    lines.join("\n")
+}
+
+fn retention_option(days: u64) -> (&'static str, &'static str) {
+    match days {
+        7 => ("retention-7", "7 days"),
+        14 => ("retention-14", "14 days"),
+        30 => ("retention-30", "30 days"),
+        60 => ("retention-60", "60 days"),
+        _ => ("retention-90", "90 days"),
+    }
+}
+
+fn url_link(label: &'static str, url: &'static str) -> Button {
+    control(label, label, false)
+        .icon(UiIcon::External)
+        .on_click(move |_, _, cx| cx.open_url(url))
 }
 
 pub(super) fn link(label: &'static str, path: &'static str) -> Button {
@@ -80,7 +293,13 @@ fn menu_link(label: &'static str, path: &'static str) -> PopupMenuItem {
         .on_click(move |_, _, cx| cx.open_url(&format!("https://github.com/{REPOSITORY}{path}")))
 }
 
-pub(super) fn row(title: &'static str, hint: &'static str, action: impl IntoElement) -> gpui::Div {
+pub(super) fn row(
+    title: impl Into<SharedString>,
+    hint: impl Into<SharedString>,
+    action: impl IntoElement,
+) -> gpui::Div {
+    let title = title.into();
+    let hint = hint.into();
     div()
         .flex()
         .items_center()
@@ -107,14 +326,104 @@ pub(super) fn row(title: &'static str, hint: &'static str, action: impl IntoElem
 }
 
 impl CatalogView {
+    fn flag_switch(
+        &self,
+        id: &'static str,
+        title: &'static str,
+        flag: CatalogFlag,
+        cx: &mut Context<Self>,
+    ) -> Switch {
+        let read_only = self.preferences.session.is_none() || self.preferences.saving;
+        Switch::new(id)
+            .accessibility_label(title)
+            .checked(self.catalog_flag(flag))
+            .disabled(read_only)
+            .on_click(cx.listener(move |this, enabled, _, cx| {
+                if this.preferences.saving {
+                    return;
+                }
+                if let Some(session) = &mut this.preferences.session {
+                    session.set_catalog_flag(flag, *enabled);
+                }
+                match flag {
+                    CatalogFlag::ReducedMotion => {
+                        cx.set_reduce_motion(*enabled);
+                        cx.notify();
+                    }
+                    CatalogFlag::ActivityAutoScroll => {
+                        this.activity.auto_scroll = *enabled;
+                        cx.notify();
+                    }
+                    CatalogFlag::ActivityTimestamps => {
+                        this.activity.timestamps = *enabled;
+                        cx.notify();
+                    }
+                    CatalogFlag::ReopenActivityOnFailure
+                    | CatalogFlag::CategoryCounts
+                    | CatalogFlag::FossLabel
+                    | CatalogFlag::InstalledIndicator
+                    | CatalogFlag::PackageIds
+                    | CatalogFlag::StartupFossOnly => cx.notify(),
+                    _ => this.refilter(cx),
+                }
+            }))
+    }
+
+    pub(super) fn refresh_about(&mut self, cx: &mut Context<Self>) {
+        if self.about.loading {
+            return;
+        }
+        self.notices = std::env::current_exe()
+            .ok()
+            .map(|p| p.with_file_name(NOTICES_FILE))
+            .filter(|p| p.is_file());
+        self.about.generation += 1;
+        let generation = self.about.generation;
+        self.about.loading = true;
+        self.about.system = None;
+        self.about.storage = None;
+        let preferences_path = kapsel::preferences::path().ok();
+        let update_settings_path = kapsel::self_update::settings_path().ok();
+        let log_directory = kapsel::logs::directory().ok();
+        let favorites = self.favorites.len();
+        let task = cx.background_executor().spawn(async move {
+            let system = Ok(sanitized_system_info());
+            let storage = gather_storage(
+                preferences_path.as_deref(),
+                update_settings_path.as_deref(),
+                log_directory.as_deref(),
+                favorites,
+            );
+            (system, storage)
+        });
+        cx.spawn(async move |this, cx| {
+            let (system, storage) = task.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.about.generation != generation {
+                    return;
+                }
+                this.about.loading = false;
+                this.about.system = Some(system);
+                this.about.storage = Some(storage);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     pub(super) fn main_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let owner = cx.weak_entity();
-        Button::new("main-menu")
+        let update_ready = self.updates.available();
+        let button = Button::new("main-menu")
             .accessibility_label("Main menu")
             .ghost()
             .compact()
             .icon(UiIcon::Menu)
             .size(px(24.))
+            .when(update_ready, |button| {
+                button.tooltip("Main menu · Kapsel update available")
+            })
             .dropdown_menu(move |menu, _, cx| {
                 let Some(view) = owner.upgrade() else {
                     return menu;
@@ -166,7 +475,20 @@ impl CatalogView {
                             }),
                         ))
                 })
-            })
+            });
+        div().relative().child(button).when(update_ready, |view| {
+            view.child(
+                div()
+                    .absolute()
+                    .top(px(3.))
+                    .right(px(3.))
+                    .size(px(7.))
+                    .rounded_full()
+                    .bg(rgb(ACCENT))
+                    .border_1()
+                    .border_color(rgb(BACKGROUND)),
+            )
+        })
     }
 
     pub(super) fn open_settings(
@@ -190,11 +512,13 @@ impl CatalogView {
                 .filter(|f| f == &self.search.focus_handle(cx) || f == &self.list_focus);
         }
         self.settings = Some(page);
+        self.settings_query.clear();
+        self.settings_search
+            .update(cx, |input, cx| input.set_value("", window, cx));
         if page == Page::About {
-            self.notices = std::env::current_exe()
-                .ok()
-                .map(|p| p.with_file_name(NOTICES_FILE))
-                .filter(|p| p.is_file());
+            self.refresh_about(cx);
+        } else if page == Page::Activity {
+            self.refresh_log_summary(cx);
         }
         self.updates.confirm = false;
         self.settings_scroll.set_offset(gpui::point(px(0.), px(0.)));
@@ -369,6 +693,56 @@ impl CatalogView {
                             }))
                     })),
             )
+            .child(row(
+                "Sidebar width",
+                "Adjust the left navigation width.",
+                div()
+                    .flex()
+                    .gap_1()
+                    .children(kapsel::preferences::SidebarWidth::OPTIONS.map(|width| {
+                        let id = match width {
+                            kapsel::preferences::SidebarWidth::Compact => "sidebar-compact",
+                            kapsel::preferences::SidebarWidth::Default => "sidebar-default",
+                            kapsel::preferences::SidebarWidth::Wide => "sidebar-wide",
+                        };
+                        let selected = self.sidebar_width() == width;
+                        control(id, width.name(), selected)
+                            .disabled(self.preferences.session.is_none() || self.preferences.saving)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.preferences.saving
+                                    && let Some(session) = &mut this.preferences.session
+                                {
+                                    session.set_sidebar_width(width);
+                                    cx.notify();
+                                }
+                            }))
+                    })),
+            ))
+            .child(row(
+                "Reduced motion",
+                "Minimize theme and interface transitions. Also applied on launch.",
+                self.flag_switch(
+                    "reduced-motion",
+                    "Reduced motion",
+                    CatalogFlag::ReducedMotion,
+                    cx,
+                ),
+            ))
+            .child(row(
+                "Category counts",
+                "Show application counts beside sidebar categories.",
+                self.flag_switch(
+                    "category-counts",
+                    "Category counts",
+                    CatalogFlag::CategoryCounts,
+                    cx,
+                ),
+            ))
+            .child(row(
+                "FOSS label",
+                "Show the FOSS license column in the catalog and the license note in Details.",
+                self.flag_switch("foss-label", "FOSS label", CatalogFlag::FossLabel, cx),
+            ))
             .child(section_label(if self.preferences.session.is_some() {
                 "Changes apply immediately and are saved on normal close."
             } else {
@@ -377,8 +751,32 @@ impl CatalogView {
     }
 
     fn general_settings(&self, cx: &mut Context<Self>) -> gpui::Div {
+        use kapsel::preferences::Preferences;
         let session = self.preferences.session.as_ref();
         let read_only = session.is_none() || self.preferences.saving;
+        let startup = session.map(Preferences::startup_page).unwrap_or_default();
+        let toggle = |id: &'static str,
+                      title: &'static str,
+                      hint,
+                      checked,
+                      set: fn(&mut Preferences, bool)| {
+            row(
+                title,
+                hint,
+                Switch::new(id)
+                    .accessibility_label(title)
+                    .checked(checked)
+                    .disabled(read_only)
+                    .on_click(cx.listener(move |this, enabled, _, cx| {
+                        if !this.preferences.saving
+                            && let Some(session) = &mut this.preferences.session
+                        {
+                            set(session, *enabled);
+                            cx.notify();
+                        }
+                    })),
+            )
+        };
         div()
             .child(row(
                 "Package provider",
@@ -398,19 +796,74 @@ impl CatalogView {
                 ),
             ))
             .child(row(
+                "Startup page",
+                "View to open on next launch.",
+                div()
+                    .flex()
+                    .gap_1()
+                    .children(StartupPage::OPTIONS.map(|page| {
+                        control(page.name(), page.name(), startup == page)
+                            .disabled(read_only)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.preferences.saving
+                                    && let Some(session) = &mut this.preferences.session
+                                {
+                                    session.set_startup_page(page);
+                                    cx.notify();
+                                }
+                            }))
+                    })),
+            ))
+            .child(toggle(
+                "startup-search",
+                "Focus search on startup",
+                "Turn off to start with keyboard focus in the application list.",
+                session.is_none_or(Preferences::focus_search_on_startup),
+                Preferences::set_focus_search_on_startup,
+            ))
+            .child(toggle(
+                "startup-details",
+                "Show details on startup",
+                "Open the details panel on launch. Toggle it anytime with Ctrl+I.",
+                session.is_none_or(Preferences::show_details_on_startup),
+                Preferences::set_show_details_on_startup,
+            ))
+            .child(toggle(
+                "remember-window",
                 "Remember window position",
                 "Restore size, position and maximized state on startup.",
-                Switch::new("remember-window")
-                    .checked(session.is_none_or(|s| s.remember_window()))
-                    .disabled(read_only)
-                    .on_click(cx.listener(|this, enabled, _, cx| {
-                        if !this.preferences.saving
-                            && let Some(session) = &mut this.preferences.session
-                        {
-                            session.set_remember_window(*enabled);
-                            cx.notify();
-                        }
-                    })),
+                session.is_none_or(Preferences::remember_window),
+                Preferences::set_remember_window,
+            ))
+            .child(row(
+                "Remember last category",
+                "Restore the last category on launch. Only applies when Startup page is All; the startup page takes precedence.",
+                self.flag_switch(
+                    "remember-last-category",
+                    "Remember last category",
+                    CatalogFlag::RememberLastCategory,
+                    cx,
+                ),
+            ))
+            .child(row(
+                "Remember last search",
+                "Restore the last search query on launch. Only applies when Startup page is All; the startup page takes precedence.",
+                self.flag_switch(
+                    "remember-last-search",
+                    "Remember last search",
+                    CatalogFlag::RememberLastSearch,
+                    cx,
+                ),
+            ))
+            .child(row(
+                "Check provider inventory on startup",
+                "Check WinGet or Chocolatey inventory on launch. Separate from Kapsel release checks. Installed and Updates startup pages always need a fresh check before package actions.",
+                self.flag_switch(
+                    "startup-provider-check",
+                    "Check provider inventory on startup",
+                    CatalogFlag::CheckProviderOnStartup,
+                    cx,
+                ),
             ))
             .child(row(
                 "Favorites",
@@ -435,9 +888,196 @@ impl CatalogView {
             )
     }
 
+    fn catalog_settings(&self, cx: &mut Context<Self>) -> gpui::Div {
+        use kapsel::preferences::SortOrder;
+        let session = self.preferences.session.as_ref();
+        let read_only = session.is_none() || self.preferences.saving;
+        let density = session.map(|s| s.density()).unwrap_or_default();
+        let sort = session.map(|s| s.sort_order()).unwrap_or_default();
+        let options = [
+            (
+                CatalogFlag::Icons,
+                "Show application icons",
+                "Show logos in the list, Details and quick search.",
+            ),
+            (
+                CatalogFlag::FavoritesFirst,
+                "Favorites first",
+                "List favorites first, keeping each group in the selected sort order.",
+            ),
+            (
+                CatalogFlag::HideUnsupported,
+                "Hide unsupported applications",
+                "Only show apps with an ID for the selected provider, including in quick search.",
+            ),
+            (
+                CatalogFlag::InstalledIndicator,
+                "Installed indicators",
+                "Show Installed or Update labels on list rows when the provider inventory is fresh.",
+            ),
+            (
+                CatalogFlag::PackageIds,
+                "Inline package IDs",
+                "Show the selected provider package ID beside each list row.",
+            ),
+            (
+                CatalogFlag::SearchDescriptions,
+                "Search descriptions",
+                "Include description text in catalog and quick search. Both provider IDs remain searchable.",
+            ),
+            (
+                CatalogFlag::StartupFossOnly,
+                "FOSS-only startup filter",
+                "Start with the FOSS-only filter enabled. The toolbar button still toggles it for the current view.",
+            ),
+        ];
+        div()
+            .child(row(
+                "Row density",
+                "Adjust spacing in the application list.",
+                div()
+                    .flex()
+                    .gap_1()
+                    .children(Density::OPTIONS.map(|choice| {
+                        control(choice.name(), choice.name(), choice == density)
+                            .disabled(read_only)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.preferences.saving
+                                    && let Some(session) = &mut this.preferences.session
+                                {
+                                    session.set_density(choice);
+                                    if let Some(row) = this.selected_row() {
+                                        this.scroll.scroll_to_item(row, ScrollStrategy::Center);
+                                    }
+                                    cx.notify();
+                                }
+                            }))
+                    })),
+            ))
+            .child(row(
+                "Sort order",
+                "Order applications alphabetically within the current list and favorites group.",
+                div()
+                    .flex()
+                    .gap_1()
+                    .children(SortOrder::OPTIONS.map(|choice| {
+                        let id = match choice {
+                            SortOrder::Ascending => "sort-ascending",
+                            SortOrder::Descending => "sort-descending",
+                        };
+                        control(id, choice.name(), choice == sort)
+                            .disabled(read_only)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.preferences.saving
+                                    && let Some(session) = &mut this.preferences.session
+                                {
+                                    session.set_sort_order(choice);
+                                }
+                                this.refilter(cx);
+                            }))
+                    })),
+            ))
+            .children(options.map(|(flag, title, hint)| {
+                row(title, hint, self.flag_switch(flag.key(), title, flag, cx))
+            }))
+            .child(
+                section_label(if read_only {
+                    "Preferences are unavailable for editing."
+                } else {
+                    "The startup filter applies on next launch. Other changes apply immediately. Settings are saved on normal close."
+                })
+                .mt_4(),
+            )
+    }
+
     fn activity_settings(&self, cx: &mut Context<Self>) -> gpui::Div {
         use kapsel::logs::retention::Scope;
         let bytes = self.applications.cache_bytes();
+        let retention_days = self
+            .preferences
+            .session
+            .as_ref()
+            .map(|session| session.retention_days())
+            .unwrap_or(30);
+        let read_only = self.preferences.session.is_none() || self.preferences.saving;
+        let mut panel = div()
+            .child(row(
+                "Word wrap",
+                "Wrap long lines in Output and Diagnostics.",
+                Switch::new("wrap-activity")
+                    .checked(self.activity.wrap)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_wrap(cx))),
+            ))
+            .child(row(
+                "Reopen Activity on failure",
+                "Show Activity after a failure or restart request, including in a queue. Keyboard focus stays where it is.",
+                self.flag_switch("reopen-activity", "Reopen Activity on failure", CatalogFlag::ReopenActivityOnFailure, cx),
+            ))
+            .child(row(
+                "Auto-scroll output",
+                "Follow new log text while running. Scrolling up or pausing still stops following.",
+                self.flag_switch(
+                    "activity-auto-scroll",
+                    "Auto-scroll output",
+                    CatalogFlag::ActivityAutoScroll,
+                    cx,
+                ),
+            ))
+            .child(row(
+                "Observed timestamps",
+                "Prefix preview lines with the UTC observation time. The original raw logs are unchanged.",
+                self.flag_switch(
+                    "activity-timestamps",
+                    "Observed timestamps",
+                    CatalogFlag::ActivityTimestamps,
+                    cx,
+                ),
+            ))
+            .child(row(
+                "Activity panel",
+                "Inspect the latest operation and its logs.",
+                control("show-activity", "Open Activity", false).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.close_settings(window, cx);
+                        this.activity_open = true;
+                        this.refresh_log_summary(cx);
+                        cx.notify();
+                    },
+                )),
+            ))
+            .child(row(
+                "Logs folder",
+                self.activity.summary_text(),
+                control("open-logs-folder", "Open logs folder", false).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.open_logs_directory(cx);
+                        this.refresh_log_summary(cx);
+                    },
+                )),
+            ))
+            .child(row(
+                "Retention period",
+                "Old Logs cleanup reviews files older than this period. Nothing is deleted automatically.",
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(kapsel::preferences::RETENTION_DAY_OPTIONS.map(|days| {
+                        let (id, label) = retention_option(days);
+                        control(id, label, days == retention_days)
+                            .disabled(read_only)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.preferences.saving
+                                    && let Some(session) = &mut this.preferences.session
+                                {
+                                    session.set_retention_days(days);
+                                    this.cleanup.status = None;
+                                    cx.notify();
+                                }
+                            }))
+                    })),
+            ))
+        ;
         let review = |id, label, scope| {
             control(id, label, false)
                 .disabled(
@@ -452,28 +1092,10 @@ impl CatalogView {
                     this.review_logs(scope, cx);
                 }))
         };
-        div()
-            .child(row(
-                "Word wrap",
-                "Wrap long lines in Output and Diagnostics.",
-                Switch::new("wrap-activity")
-                    .checked(self.activity.wrap)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_wrap(cx))),
-            ))
-            .child(row(
-                "Activity panel",
-                "Inspect the latest operation and its logs.",
-                control("show-activity", "Open Activity", false).on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.close_settings(window, cx);
-                        this.activity_open = true;
-                        cx.notify();
-                    },
-                )),
-            ))
+        panel = panel
             .child(row(
                 "Log cleanup",
-                "Review logs before deleting them. Old logs are over 30 days old.",
+                format!("Review logs before deleting them. Old logs are over {retention_days} days old. Nothing is deleted until you confirm the preview."),
                 div()
                     .flex()
                     .gap_2()
@@ -500,10 +1122,41 @@ impl CatalogView {
                                 cx.notify();
                             })),
                     ),
-            ))
+            ));
+        panel
     }
 
-    fn about(&self, scale: f32) -> gpui::Div {
+    fn about(&self, scale: f32, cx: &mut Context<Self>) -> gpui::Div {
+        let storage = match &self.about.storage {
+            Some(Ok(storage)) => format!(
+                "Favorites: {} · Preferences: {} · Update settings: {} · Logs: {} files, {}{}",
+                storage.favorites,
+                kapsel::logs::format_bytes(storage.preferences_bytes),
+                kapsel::logs::format_bytes(storage.update_settings_bytes),
+                storage.log_files,
+                kapsel::logs::format_bytes(storage.log_bytes),
+                if storage.unreadable_logs > 0 {
+                    format!(" · {} unreadable", storage.unreadable_logs)
+                } else {
+                    String::new()
+                }
+            ),
+            Some(Err(error)) => format!("Storage summary unavailable: {error}"),
+            None if self.about.loading => "Measuring local storage…".into(),
+            None => "Storage summary not loaded.".into(),
+        };
+        let data_directory = self.about.storage.as_ref().and_then(|result| {
+            result
+                .as_ref()
+                .ok()
+                .map(|storage| storage.data_directory.clone())
+        });
+        let portable = self.about.storage.as_ref().map(|result| match result {
+            Ok(storage) if storage.portable => "Portable · Data folder beside Kapsel.exe",
+            Ok(_) => "Standard user data",
+            Err(error) => error.as_str(),
+        });
+        let executable = std::env::current_exe().ok();
         div()
             .flex()
             .flex_col()
@@ -523,24 +1176,43 @@ impl CatalogView {
                     )
                     .child(
                         div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
                             .text_color(rgb(ACCENT))
-                            .child(format!("Version {}", env!("CARGO_PKG_VERSION"))),
+                            .child(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                            .child(
+                                control("copy-version", "Copy version", false).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.copy_metadata("version", env!("CARGO_PKG_VERSION"), cx);
+                                    },
+                                )),
+                            ),
                     )
                     .child(section_label("A native package manager for Windows."))
                     .child(
                         div()
                             .flex()
+                            .flex_wrap()
+                            .justify_center()
                             .gap_3()
                             .child(link("GitHub", ""))
+                            .child(url_link("Website", "https://fedetomassini.github.io/kapsel/"))
+                            .child(link("Release history", "/releases"))
+                            .child(link("Changelog", "/blob/main/.github/CHANGELOG.md"))
                             .child(link("User guide", "/blob/main/docs/USER_GUIDE.md")),
                     ),
             )
             .children(
                 [
-                    ("Platform", "Windows x64"),
-                    ("Framework", "GPUI"),
-                    ("Language", "Rust"),
-                    ("License", "MIT"),
+                    ("Platform", "Windows x64".to_owned()),
+                    ("Framework", "GPUI".to_owned()),
+                    ("Language", "Rust".to_owned()),
+                    ("License", "MIT".to_owned()),
+                    (
+                        "Storage mode",
+                        portable.unwrap_or("Measuring…").to_owned(),
+                    ),
                 ]
                 .map(|(label, value)| {
                     div()
@@ -553,6 +1225,64 @@ impl CatalogView {
                         .child(value)
                 }),
             )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_3()
+                    .child(
+                        control("open-data-directory", "Open data folder", false)
+                            .icon(UiIcon::External)
+                            .disabled(data_directory.is_none())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(Ok(storage)) = &this.about.storage {
+                                    cx.reveal_path(&storage.data_directory);
+                                }
+                            })),
+                    )
+                    .child(
+                        control("show-executable", "Show executable in Explorer", false)
+                            .icon(UiIcon::External)
+                            .disabled(executable.is_none())
+                            .on_click({
+                                let executable = executable.clone();
+                                move |_, _, cx| {
+                                    if let Some(executable) = &executable {
+                                        cx.reveal_path(executable);
+                                    }
+                                }
+                            }),
+                    ),
+            )
+            .child(section_label(storage))
+            .child(row(
+                "System information",
+                "Copy a sanitized summary: Kapsel version, Windows build, architecture and provider versions only. Never uploaded automatically.",
+                if self.about.system.as_ref().is_some_and(|result| result.is_ok()) {
+                    control("copy-system-info", "Copy system information", false).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            if let Some(Ok(text)) = &this.about.system {
+                                let text = text.clone();
+                                this.copy_metadata("system information", &text, cx);
+                            }
+                        }),
+                    )
+                } else {
+                    control("copy-system-info", "Loading…", false).disabled(true)
+                },
+            ))
+            .when_some(self.about.system.as_ref(), |view, result| match result {
+                Ok(text) => view.child(
+                    div()
+                        .p_3()
+                        .rounded(px(4.))
+                        .bg(rgb(SURFACE))
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .text_size(px(11.))
+                        .child(text.clone()),
+                ),
+                Err(error) => view.child(div().text_size(px(12.)).text_color(rgb(crate::theme::DANGER)).child(error.clone())),
+            })
             .when_some(self.notices.clone(), |view, path| {
                 view.child(
                     control("notices", "Show third-party notices in Explorer", false)
@@ -577,16 +1307,22 @@ impl CatalogView {
         let body = match page {
             Page::General => self.general_settings(cx),
             Page::Appearance => self.appearance_settings(window, cx),
+            Page::Catalog => self.catalog_settings(cx),
             Page::Updates => self.update_settings(cx),
             Page::Activity => self.activity_settings(cx),
-            Page::About => self.about(window.scale_factor()),
+            Page::About => self.about(window.scale_factor(), cx),
             Page::Shortcuts => div().children(
                 [
                     ("Settings", "Ctrl+,"),
                     ("Quick search", "Ctrl+K"),
+                    ("Page through quick results", "PgUp / PgDn"),
                     ("Focus search", "Ctrl+F"),
                     ("Focus catalog", "Ctrl+L"),
                     ("Toggle details", "Ctrl+I"),
+                    ("Refresh provider inventory", "F5"),
+                    ("Toggle favorite for selected row", "Ctrl+D"),
+                    ("Copy selected provider ID", "Ctrl+Shift+C"),
+                    ("Reveal details", "Double-click a row"),
                     ("Navigate list or settings", "↑ / ↓"),
                     ("Switch theme in Appearance", "← / →"),
                     ("First or last catalog row", "Home / End"),
@@ -665,22 +1401,47 @@ impl CatalogView {
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child("Settings"),
                             )
-                            .children(Page::ALL.map(|(item, label, icon)| {
-                                div()
-                                    .when(item == Page::About, |row| {
-                                        row.mt_auto().border_t_1().border_color(rgb(BORDER)).pt_2()
+                            .child(div().px_1().mb_2().child(
+                                Input::new(&self.settings_search).cleanable(true).h(px(28.)),
+                            ))
+                            .children(
+                                Page::ALL
+                                    .into_iter()
+                                    .filter(|(item, _, _)| {
+                                        self.settings_query.is_empty()
+                                            || item.matches_query(&self.settings_query)
+                                            || *item == page
                                     })
-                                    .when(item != Page::About, |row| row.mb(px(3.)))
-                                    .child(
-                                        navigation_control(label, label, icon, item == page)
-                                            .when(item != page, |b| b.ghost())
-                                            .h(px(28.))
-                                            .disabled(self.updates.installing)
-                                            .on_click(cx.listener(move |this, _, window, cx| {
-                                                this.open_settings(item, window, cx)
-                                            })),
-                                    )
-                            })),
+                                    .map(|(item, label, icon)| {
+                                        div()
+                                            .when(item == Page::About, |row| {
+                                                row.mt_auto()
+                                                    .border_t_1()
+                                                    .border_color(rgb(BORDER))
+                                                    .pt_2()
+                                            })
+                                            .when(item != Page::About, |row| row.mb(px(3.)))
+                                            .child(
+                                                navigation_control(
+                                                    label,
+                                                    label,
+                                                    icon,
+                                                    item == page,
+                                                    (item == Page::Updates
+                                                        && self.updates.available())
+                                                    .then(|| "New".into()),
+                                                )
+                                                .when(item != page, |b| b.ghost())
+                                                .h(px(28.))
+                                                .disabled(self.updates.installing)
+                                                .on_click(cx.listener(
+                                                    move |this, _, window, cx| {
+                                                        this.open_settings(item, window, cx)
+                                                    },
+                                                )),
+                                            )
+                                    }),
+                            ),
                     )
                     .child(
                         div()

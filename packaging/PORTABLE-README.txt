@@ -9,6 +9,7 @@ No Node.js, Python or Rust toolchain should be needed to run the application.
 
 Keep the empty kapsel.portable marker beside kapsel.exe. Its presence selects:
   Data/preferences.json
+  Data/update-settings.json
   Data/Logs/
 These paths are relative to the executable, never the working directory.
 Data is created as needed and is NOT included in a fresh package.
@@ -39,8 +40,9 @@ exceptional published declarations. Open it with a text viewer.
 No license directory is generated at startup. This is a plain attribution
 document, not a separate archive or licensing approval system.
 Download the complete ZIP from the official GitHub Releases page.
-Kapsel checks for updates when opened; disable this in About > Updates if desired.
-About > Updates also offers manual checks and confirmed portable apply/restart.
+Settings > Updates controls Kapsel release checks: every launch (default),
+daily, weekly or manual. Downloads and applying an update require confirmation.
+Settings > General controls the separate startup scan for installed packages.
 No silent installation, shortcuts, PATH registration or installer is provided.
 
 Documentation and support: https://github.com/fedetomassini/kapsel

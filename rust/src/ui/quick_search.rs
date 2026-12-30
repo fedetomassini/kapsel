@@ -1,6 +1,15 @@
 use super::*;
 use gpui::{EntityInputHandler, Keystroke, MouseButton, rgba};
 
+const RESULT_HEIGHT: f32 = 48.;
+
+fn quick_layout(window: &Window) -> (f32, usize) {
+    let height = f32::from(window.viewport_size().height);
+    let top = if height < 660. { 16. } else { 85. };
+    let rows = ((height - top - 184.) / RESULT_HEIGHT).clamp(1., 8.) as usize;
+    (top, rows)
+}
+
 impl CatalogView {
     pub(super) fn toggle_quick_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.is_some()
@@ -16,7 +25,7 @@ impl CatalogView {
         }
         self.previous_focus = window.focused(cx);
         self.quick_open = true;
-        self.quick_results = (0..self.applications.len()).collect();
+        self.quick_results = self.catalog_matches(&CatalogFilter::default());
         self.quick_row = 0;
         self.quick_input
             .update(cx, |input, cx| input.set_value("", window, cx));
@@ -40,9 +49,11 @@ impl CatalogView {
         };
         self.close_quick_search(window, cx);
         self.reset_filters(window, cx);
-        self.inspect_application(index, cx);
+        let Some(row) = self.visible.iter().position(|&i| i == index) else {
+            return;
+        };
+        self.select_row(row, cx);
         self.show_details = true;
-        self.scroll.scroll_to_item(index, ScrollStrategy::Center);
         window.focus(&self.list_focus, cx);
     }
 
@@ -55,6 +66,11 @@ impl CatalogView {
         let normalized_key = keystroke.key.to_ascii_lowercase();
         let key = normalized_key.as_str();
         if let Some(page) = self.settings {
+            if self.settings_search.focus_handle(cx).is_focused(window)
+                && !matches!(key, "escape" | "tab")
+            {
+                return;
+            }
             let cycle_theme = page == Page::Appearance
                 && matches!(key, "left" | "right")
                 && keystroke.modifiers == gpui::Modifiers::default();
@@ -113,6 +129,46 @@ impl CatalogView {
             cx.stop_propagation();
             return;
         }
+        let search_focused = self.search.focus_handle(cx).is_focused(window);
+        if !self.quick_open && !search_focused {
+            let plain = keystroke.modifiers == gpui::Modifiers::default();
+            let control_only = keystroke.modifiers.control
+                && !keystroke.modifiers.alt
+                && !keystroke.modifiers.shift
+                && !keystroke.modifiers.platform;
+            if key == "f5" && plain {
+                self.refresh_inventory(cx);
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
+            if control_only && key == "d" {
+                if let Some(index) = self.selected_index()
+                    && self.preferences.session.is_some()
+                    && !self.preferences.saving
+                {
+                    self.toggle_favorite(index, cx);
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
+            let copy_id = keystroke.modifiers.control
+                && keystroke.modifiers.shift
+                && !keystroke.modifiers.alt
+                && !keystroke.modifiers.platform;
+            if copy_id && key == "c" {
+                if let Some(app) = self.selected_index().map(|index| &self.applications[index])
+                    && let Some(id) = self.provider_id(app).map(str::to_owned)
+                {
+                    let label = format!("{} ID", self.provider.display_name());
+                    self.copy_metadata(&label, &id, cx);
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
+        }
         let toggle_row = key == "space" && keystroke.modifiers == gpui::Modifiers::default();
         let select_all = key == "a"
             && keystroke.modifiers.control
@@ -157,13 +213,19 @@ impl CatalogView {
             match key {
                 "escape" => self.close_quick_search(window, cx),
                 "enter" => self.accept_quick_search(window, cx),
-                "down" => {
-                    self.quick_row =
-                        (self.quick_row + 1).min(self.quick_results.len().saturating_sub(1));
-                    cx.notify();
-                }
-                "up" => {
-                    self.quick_row = self.quick_row.saturating_sub(1);
+                "up" | "down" | "pageup" | "pagedown" => {
+                    let step = match key {
+                        "up" | "down" => 1,
+                        _ if keystroke.modifiers == gpui::Modifiers::default() => {
+                            quick_layout(window).1
+                        }
+                        _ => return,
+                    };
+                    self.quick_row = if matches!(key, "up" | "pageup") {
+                        self.quick_row.saturating_sub(step)
+                    } else {
+                        (self.quick_row + step).min(self.quick_results.len().saturating_sub(1))
+                    };
                     cx.notify();
                 }
                 "tab" => window.focus(&self.quick_input.focus_handle(cx), cx),
@@ -184,9 +246,13 @@ impl CatalogView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let scale = window.scale_factor();
-        let height = f32::from(window.viewport_size().height);
-        let top = if height < 660. { 16. } else { 85. };
-        let rows = ((height - top - 184.) / 48.).clamp(1., 8.) as usize;
+        let (top, rows) = quick_layout(window);
+        let icons = self.catalog_flag(CatalogFlag::Icons);
+        let scope = if self.catalog_flag(CatalogFlag::HideUnsupported) {
+            self.provider.display_name()
+        } else {
+            "Entire catalog"
+        };
         let start = self.quick_row.saturating_sub(rows - 1);
         let end = (start + rows).min(self.quick_results.len());
         div()
@@ -238,16 +304,17 @@ impl CatalogView {
                                             .child("esc to close"),
                                     ),
                             )
-                            .child(Input::new(&self.quick_input).h(px(36.)))
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(rgb(MUTED))
-                                    .child(format!(
-                                        "{} results · Entire catalog",
-                                        self.quick_results.len()
-                                    )),
-                            ),
+                            .child(Input::new(&self.quick_input).cleanable(true).h(px(36.)))
+                            .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(
+                                match self.quick_results.len() {
+                                    0 => format!("No results · {scope}"),
+                                    1 => format!("1 result · {scope}"),
+                                    count => format!(
+                                        "{} of {count} results · {scope}",
+                                        self.quick_row + 1
+                                    ),
+                                },
+                            )),
                     )
                     .when(self.quick_results.is_empty(), |view| {
                         view.child(
@@ -262,7 +329,7 @@ impl CatalogView {
                         let app = &self.applications[self.quick_results[row]];
                         div()
                             .id(("quick-result", row))
-                            .h(px(48.))
+                            .h(px(RESULT_HEIGHT))
                             .px_4()
                             .flex()
                             .items_center()
@@ -275,9 +342,11 @@ impl CatalogView {
                             }))
                             .hover(|style| style.bg(rgb(HOVER)))
                             .cursor_pointer()
-                            .child(crate::brand::application_icon(
-                                &app.key, &app.name, 28., scale,
-                            ))
+                            .when(icons, |row| {
+                                row.child(crate::brand::application_icon(
+                                    &app.key, &app.name, 28., scale,
+                                ))
+                            })
                             .child(
                                 div()
                                     .flex()

@@ -440,24 +440,6 @@
 		"winget": "GitHub.GitHubDesktop",
 		"foss": true
 	},
-	"gog": {
-		"category": "Games",
-		"choco": "goggalaxy",
-		"content": "GOG Galaxy",
-		"description": "GOG Galaxy is a gaming client that offers DRM-free games, additional content, and more.",
-		"link": "https://www.gog.com/galaxy",
-		"winget": "GOG.Galaxy",
-		"foss": false
-	},
-	"golang": {
-		"category": "Development",
-		"choco": "golang",
-		"content": "Go",
-		"description": "Go (or Golang) is a statically typed, compiled programming language designed for simplicity, reliability, and efficiency.",
-		"link": "https://go.dev/",
-		"winget": "GoLang.Go",
-		"foss": true
-	},
 	"googledrive": {
 		"category": "Utilities",
 		"choco": "googledrive",
@@ -501,15 +483,6 @@
 		"description": "HandBrake is an open-source video transcoder, allowing you to convert video from nearly any format to a selection of widely supported codecs.",
 		"link": "https://handbrake.fr/",
 		"winget": "HandBrake.HandBrake",
-		"foss": true
-	},
-	"heroiclauncher": {
-		"category": "Games",
-		"choco": "na",
-		"content": "Heroic Games Launcher",
-		"description": "Heroic Games Launcher is an open-source alternative game launcher for Epic Games Store.",
-		"link": "https://heroicgameslauncher.com/",
-		"winget": "HeroicGamesLauncher.HeroicGamesLauncher",
 		"foss": true
 	},
 	"hwinfo": {
@@ -611,15 +584,6 @@
 		"winget": "Jellyfin.Server",
 		"foss": true
 	},
-	"jetbrains": {
-		"category": "Development",
-		"choco": "jetbrainstoolbox",
-		"content": "Jetbrains Toolbox",
-		"description": "Jetbrains Toolbox is a platform for easy installation and management of JetBrains developer tools.",
-		"link": "https://www.jetbrains.com/toolbox/",
-		"winget": "JetBrains.Toolbox",
-		"foss": false
-	},
 	"jpegview": {
 		"category": "Utilities",
 		"choco": "jpegview",
@@ -699,15 +663,6 @@
 		"description": "Media Player Classic Qute Theater",
 		"link": "https://github.com/mpc-qt/mpc-qt",
 		"winget": "mpc-qt.mpc-qt",
-		"foss": true
-	},
-	"matrix": {
-		"category": "Communications",
-		"choco": "element-desktop",
-		"content": "Element",
-		"description": "Element is a client for Matrix; an open network for secure, decentralized communication.",
-		"link": "https://element.io/",
-		"winget": "Element.Element",
 		"foss": true
 	},
 	"modrinth": {
@@ -845,15 +800,6 @@
 		"winget": "OpenJS.NodeJS.LTS",
 		"foss": true
 	},
-	"notepadplus": {
-		"category": "Multimedia Tools",
-		"choco": "notepadplusplus",
-		"content": "Notepad++",
-		"description": "Notepad++ is a free, open-source code editor and Notepad replacement with support for multiple languages.",
-		"link": "https://notepad-plus-plus.org/",
-		"winget": "Notepad++.Notepad++",
-		"foss": true
-	},
 	"nuget": {
 		"category": "Microsoft Tools",
 		"choco": "nuget.commandline",
@@ -935,15 +881,6 @@
 		"winget": "OpenVPNTechnologies.OpenVPNConnect",
 		"foss": true
 	},
-	"OVirtualBox": {
-		"category": "Utilities",
-		"choco": "virtualbox",
-		"content": "Oracle VirtualBox",
-		"description": "Oracle VirtualBox is a powerful and free open-source virtualization tool for x86 and AMD64/Intel64 architectures.",
-		"link": "https://www.virtualbox.org/",
-		"winget": "Oracle.VirtualBox",
-		"foss": true
-	},
 	"policyplus": {
 		"category": "Utilities",
 		"choco": "na",
@@ -952,15 +889,6 @@
 		"link": "https://github.com/Fleex255/PolicyPlus",
 		"winget": "Fleex255.PolicyPlus",
 		"foss": true
-	},
-	"processexplorer": {
-		"category": "Microsoft Tools",
-		"choco": "na",
-		"content": "Process Explorer",
-		"description": "Process Explorer is a task manager and system monitor.",
-		"link": "https://learn.microsoft.com/sysinternals/downloads/process-explorer",
-		"winget": "Microsoft.Sysinternals.ProcessExplorer",
-		"foss": false
 	},
 	"Paintdotnet": {
 		"category": "Multimedia Tools",
@@ -1983,7 +1911,7 @@
 		"category": "Development",
 		"choco": "golang",
 		"content": "Go",
-		"description": "Go is an open-source programming language designed for simple, reliable, and efficient software.",
+		"description": "Go (Golang) is an open-source, statically typed, compiled programming language.",
 		"link": "https://go.dev/",
 		"winget": "GoLang.Go",
 		"foss": true
@@ -2064,7 +1992,7 @@
 		"category": "Utilities",
 		"choco": "notepadplusplus",
 		"content": "Notepad++",
-		"description": "Notepad++ is a lightweight text and source code editor for Windows.",
+		"description": "Notepad++ is a free, open-source text and source code editor for Windows with support for multiple languages.",
 		"link": "https://notepad-plus-plus.org/",
 		"winget": "Notepad++.Notepad++",
 		"foss": true
@@ -2190,7 +2118,7 @@
 		"category": "Games",
 		"choco": "goggalaxy",
 		"content": "GOG Galaxy",
-		"description": "GOG Galaxy is a game launcher and library client from GOG.",
+		"description": "GOG Galaxy is a game launcher and library client for DRM-free games from GOG.",
 		"link": "https://www.gog.com/galaxy",
 		"winget": "GOG.Galaxy",
 		"foss": false
@@ -2280,7 +2208,7 @@
 		"category": "Pro Tools",
 		"choco": "virtualbox",
 		"content": "VirtualBox",
-		"description": "VirtualBox is a cross-platform virtualization application.",
+		"description": "Oracle VirtualBox is a cross-platform virtualization tool for running guest operating systems in virtual machines.",
 		"link": "https://www.virtualbox.org/",
 		"winget": "Oracle.VirtualBox",
 		"foss": true

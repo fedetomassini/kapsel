@@ -202,72 +202,245 @@ pub fn settings_path() -> Result<PathBuf, String> {
 }
 
 // Keep update settings separate so legacy preference schemas and unknown fields are untouched.
-pub fn startup_enabled() -> bool {
-    let Ok(path) = settings_path() else {
-        return false;
-    };
-    read_startup_setting(&path)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CheckFrequency {
+    #[default]
+    Launch,
+    Daily,
+    Weekly,
+    Manual,
 }
 
-fn read_startup_setting(path: &std::path::Path) -> bool {
-    if std::fs::symlink_metadata(path)
-        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
-    {
-        return true;
+impl CheckFrequency {
+    pub const OPTIONS: [Self; 4] = [Self::Launch, Self::Daily, Self::Weekly, Self::Manual];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Launch => "Every launch",
+            Self::Daily => "Daily",
+            Self::Weekly => "Weekly",
+            Self::Manual => "Manual",
+        }
     }
-    download::read_bounded(path, 256)
-        .ok()
-        .and_then(|bytes| crate::preferences::parse_json(std::str::from_utf8(&bytes).ok()?).ok())
-        .is_some_and(|value| value == serde_json::json!({"schema":1,"check_on_startup":true}))
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Launch => "launch",
+            Self::Daily => "daily",
+            Self::Weekly => "weekly",
+            Self::Manual => "manual",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Self::OPTIONS
+            .into_iter()
+            .find(|option| option.key() == value)
+    }
+
+    fn interval_seconds(self) -> Option<u64> {
+        match self {
+            Self::Launch => Some(0),
+            Self::Daily => Some(24 * 60 * 60),
+            Self::Weekly => Some(7 * 24 * 60 * 60),
+            Self::Manual => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateSettings {
+    pub check_on_startup: bool,
+    pub frequency: CheckFrequency,
+    pub last_check: Option<u64>,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            check_on_startup: true,
+            frequency: CheckFrequency::Launch,
+            last_check: None,
+        }
+    }
+}
+
+impl UpdateSettings {
+    pub fn due(&self, now: u64) -> bool {
+        if !self.check_on_startup {
+            return false;
+        }
+        match self.frequency.interval_seconds() {
+            None => false,
+            Some(0) => true,
+            Some(interval) => self
+                .last_check
+                .is_none_or(|last| now.saturating_sub(last) >= interval),
+        }
+    }
+}
+
+fn parse_update_settings(value: &serde_json::Value) -> Option<UpdateSettings> {
+    let map = value.as_object()?;
+    let schema = map.get("schema")?.as_u64()?;
+    match schema {
+        // Legacy schema 1 files remain readable and are upgraded only when safely rewritten.
+        1 => {
+            if map.len() != 2 {
+                return None;
+            }
+            let check_on_startup = map.get("check_on_startup")?.as_bool()?;
+            Some(UpdateSettings {
+                check_on_startup,
+                frequency: CheckFrequency::Launch,
+                last_check: None,
+            })
+        }
+        2 => {
+            const KNOWN: [&str; 4] = [
+                "schema",
+                "check_on_startup",
+                "check_frequency",
+                "last_check",
+            ];
+            if map.len() < 3
+                || map.len() > KNOWN.len()
+                || map.keys().any(|key| !KNOWN.contains(&key.as_str()))
+            {
+                return None;
+            }
+            let check_on_startup = map.get("check_on_startup")?.as_bool()?;
+            let frequency = CheckFrequency::parse(map.get("check_frequency")?.as_str()?)?;
+            let last_check = match map.get("last_check") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(value) => Some(value.as_u64()?),
+            };
+            Some(UpdateSettings {
+                check_on_startup,
+                frequency,
+                last_check,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn serialize_update_settings(settings: &UpdateSettings) -> String {
+    let mut map = serde_json::Map::new();
+    map.insert("schema".into(), 2.into());
+    map.insert("check_on_startup".into(), settings.check_on_startup.into());
+    map.insert("check_frequency".into(), settings.frequency.key().into());
+    if let Some(last_check) = settings.last_check {
+        map.insert("last_check".into(), last_check.into());
+    }
+    format!("{}\n", serde_json::Value::Object(map))
+}
+
+fn read_settings_file(path: &std::path::Path) -> Result<Option<UpdateSettings>, ()> {
+    match std::fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(()),
+        Ok(metadata) => {
+            if !metadata.is_file() {
+                return Err(());
+            }
+        }
+    }
+    let bytes = download::read_bounded(path, 256).map_err(|_| ())?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| ())?;
+    let value = crate::preferences::parse_json(text).map_err(|_| ())?;
+    let settings = parse_update_settings(&value).ok_or(())?;
+    Ok(Some(settings))
+}
+
+pub fn load_settings() -> UpdateSettings {
+    let Ok(path) = settings_path() else {
+        return UpdateSettings {
+            check_on_startup: false,
+            ..Default::default()
+        };
+    };
+    match read_settings_file(&path) {
+        Ok(Some(settings)) => settings,
+        Ok(None) => UpdateSettings::default(),
+        // Damaged, unknown or ambiguous files are preserved and never treated as consent.
+        Err(()) => UpdateSettings {
+            check_on_startup: false,
+            ..Default::default()
+        },
+    }
+}
+
+pub fn startup_enabled() -> bool {
+    load_settings().check_on_startup
 }
 
 pub fn set_startup_enabled(enabled: bool) -> Result<(), String> {
-    let path = settings_path()?;
-    write_startup_setting(&path, enabled)
+    write_startup_setting(&settings_path()?, enabled)
 }
 
-fn write_startup_setting(path: &std::path::Path, enabled: bool) -> Result<(), String> {
+pub fn set_check_frequency(frequency: CheckFrequency) -> Result<(), String> {
+    write_update_settings(&settings_path()?, |settings| settings.frequency = frequency)
+}
+
+pub fn record_last_check_unix(seconds: u64) -> Result<(), String> {
+    write_update_settings(&settings_path()?, |settings| {
+        settings.last_check = Some(seconds)
+    })
+}
+
+fn write_update_settings(
+    path: &std::path::Path,
+    change: impl FnOnce(&mut UpdateSettings),
+) -> Result<(), String> {
     let parent = path.parent().ok_or("Missing settings directory.")?;
     std::fs::create_dir_all(parent).map_err(|_| "Cannot create update settings directory.")?;
     regular(parent, true)?;
-    let original = match std::fs::symlink_metadata(path) {
+    let (original, mut settings) = match std::fs::symlink_metadata(path) {
         Ok(_) => {
             let bytes = download::read_bounded(path, 256)?;
             let value = std::str::from_utf8(&bytes)
                 .map_err(|_| "Update settings are not UTF-8.".to_string())
                 .and_then(crate::preferences::parse_json)
                 .map_err(|_| "Update settings are damaged; not overwritten.")?;
-            if value.get("schema") != Some(&serde_json::json!(1))
-                || value.as_object().is_none_or(|map| map.len() != 2)
-                || !value
-                    .get("check_on_startup")
-                    .is_some_and(serde_json::Value::is_boolean)
-            {
-                return Err("Unsupported update settings; existing file kept unchanged.".into());
-            }
-            Some(bytes)
+            let settings = parse_update_settings(&value)
+                .ok_or("Unsupported update settings; existing file kept unchanged.")?;
+            (Some(bytes), settings)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            (None, UpdateSettings::default())
+        }
         Err(_) => return Err("Cannot inspect update settings.".into()),
     };
     let temporary = parent.join(format!(".update-settings-{}.tmp", new_id()?));
-    download::write_new(
-        &temporary,
-        format!("{{\"schema\":1,\"check_on_startup\":{enabled}}}\n").as_bytes(),
-    )?;
-    let latest = match std::fs::symlink_metadata(path) {
-        Ok(_) => Some(download::read_bounded(path, 256)?),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(_) => return Err("Cannot recheck update settings.".into()),
-    };
-    if latest != original {
-        let _ = std::fs::remove_file(temporary);
-        return Err("Update settings changed externally; not overwritten.".into());
-    }
-    let result =
-        std::fs::rename(&temporary, path).map_err(|_| "Cannot replace update settings.".into());
+    change(&mut settings);
+    download::write_new(&temporary, serialize_update_settings(&settings).as_bytes())?;
+    let result = (|| {
+        let latest = match std::fs::symlink_metadata(path) {
+            Ok(_) => Some(download::read_bounded(path, 256)?),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => return Err("Cannot recheck update settings.".into()),
+        };
+        if latest != original {
+            return Err("Update settings changed externally; not overwritten.".into());
+        }
+        std::fs::rename(&temporary, path).map_err(|_| "Cannot replace update settings.".into())
+    })();
     if result.is_err() {
         let _ = std::fs::remove_file(temporary);
     }
     result
+}
+
+#[cfg(test)]
+fn read_startup_setting(path: &std::path::Path) -> bool {
+    match read_settings_file(path) {
+        Ok(Some(settings)) => settings.check_on_startup,
+        Ok(None) => true,
+        Err(()) => false,
+    }
+}
+
+fn write_startup_setting(path: &std::path::Path, enabled: bool) -> Result<(), String> {
+    write_update_settings(path, |settings| settings.check_on_startup = enabled)
 }

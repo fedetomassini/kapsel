@@ -85,7 +85,9 @@ not automatically enabled by this repository configuration.
 Entries use stable keys with `content`, `category`, `description`, `link`, `winget`, `choco` and
 boolean `foss`. Use official HTTPS links and exact provider IDs; use `na` when unavailable.
 IDs must begin with an ASCII letter/digit and otherwise contain only letters, digits, `.`, `_`,
-`+` or `-`. Search for aliases before adding a duplicate ID.
+`+` or `-`. Display names and IDs within each provider must be unique, ignoring case.
+Catalog lint also reserves retired keys and checks that each favorite alias in
+`rust/src/catalog.rs` points to an existing entry.
 
 Preserve stable keys to keep favorites attached. Use existing categories unless a new one is justified.
 FOSS means an actual free/open-source license, not merely free of charge.

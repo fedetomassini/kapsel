@@ -45,7 +45,6 @@ pub(super) struct Operation {
     pub(super) command: String,
 }
 
-#[derive(Default)]
 pub(super) struct ActivityState {
     pub(super) operation: Option<Operation>,
     pub(super) result: Option<kapsel::packages::ProcessResult>,
@@ -64,7 +63,44 @@ pub(super) struct ActivityState {
     expanded: bool,
     pub(super) technical: bool,
     pub(super) wrap: bool,
+    pub(super) auto_scroll: bool,
+    pub(super) timestamps: bool,
+    line_stamps: Vec<Option<std::time::SystemTime>>,
+    stamped_preview: std::cell::OnceCell<SharedString>,
+    pub(super) log_summary: Option<Result<kapsel::logs::LogSummary, String>>,
+    summary_request: u64,
     pub(super) scroll: ScrollHandle,
+}
+
+impl Default for ActivityState {
+    fn default() -> Self {
+        Self {
+            operation: None,
+            result: None,
+            logs: None,
+            error: None,
+            elapsed: Duration::ZERO,
+            tab: ActivityTab::Summary,
+            preview: "".into(),
+            preview_error: None,
+            truncated: false,
+            loading: false,
+            reading: false,
+            paused: false,
+            last_read: None,
+            request: 0,
+            expanded: false,
+            technical: false,
+            wrap: false,
+            auto_scroll: true,
+            timestamps: false,
+            line_stamps: Vec::new(),
+            stamped_preview: Default::default(),
+            log_summary: None,
+            summary_request: 0,
+            scroll: ScrollHandle::new(),
+        }
+    }
 }
 
 impl ActivityState {
@@ -73,9 +109,73 @@ impl ActivityState {
         self.loading = false;
         self.last_read = None;
         self.preview = "".into();
+        self.line_stamps.clear();
+        self.stamped_preview.take();
         self.preview_error = None;
         self.truncated = false;
         self.scroll.set_offset(gpui::point(px(0.), px(0.)));
+    }
+
+    pub(super) fn failed(&self) -> bool {
+        self.error.is_some()
+            || matches!(
+                self.result.as_ref().map(|result| &result.outcome),
+                Some(Outcome::Failed | Outcome::RestartRequired)
+            )
+    }
+
+    fn display_preview(&self) -> SharedString {
+        if !self.timestamps {
+            return self.preview.clone();
+        }
+        self.stamped_preview
+            .get_or_init(|| {
+                let mut text = String::new();
+                for (index, line) in self.preview.lines().enumerate() {
+                    if index > 0 {
+                        text.push('\n');
+                    }
+                    match self.line_stamps.get(index).copied().flatten() {
+                        Some(time) => {
+                            let seconds = time
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_secs();
+                            text.push_str(&format!(
+                                "[{:02}:{:02}:{:02} UTC] ",
+                                seconds / 3600 % 24,
+                                seconds / 60 % 60,
+                                seconds % 60
+                            ));
+                        }
+                        None => text.push_str("[earlier] "),
+                    }
+                    text.push_str(line);
+                }
+                text.into()
+            })
+            .clone()
+    }
+
+    pub(super) fn summary_text(&self) -> String {
+        match &self.log_summary {
+            None => "Logs: measuring…".into(),
+            Some(Err(_)) => "Logs: unavailable".into(),
+            Some(Ok(summary)) if summary.missing => "Logs: no files yet".into(),
+            Some(Ok(summary)) if summary.files == 0 && summary.inaccessible == 0 => {
+                "Logs: no files yet".into()
+            }
+            Some(Ok(summary)) => format!(
+                "Logs: {} files · {}{}",
+                summary.files,
+                kapsel::logs::format_bytes(summary.bytes),
+                if summary.inaccessible > 0 {
+                    format!(" · {} unreadable", summary.inaccessible)
+                } else {
+                    String::new()
+                }
+            ),
+        }
     }
 
     pub(super) fn copyable_preview(&self) -> Option<&str> {
@@ -189,7 +289,100 @@ fn notice(message: impl Into<SharedString>, tone: Tone) -> gpui::Div {
         .child(message.into())
 }
 
+fn update_line_stamps(
+    old: &str,
+    old_stamps: &[Option<std::time::SystemTime>],
+    new: &str,
+    live: bool,
+    now: std::time::SystemTime,
+) -> Vec<Option<std::time::SystemTime>> {
+    let new_count = new.lines().count();
+    if new == old {
+        let mut stamps = old_stamps.to_vec();
+        stamps.resize(new_count, None);
+        return stamps;
+    }
+    let stamp = live.then_some(now);
+    if old.is_empty() || !new.starts_with(old) {
+        return vec![stamp; new_count];
+    }
+    let old_count = old.lines().count();
+    let mut stamps = old_stamps.to_vec();
+    stamps.resize(old_count.min(new_count), None);
+    while stamps.len() < new_count {
+        stamps.push(stamp);
+    }
+    stamps.truncate(new_count);
+    stamps
+}
+
 impl CatalogView {
+    pub(super) fn refresh_log_summary(&mut self, cx: &mut Context<Self>) {
+        let directory = match &self.log_directory {
+            Ok(directory) => directory.clone(),
+            Err(error) => {
+                self.activity.log_summary = Some(Err(error.clone()));
+                return;
+            }
+        };
+        self.activity.summary_request += 1;
+        let request = self.activity.summary_request;
+        self.activity.log_summary = None;
+        let task = cx
+            .background_executor()
+            .spawn(async move { kapsel::logs::summarize(&directory) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.activity.summary_request != request {
+                    return;
+                }
+                this.activity.log_summary = Some(result);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn open_logs_directory(&mut self, cx: &mut Context<Self>) {
+        match &self.log_directory {
+            Ok(directory) if directory.exists() => cx.reveal_path(directory),
+            Ok(directory) => {
+                if let Some(parent) = directory.parent() {
+                    cx.reveal_path(parent);
+                }
+                self.feedback =
+                    Some("The logs folder is created by the next provider operation.".into());
+                cx.notify();
+            }
+            Err(error) => {
+                self.feedback = Some(error.clone());
+                cx.notify();
+            }
+        }
+    }
+
+    pub(super) fn toggle_activity_flag(&mut self, flag: CatalogFlag, cx: &mut Context<Self>) {
+        if self.preferences.saving || self.updates.installing {
+            return;
+        }
+        let enabled = match flag {
+            CatalogFlag::ActivityAutoScroll => {
+                self.activity.auto_scroll = !self.activity.auto_scroll;
+                self.activity.auto_scroll
+            }
+            CatalogFlag::ActivityTimestamps => {
+                self.activity.timestamps = !self.activity.timestamps;
+                self.activity.timestamps
+            }
+            _ => return,
+        };
+        if let Some(session) = &mut self.preferences.session {
+            session.set_catalog_flag(flag, enabled);
+        }
+        cx.notify();
+    }
+
     pub(super) fn select_activity_tab(&mut self, tab: ActivityTab, cx: &mut Context<Self>) {
         self.activity.reset_preview();
         self.activity.tab = tab;
@@ -215,6 +408,9 @@ impl CatalogView {
         // Reject a snapshot captured before completion without discarding the user's scroll position.
         self.activity.request += 1;
         self.read_activity_preview(cx);
+        if self.activity_open || self.settings == Some(Page::Activity) {
+            self.refresh_log_summary(cx);
+        }
     }
 
     fn read_activity_preview(&mut self, cx: &mut Context<Self>) {
@@ -252,11 +448,21 @@ impl CatalogView {
                         }
                         let at_bottom = this.activity.scroll.offset().y
                             <= -this.activity.scroll.max_offset().y + px(1.);
+                        let live = this.operation_running;
+                        let now = std::time::SystemTime::now();
+                        this.activity.line_stamps = update_line_stamps(
+                            &this.activity.preview,
+                            &this.activity.line_stamps,
+                            &preview.text,
+                            live,
+                            now,
+                        );
                         this.activity.preview = preview.text.into();
+                        this.activity.stamped_preview.take();
                         this.activity.truncated = preview.truncated;
                         this.activity.preview_error = None;
-                        // Follow output only if the user has not scrolled up to inspect older text.
-                        if !this.activity.paused && at_bottom {
+                        // Follow output only if enabled, not paused, and the user has not scrolled up.
+                        if !this.activity.paused && this.activity.auto_scroll && at_bottom {
                             this.activity.scroll.scroll_to_bottom();
                         }
                     }
@@ -265,6 +471,8 @@ impl CatalogView {
                             return;
                         }
                         this.activity.preview = "".into();
+                        this.activity.line_stamps.clear();
+                        this.activity.stamped_preview.take();
                         this.activity.truncated = false;
                         this.activity.preview_error = Some(error);
                     }
@@ -372,6 +580,15 @@ impl CatalogView {
                     return menu;
                 };
                 view.update(cx, |this, cx| {
+                    menu = menu
+                        .item(PopupMenuItem::new(this.activity.summary_text()).disabled(true))
+                        .item(PopupMenuItem::new("Open logs folder").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.open_logs_directory(cx);
+                                this.refresh_log_summary(cx);
+                            },
+                        )))
+                        .separator();
                     if this.activity.log_path().is_some() {
                         menu = menu
                             .item(
@@ -408,13 +625,35 @@ impl CatalogView {
                         )));
                     }
                     if this.activity.log_path().is_some() {
-                        menu = menu.separator().item(
-                            PopupMenuItem::new("Word wrap")
-                                .checked(this.activity.wrap)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.toggle_wrap(cx);
-                                })),
-                        );
+                        menu = menu
+                            .separator()
+                            .item(
+                                PopupMenuItem::new("Word wrap")
+                                    .checked(this.activity.wrap)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_wrap(cx);
+                                    })),
+                            )
+                            .item(
+                                PopupMenuItem::new("Auto-scroll output")
+                                    .checked(this.activity.auto_scroll)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_activity_flag(
+                                            CatalogFlag::ActivityAutoScroll,
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .item(
+                                PopupMenuItem::new("Observed timestamps")
+                                    .checked(this.activity.timestamps)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.toggle_activity_flag(
+                                            CatalogFlag::ActivityTimestamps,
+                                            cx,
+                                        );
+                                    })),
+                            );
                         if !this.operation_running || this.activity.paused {
                             menu = menu.item(
                                 PopupMenuItem::new("Reload")
@@ -642,7 +881,7 @@ impl CatalogView {
                     .text_size(px(12.))
                     .line_height(px(19.))
                     .when(!self.activity.wrap, |line| line.whitespace_nowrap())
-                    .child(self.activity.preview.clone()),
+                    .child(self.activity.display_preview()),
             );
         }
         let footer = div().flex().items_center().gap_3()

@@ -14,6 +14,8 @@ for compiler prerequisites.
 ## Browse
 
 Search by name, description, stable key or provider identifier. Combine category and FOSS filters.
+Use the × in either search field to clear only its text. Right-click an application to copy its
+WinGet or Chocolatey ID when the selected provider has a catalog entry for it.
 Select an app to inspect details. Use the star in Details or the row's
 right-click menu. **Favorites** filters immediately and combines with the other filters.
 **Installed** in the sidebar opens the selected provider's detected catalog applications, clearing
@@ -24,13 +26,33 @@ Filtering keeps the selected application if it remains visible. Otherwise the fi
 selected. With no matches, the details and package actions clear. To install an application,
 use the catalog or Favorites; Installed and Updates are for managing detected applications.
 
-`Ctrl+K` opens floating search across the whole catalog. Arrows select, Enter reveals the app,
+`Ctrl+K` opens floating search across the catalog, respecting **Hide unsupported applications**
+and **Favorites first** in Settings. The counter shows the selected result's
+position. Up and Down move one row, `PgUp` and `PgDn` move one visible page, Enter reveals the app,
 and Escape or clicking outside cancels. Accepting resets workspace filters to reveal the result.
 `Ctrl+F` focuses workspace search, or the floating search while it is open, without changing either
 query. `Ctrl+K` also closes floating search and restores the previous focus.
 `Ctrl+L` focuses the list, `Ctrl+I` toggles details.
+With the list focused, `F5` refreshes provider inventory, `Ctrl+D` toggles the selected
+favorite and `Ctrl+Shift+C` copies its provider ID when available. Double-click a row to
+show Details. The context menu can open the official website in your browser.
 
 ## Remembered Settings
+
+In **Settings → General**, choose **All**, **Favorites**, **Installed** or **Updates** as the
+startup page. Installed and Updates use the regular startup inventory check for the saved
+provider. Turn off **Focus search on startup** to start in the application list, or turn off
+**Show details on startup** to start with more room for the catalog. These choices take effect
+on the next launch after a normal close. Navigating or pressing `Ctrl+I` during a session
+leaves your startup choices unchanged.
+
+With **All**, you can opt in to remembering the last category and search independently.
+The search is stored in plain text. Turn the option off and close normally to remove it.
+You can skip the initial provider scan for All and Favorites. Installed and Updates still
+request inventory. Sidebar counts cover matching catalog rows before search filters;
+the provider totals also include software outside the catalog. `*` marks previous results,
+`!` a failed scan without results, `–` an unchecked provider and `n/a` unavailable updates.
+Hover over a count for the age or error.
 
 Kapsel saves your provider, theme, color mode and Activity word wrap on normal close.
 With **Remember window position** enabled, Kapsel also saves the window size, position and
@@ -47,7 +69,7 @@ is not silently replaced when detected. See [Configuration](CONFIGURATION.md) fo
 
 ### Installed Applications and Available Updates
 
-Kapsel checks the remembered provider in the background when the window opens, so installed
+By default, Kapsel checks the remembered provider in the background when the window opens, so installed
 applications are detected without pressing **Check for updates**. Switching to an unchecked provider
 or opening a library view with missing, failed or expired results starts a read-only
 refresh. Fresh results are reused rather than queried again on every click.
@@ -61,6 +83,10 @@ Rows/details show installed and available versions. The summary shows provider, 
 age, query errors and omitted output. **No update reported** is not a guarantee of being current;
 **Not detected** is not proof that software is absent. Unsupported or failed queries remain unknown.
 Old results are retained after a failed refresh but cannot enable an update or uninstall.
+If the provider previously detected an installation, that record continues to block Install
+until a successful refresh clears it. **Installation unclear** means the provider returned
+duplicate installed or update IDs, or an update without a matching installed record. Check the package
+in the provider and refresh before trying again. Other packages remain available.
 
 Results expire five minutes after a check starts. Update requires a fresh matching installed version
 and a verified unpinned target. The confirmation names both versions and pins the command to that
@@ -148,7 +174,26 @@ not an independent verification that all application files were removed.
 Open the main menu at the top left or press `Ctrl+,` for **Settings**. Use Up/Down to change
 pages and Escape to close. **General** shares the catalog provider, lets you turn window
 restoration on or off and opens Favorites. **Activity** controls word wrap and opens log review.
-**Keyboard shortcuts** lists commands. **About Kapsel** shows the version, license and project links.
+Search Settings by name to jump to a matching page. **Keyboard shortcuts** lists commands.
+**About Kapsel** shows the version, license, website, release history, storage usage and
+portable status. Open the data or executable location, copy the version or review the local
+system summary before copying it. It includes Kapsel, Windows build, architecture and
+available provider versions queried with `--version`. Kapsel never uploads this summary.
+
+**Settings → Catalog** saves changes on normal close:
+
+- **Row density** changes the main list spacing: Compact, Default or Comfortable.
+- **Show application icons** controls logos in the list, Details and quick search.
+- **Favorites first** groups favorites above other results, keeping both groups alphabetical.
+  This changes display order only. Review the execution order in the batch confirmation.
+- **Hide unsupported applications** limits the catalog, quick search and sidebar counts to apps
+  with an ID for the selected provider. It does not verify availability from the provider.
+  Hidden apps are unchecked but stay in your favorites. Reset filters keeps this preference.
+- **Installed indicators** is on by default. Rows show **Installed** or **Update** when
+  the selected provider has fresh inventory. Turn this option off to hide the labels.
+- Pick A–Z or Z–A within groups. Optionally show provider IDs.
+  Turn off description matching to search names, keys, categories and both IDs.
+- The FOSS-only startup filter applies next launch. Other catalog settings apply immediately.
 
 **Settings → Appearance** lets you choose Kapsel, Cobalt, OLED, Gruvbox, Linear, Absolutely,
 GitHub, Evernight, Everforest, Catppuccin, Hub, Lagoon, Orchid, Nord or Solarized.
@@ -157,6 +202,7 @@ the corresponding palettes, or **System** to follow Windows app colors. The mode
 shows the current Windows setting. Select a card or use Left/Right in Appearance to
 apply a theme immediately. **Restore default** returns to Kapsel in Dark mode. Changes are
 saved on normal close when preferences are available.
+You can also adjust sidebar width, hide category counts or the FOSS label and reduce motion.
 
 **Settings → Updates** checks Kapsel's own releases,
 separately from the catalog's **Check for updates** (which queries winget/Chocolatey packages).
@@ -165,8 +211,12 @@ Unpublished releases, offline/rate-limit errors and missing/unsupported assets d
 If a newer release is found, an arrow appears in the title bar. Select it to see release notes
 as plain text. Expand **Technical details** to inspect the SHA-256 digest.
 
-Startup checking is **on by default**. Turn off **Check for updates on startup** to disable contacting GitHub once per
-launch; it never downloads or installs automatically. GitHub receives the ordinary HTTPS request,
+Startup checking is **on by default**. Choose every launch, daily, weekly or manual.
+Daily and weekly checks run on the first launch at least 24 or 168 hours after the last
+completed attempt, including failed or manual checks. **Last check** shows UTC. Choose
+Manual or disable automatic checks to skip startup requests. An available update also
+appears in the main menu and Settings sidebar. **Official release notes** opens GitHub.
+Downloads and installation require confirmation. GitHub receives the ordinary HTTPS request,
 including IP address and a versioned Kapsel User-Agent; no favorites, logs, credentials or telemetry
 payload are sent. Manual checks remain available.
 
@@ -211,7 +261,7 @@ source branches, tags still building and unpublished drafts are not downloadable
 
 ## Activity
 
-Activity is available from the bottom status bar or context menu. It opens automatically when an operation
+Activity is available from the bottom status bar or context menu. It opens automatically when an individual operation
 starts and shows the **latest operation in this session**, not a persistent history. Its header keeps
 the original application/action/provider and elapsed time even if catalog selection changes.
 Labeled color states distinguish running (blue), completed (green), restart required (amber), failures
@@ -219,6 +269,8 @@ Labeled color states distinguish running (blue), completed (green), restart requ
 **Expand** / **Compact** adjusts the panel while leaving the catalog toolbar accessible; **Hide**
 does not cancel the provider. In **Overview**, expand **Technical details** for the exit code,
 command and log paths. In the **…** menu, **Copy command** copies text only and never executes it.
+Enable **Reopen Activity on failure** in Settings to show the panel after failures or restart
+requests, including in queues, without moving keyboard focus.
 
 Select **Output** (stdout) or **Diagnostics** (stderr)
 as soon as the operation's log files have been created, including while the provider runs.
@@ -239,7 +291,9 @@ The log viewport uses monospace text with scrolling. New output follows the bott
 already there; scroll upward to inspect text without being pulled back, or Pause to freeze a snapshot.
 Use the down arrow to jump to the latest output. The **…** menu offers **Word wrap** and,
 while paused or after completion, **Reload** to reread the selected log.
-**Copy preview** copies only displayed log content, not an error/empty-state message. A truncated
+Turn off **Auto-scroll output** to keep your position. **Observed timestamps** shows when
+Kapsel saw live lines in UTC. Times may reset when the preview rolls over; `[earlier]` marks
+lines without a live observation. Raw logs and **Copy preview** omit these prefixes. A truncated
 preview is clearly marked, and copying it does not copy the rest of the file. **Copy log path**
 copies the selected stream's path. stderr can contain informational diagnostics: its presence alone
 does not determine failure. The provider's numeric result classification remains authoritative.
@@ -255,7 +309,9 @@ preferences and downloaded updates are unaffected.
 
 Under **Log cleanup**, choose **Review all…** to include recent logs, even those of the latest
 operation. Choose **Review old logs…** here or in the Activity menu to inspect only logs older than
-30 days. Nothing is deleted during inspection. Confirm the displayed file count, size and directory
+the selected threshold (7, 14, 30, 60 or 90 days; default 30). The log summary shows file
+count and size and provides a folder shortcut. Nothing is deleted during inspection.
+Confirm the displayed file count, size and directory
 with **Delete reviewed logs** (Ctrl+Enter), or cancel with Escape.
 
 New logs use `kapsel-<timestamp>-<pid>-<provider>-<action>-<package>.stdout.log` and

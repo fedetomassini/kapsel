@@ -4,46 +4,20 @@ use std::{
     path::Path,
 };
 
-// Existing favorites reference both keys. Only grandfather the exact shared targets.
-const LEGACY_TARGETS: &[(&str, &str, &str, &str)] = &[
-    ("gog", "goggalaxy", "GOG.Galaxy", "goggalaxy"),
-    ("go", "golang", "GoLang.Go", "golang"),
-    (
-        "heroic",
-        "heroiclauncher",
-        "HeroicGamesLauncher.HeroicGamesLauncher",
-        "",
-    ),
-    (
-        "jetbrains",
-        "jetbrainstoolbox",
-        "JetBrains.Toolbox",
-        "jetbrainstoolbox",
-    ),
-    ("element", "matrix", "Element.Element", "element-desktop"),
-    (
-        "notepadplus",
-        "notepadplusplus",
-        "Notepad++.Notepad++",
-        "notepadplusplus",
-    ),
-    (
-        "OVirtualBox",
-        "virtualbox",
-        "Oracle.VirtualBox",
-        "virtualbox",
-    ),
-    (
-        "processexplorer",
-        "processxp",
-        "Microsoft.Sysinternals.ProcessExplorer",
-        "",
-    ),
-];
-
 fn lint_targets(apps: &[Application]) -> Result<(), String> {
+    for &(old, current) in kapsel::catalog::LEGACY_KEYS {
+        if apps.iter().any(|app| app.key.eq_ignore_ascii_case(old))
+            || !apps.iter().any(|app| app.key == current)
+        {
+            return Err(format!("Invalid favorite alias: {old} -> {current}"));
+        }
+    }
     let mut seen = BTreeMap::new();
+    let mut names = BTreeSet::new();
     for app in apps {
+        if !names.insert(app.name.to_lowercase()) {
+            return Err(format!("Duplicate application name: {}", app.name));
+        }
         if app.winget_id.is_none() && app.choco_id.is_none() && app.key != "whatsapp" {
             return Err(format!("{}: at least one provider is required", app.key));
         }
@@ -51,15 +25,9 @@ fn lint_targets(apps: &[Application]) -> Result<(), String> {
             let Some(id) = id else { continue };
             let key = app.key.as_str();
             if let Some(other) = seen.insert((provider, id.to_ascii_lowercase()), key) {
-                let known = LEGACY_TARGETS.iter().any(|&(a, b, w, c)| {
-                    ((other, key) == (a, b) || (other, key) == (b, a))
-                        && id.eq_ignore_ascii_case(if provider == "winget" { w } else { c })
-                });
-                if !known {
-                    return Err(format!(
-                        "{provider} target '{id}' shared by '{other}' and '{key}'"
-                    ));
-                }
+                return Err(format!(
+                    "{provider} target '{id}' shared by '{other}' and '{key}'"
+                ));
             }
         }
     }
@@ -174,10 +142,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lint_rejects_new_collisions_and_missing_targets_without_breaking_aliases() {
+    fn lint_rejects_duplicate_names_reserved_keys_shared_ids_and_missing_targets() {
         let mut apps = parse_catalog(BUNDLED_CATALOG).unwrap();
         lint_targets(&apps).unwrap();
         let index = apps.iter().position(|a| a.key == "processmonitor").unwrap();
+        let name = std::mem::replace(&mut apps[index].name, "gog GALAXY".into());
+        assert!(
+            lint_targets(&apps)
+                .unwrap_err()
+                .contains("Duplicate application")
+        );
+        apps[index].name = name;
+        apps[index].key = "GOG".into();
+        assert!(lint_targets(&apps).unwrap_err().contains("favorite alias"));
+        apps[index].key = "processmonitor".into();
         apps[index].choco_id = Some("ProcExp".into());
         assert!(lint_targets(&apps).unwrap_err().contains("choco target"));
         apps[index].choco_id = None;

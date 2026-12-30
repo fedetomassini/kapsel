@@ -4,7 +4,7 @@
 
 This catalog is generated from the validated `src/applications.json` source.
 
-**255 applications across 9 categories.**
+**247 applications across 9 categories.**
 
 ## Browsers
 
@@ -40,7 +40,6 @@ This catalog is generated from the validated `src/applications.json` source.
 | Discord Canary | Discord Canary is the early-release build of Discord for testing upcoming features. | No | `Discord.Discord.Canary` | `discord-canary` | [Open](https://discord.com/) |
 | Dorion | Tiny alternative Discord client with a smaller footprint, snappier startup, themes, plugins and more! | Yes | `SpikeHD.Dorion` | `dorion` | [Open](https://github.com/SpikeHD/Dorion) |
 | Element | Element is a secure Matrix client for decentralized messaging, rooms, and collaboration. | Yes | `Element.Element` | `element-desktop` | [Open](https://element.io/) |
-| Element | Element is a client for Matrix; an open network for secure, decentralized communication. | Yes | `Element.Element` | `element-desktop` | [Open](https://element.io/) |
 | Mattermost | Mattermost Desktop is a team messaging client for self-hosted and cloud Mattermost workspaces. | Yes | `Mattermost.MattermostDesktop` | `mattermost-desktop` | [Open](https://mattermost.com/) |
 | Mumble | Mumble is an open-source, low-latency voice chat application. | Yes | `Mumble.Mumble.Client` | `mumble` | [Open](https://www.mumble.info/) |
 | Proton Mail | Proton Mail is an end-to-end encrypted email service by Proton, protecting your privacy with zero-access encryption. | Yes | `Proton.ProtonMail` | `protonmail` | [Open](https://proton.me/mail) |
@@ -74,13 +73,11 @@ This catalog is generated from the validated `src/applications.json` source.
 | Fork | Fork is a fast Git client with a clean interface for repository management. | No | `Fork.Fork` | `git-fork` | [Open](https://git-fork.com/) |
 | Git | Git is a distributed version control system widely used for tracking changes in source code during software development. | Yes | `Git.Git` | `git` | [Open](https://git-scm.com/) |
 | GitHub Desktop | GitHub Desktop is a visual Git client that simplifies collaboration on GitHub repositories with an easy-to-use interface. | Yes | `GitHub.GitHubDesktop` | `github-desktop` | [Open](https://desktop.github.com/) |
-| Go | Go is an open-source programming language designed for simple, reliable, and efficient software. | Yes | `GoLang.Go` | `golang` | [Open](https://go.dev/) |
-| Go | Go (or Golang) is a statically typed, compiled programming language designed for simplicity, reliability, and efficiency. | Yes | `GoLang.Go` | `golang` | [Open](https://go.dev/) |
+| Go | Go (Golang) is an open-source, statically typed, compiled programming language. | Yes | `GoLang.Go` | `golang` | [Open](https://go.dev/) |
 | GoLand | GoLand is a JetBrains IDE for Go development. | No | `JetBrains.GoLand` | `goland` | [Open](https://www.jetbrains.com/go/) |
 | Helix | Helix is a modal terminal text editor with built-in language server support. | Yes | `Helix.Helix` | `helix` | [Open](https://helix-editor.com/) |
 | Insomnia | Insomnia is an API client for REST, GraphQL, gRPC, and other API development workflows. | Yes | `Insomnia.Insomnia` | `insomnia-rest-api-client` | [Open](https://insomnia.rest/) |
 | IntelliJ IDEA Community | IntelliJ IDEA Community is a free Java and Kotlin IDE from JetBrains. | Yes | `JetBrains.IntelliJIDEA.Community` | `intellijidea-community` | [Open](https://www.jetbrains.com/idea/) |
-| Jetbrains Toolbox | Jetbrains Toolbox is a platform for easy installation and management of JetBrains developer tools. | No | `JetBrains.Toolbox` | `jetbrainstoolbox` | [Open](https://www.jetbrains.com/toolbox/) |
 | JetBrains Toolbox | JetBrains Toolbox manages JetBrains IDE installation, updates, and projects. | No | `JetBrains.Toolbox` | `jetbrainstoolbox` | [Open](https://www.jetbrains.com/toolbox-app/) |
 | Lazygit | Simple terminal UI for git commands. | Yes | `JesseDuffield.lazygit` | `lazygit` | [Open](https://github.com/jesseduffield/lazygit/) |
 | Lua | A 'batteries included environment' for the Lua scripting language on Windows. | Yes | `rjpcomputing.luaforwindows` | `lua` | [Open](https://github.com/rjpcomputing/luaforwindows) |
@@ -124,10 +121,8 @@ This catalog is generated from the validated `src/applications.json` source.
 | EA App | EA App is a platform for accessing and playing Electronic Arts games. | No | `ElectronicArts.EADesktop` | `ea-app` | [Open](https://www.ea.com/ea-app) |
 | Epic Games Launcher | Epic Games Launcher is the client for accessing and playing games from the Epic Games Store. | No | `EpicGames.EpicGamesLauncher` | `epicgameslauncher` | [Open](https://www.epicgames.com/store/en-US/) |
 | GeForce NOW | GeForce NOW is a cloud gaming service that allows you to play high-quality PC games on your device. | No | `Nvidia.GeForceNow` | `nvidia-geforce-now` | [Open](https://www.nvidia.com/en-us/geforce-now/) |
-| GOG Galaxy | GOG Galaxy is a gaming client that offers DRM-free games, additional content, and more. | No | `GOG.Galaxy` | `goggalaxy` | [Open](https://www.gog.com/galaxy) |
-| GOG Galaxy | GOG Galaxy is a game launcher and library client from GOG. | No | `GOG.Galaxy` | `goggalaxy` | [Open](https://www.gog.com/galaxy) |
+| GOG Galaxy | GOG Galaxy is a game launcher and library client for DRM-free games from GOG. | No | `GOG.Galaxy` | `goggalaxy` | [Open](https://www.gog.com/galaxy) |
 | Heroic Games Launcher | Heroic is an open-source game launcher for Epic Games, GOG, and Amazon libraries. | Yes | `HeroicGamesLauncher.HeroicGamesLauncher` | `heroic-games-launcher` | [Open](https://heroicgameslauncher.com/) |
-| Heroic Games Launcher | Heroic Games Launcher is an open-source alternative game launcher for Epic Games Store. | Yes | `HeroicGamesLauncher.HeroicGamesLauncher` | - | [Open](https://heroicgameslauncher.com/) |
 | Itch.io | Itch.io is a digital distribution platform for indie games and creative projects. | Yes | `ItchIo.Itch` | `itch` | [Open](https://itch.io/) |
 | Modrinth App | Modrinth App is a desktop application for managing Minecraft mods and modpacks. | Yes | `Modrinth.ModrinthApp` | - | [Open](https://modrinth.com/app) |
 | Overwolf | Popular platform for game overlays and companion apps (mod managers, trackers, etc.), widely used by gamers. | No | `Overwolf.CurseForge` | `overwolf` | [Open](https://www.overwolf.com/app/overwolf-curseforge) |
@@ -153,7 +148,6 @@ This catalog is generated from the validated `src/applications.json` source.
 | OneDrive | OneDrive is a cloud storage service provided by Microsoft, allowing users to store and share files securely across devices. | No | `Microsoft.OneDrive` | `onedrive` | [Open](https://onedrive.live.com/) |
 | PowerShell | PowerShell is a task automation framework and scripting language designed for system administrators, offering powerful command-line capabilities. | Yes | `Microsoft.PowerShell` | `powershell-core` | [Open](https://github.com/PowerShell/PowerShell) |
 | PowerToys | PowerToys is a set of utilities for power users to enhance productivity, featuring tools like FancyZones, PowerRename, and more. | Yes | `Microsoft.PowerToys` | `powertoys` | [Open](https://github.com/microsoft/PowerToys) |
-| Process Explorer | Process Explorer is a task manager and system monitor. | No | `Microsoft.Sysinternals.ProcessExplorer` | - | [Open](https://learn.microsoft.com/sysinternals/downloads/process-explorer) |
 | Process Explorer | Process Explorer is a Sysinternals process inspection and troubleshooting tool. | No | `Microsoft.Sysinternals.ProcessExplorer` | `procexp` | [Open](https://learn.microsoft.com/sysinternals/downloads/process-explorer) |
 | RDCMan | RDCMan manages multiple remote desktop connections. It is useful for managing server labs where you need regular access to each machine such as automated checkin systems and data centers. | No | `Microsoft.Sysinternals.RDCMan` | `rdcman` | [Open](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman) |
 | SysInternals Process Monitor | SysInternals Process Monitor is an advanced monitoring tool that shows real-time file system, registry, and process/thread activity. | No | `Microsoft.Sysinternals.ProcessMonitor` | `procmon` | [Open](https://docs.microsoft.com/en-us/sysinternals/downloads/procmon) |
@@ -188,7 +182,6 @@ This catalog is generated from the validated `src/applications.json` source.
 | mpc-qt | Media Player Classic Qute Theater | Yes | `mpc-qt.mpc-qt` | `mediainfo` | [Open](https://github.com/mpc-qt/mpc-qt) |
 | mpv | mpv is a free, open-source, and highly configurable media player. | Yes | `mpv.net` | `mpv` | [Open](https://mpv.io/) |
 | NAPS2 (Document Scanner) | NAPS2 is a document scanning application that simplifies the process of creating electronic documents. | Yes | `Cyanfish.NAPS2` | `naps2` | [Open](https://www.naps2.com/) |
-| Notepad++ | Notepad++ is a free, open-source code editor and Notepad replacement with support for multiple languages. | Yes | `Notepad++.Notepad++` | `notepadplusplus` | [Open](https://notepad-plus-plus.org/) |
 | OBS Studio | OBS Studio is a free and open-source software for video recording and live streaming. It supports real-time video/audio capturing and mixing, making it popular among content creators. | Yes | `OBSProject.OBSStudio` | `obs-studio` | [Open](https://obsproject.com/) |
 | Obsidian | Obsidian is a powerful note-taking and knowledge management application. | No | `Obsidian.Obsidian` | `obsidian` | [Open](https://obsidian.md/) |
 | ONLYOffice Desktop | ONLYOffice Desktop is a comprehensive office suite for document editing and collaboration. | Yes | `ONLYOFFICE.DesktopEditors` | `onlyoffice` | [Open](https://www.onlyoffice.com/desktop.aspx) |
@@ -219,7 +212,7 @@ This catalog is generated from the validated `src/applications.json` source.
 | RustDesk | RustDesk is a free and open-source remote desktop application. It provides a secure way to connect to remote machines and access desktop environments. | Yes | - | `rustdesk.portable` | [Open](https://rustdesk.com/) |
 | Simplewall | Simplewall is a free and open-source firewall application for Windows. It allows users to control and manage the inbound and outbound network traffic of applications. | Yes | `Henry++.simplewall` | `simplewall` | [Open](https://github.com/henrypp/simplewall) |
 | Ventoy | Ventoy is an open-source tool for creating bootable USB drives. It supports multiple ISO files on a single USB drive, making it a versatile solution for installing operating systems. | Yes | `Ventoy.Ventoy` | `ventoy` | [Open](https://www.ventoy.net/) |
-| VirtualBox | VirtualBox is a cross-platform virtualization application. | Yes | `Oracle.VirtualBox` | `virtualbox` | [Open](https://www.virtualbox.org/) |
+| VirtualBox | Oracle VirtualBox is a cross-platform virtualization tool for running guest operating systems in virtual machines. | Yes | `Oracle.VirtualBox` | `virtualbox` | [Open](https://www.virtualbox.org/) |
 | VMware Workstation Pro | VMware Workstation Pro runs virtual machines on Windows for development, testing, and lab environments. | No | - | `vmwareworkstation` | [Open](https://www.vmware.com/products/desktop-hypervisor/workstation-and-fusion) |
 | WinSCP | WinSCP is a popular open-source SFTP, FTP, and SCP client for Windows. It allows secure file transfers between a local and a remote computer. | Yes | `WinSCP.WinSCP` | `winscp` | [Open](https://winscp.net/) |
 | WireGuard | WireGuard is a fast and modern VPN (Virtual Private Network) protocol. It aims to be simpler and more efficient than other VPN protocols, providing secure and reliable connections. | Yes | `WireGuard.WireGuard` | `wireguard` | [Open](https://www.wireguard.com/) |
@@ -273,13 +266,12 @@ This catalog is generated from the validated `src/applications.json` source.
 | MSI Afterburner | MSI Afterburner is a graphics card overclocking utility with advanced features. | No | `Guru3D.Afterburner` | `msiafterburner` | [Open](https://www.msi.com/Landing/afterburner) |
 | NanaZip | NanaZip is a fast and efficient file compression and decompression tool. | Yes | `M2Team.NanaZip` | `nanazip` | [Open](https://github.com/M2Team/NanaZip) |
 | Nilesoft Shell | Shell is an expanded context menu tool that adds extra functionality and customization options to the Windows context menu. | No | `Nilesoft.Shell` | `nilesoft-shell` | [Open](https://nilesoft.org/) |
-| Notepad++ | Notepad++ is a lightweight text and source code editor for Windows. | Yes | `Notepad++.Notepad++` | `notepadplusplus` | [Open](https://notepad-plus-plus.org/) |
+| Notepad++ | Notepad++ is a free, open-source text and source code editor for Windows with support for multiple languages. | Yes | `Notepad++.Notepad++` | `notepadplusplus` | [Open](https://notepad-plus-plus.org/) |
 | Notion | Notion is an all-in-one workspace for notes, documents, projects, and collaboration. | No | `Notion.Notion` | `notion` | [Open](https://www.notion.so/) |
 | NVCleanstall | NVCleanstall is a tool designed to customize NVIDIA driver installations, allowing advanced users to control more aspects of the installation process. | No | `TechPowerUp.NVCleanstall` | - | [Open](https://www.techpowerup.com/nvcleanstall/) |
 | OFGB (Oh Frick Go Back) | GUI Tool to remove ads from various places around Windows 11 | Yes | `xM4ddy.OFGB` | `ofgb` | [Open](https://github.com/xM4ddy/OFGB) |
 | OPAutoClicker | A full-fledged autoclicker with two modes of autoclicking, at your dynamic cursor location or at a prespecified location. | No | `OPAutoClicker.OPAutoClicker` | `autoclicker` | [Open](https://www.opautoclicker.com) |
 | OpenRGB | OpenRGB is an open-source RGB lighting control software designed to manage and control RGB lighting for various components and peripherals. | Yes | `OpenRGB.OpenRGB` | `openrgb` | [Open](https://openrgb.org/) |
-| Oracle VirtualBox | Oracle VirtualBox is a powerful and free open-source virtualization tool for x86 and AMD64/Intel64 architectures. | Yes | `Oracle.VirtualBox` | `virtualbox` | [Open](https://www.virtualbox.org/) |
 | Parsec | Parsec is a low-latency, high-quality remote desktop sharing application for collaborating and gaming across devices. | No | `Parsec.Parsec` | `parsec` | [Open](https://parsec.app/) |
 | PeaZip | PeaZip is a free, open-source file archiver utility that supports multiple archive formats and provides encryption features. | Yes | `Giorgiotani.Peazip` | `peazip` | [Open](https://peazip.github.io/) |
 | Policy Plus | Local Group Policy Editor plus more, for all Windows editions. | Yes | `Fleex255.PolicyPlus` | - | [Open](https://github.com/Fleex255/PolicyPlus) |

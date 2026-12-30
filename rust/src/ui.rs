@@ -31,6 +31,7 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use kapsel::catalog::{Application, CatalogFilter, SearchCatalog};
+use kapsel::preferences::{CatalogFlag, Density, StartupPage};
 
 use crate::theme::{
     ACCENT, Appearance, BACKGROUND, BORDER, HOVER, MUTED, Mode, SCHEMES, SELECTION, SIDEBAR,
@@ -80,12 +81,16 @@ pub struct CatalogView {
     appearance: Appearance,
     settings: Option<Page>,
     settings_scroll: ScrollHandle,
+    settings_search: Entity<InputState>,
+    settings_query: String,
+    _settings_search_subscription: Subscription,
+    about: settings::AboutInfo,
     notices: Option<std::path::PathBuf>,
     updates: self_update::Updates,
     inventory: inventory::Inventory,
     inventory_scanner: inventory::Scanner,
     applications: SearchCatalog,
-    categories: Vec<(String, usize)>,
+    categories: Vec<(String, [usize; 3])>,
     filter: CatalogFilter,
     visible: Vec<usize>,
     selected_key: Option<String>,
@@ -129,13 +134,40 @@ impl CatalogView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let (session, preferences_error) = match preferences {
+            Ok(session) => (session, None),
+            Err(error) => (None, Some(error)),
+        };
+        let startup = session
+            .as_ref()
+            .map(|s| s.startup_page())
+            .unwrap_or_default();
         let mut categories = BTreeMap::new();
         for app in &applications {
-            *categories.entry(app.category.clone()).or_insert(0) += 1;
+            let counts = categories.entry(app.category.clone()).or_insert([0; 3]);
+            counts[0] += 1;
+            counts[1] += usize::from(app.winget_id.is_some());
+            counts[2] += usize::from(app.choco_id.is_some());
         }
+        // Startup page wins for Favorites/Installed/Updates; remembered filters only fill All.
+        let remembered_category = (startup == StartupPage::All
+            && session
+                .as_ref()
+                .is_some_and(|s| s.catalog_flag(CatalogFlag::RememberLastCategory)))
+        .then(|| session.as_ref().and_then(|s| s.last_category()))
+        .flatten()
+        .filter(|category| categories.contains_key(category));
+        let remembered_query = (startup == StartupPage::All
+            && session
+                .as_ref()
+                .is_some_and(|s| s.catalog_flag(CatalogFlag::RememberLastSearch)))
+        .then(|| session.as_ref().and_then(|s| s.last_search()))
+        .flatten()
+        .unwrap_or_default();
         let search = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("Search applications, descriptions, package IDs…")
+                .default_value(remembered_query.clone())
                 .clean_on_escape()
         });
         let subscription = cx.subscribe(&search, |this, search, event, cx| {
@@ -152,18 +184,20 @@ impl CatalogView {
                     query: input.read(cx).value().to_string(),
                     ..Default::default()
                 };
-                this.quick_results = this.applications.matching_indices(&filter);
+                this.quick_results = this.catalog_matches(&filter);
                 this.quick_row = 0;
                 cx.notify();
             }
         });
-        let filter = CatalogFilter::default();
+        let filter = CatalogFilter {
+            query: remembered_query,
+            category: remembered_category,
+            foss_only: session
+                .as_ref()
+                .is_some_and(|s| s.catalog_flag(CatalogFlag::StartupFossOnly)),
+        };
         let applications = SearchCatalog::new(applications);
-        let visible = applications.matching_indices(&filter);
-        let selected_key = applications.first().map(|app| app.key.clone());
         let list_focus = cx.focus_handle().tab_stop(true);
-        window.focus(&search.focus_handle(cx), cx);
-        let quick_results = (0..applications.len()).collect();
         let owner = cx.entity().downgrade();
         let owner_window = window.window_handle();
         // Intercept before input-specific bindings can consume shortcuts or move focus behind a modal.
@@ -172,10 +206,11 @@ impl CatalogView {
                 let _ = owner.update(cx, |this, cx| this.quick_keys(&event.keystroke, window, cx));
             }
         });
-        let (session, preferences_error) = match preferences {
-            Ok(session) => (session, None),
-            Err(error) => (None, Some(error)),
-        };
+        if session.as_ref().is_none_or(|s| s.focus_search_on_startup()) {
+            window.focus(&search.focus_handle(cx), cx);
+        } else {
+            window.focus(&list_focus, cx);
+        }
         let favorites = session
             .as_ref()
             .map(|session| session.favorites.clone())
@@ -191,6 +226,14 @@ impl CatalogView {
             }
         });
         Self::start_inventory_clock(cx);
+        let check_inventory_on_startup =
+            matches!(startup, StartupPage::Installed | StartupPage::Updates)
+                || session
+                    .as_ref()
+                    .is_none_or(|s| s.catalog_flag(CatalogFlag::CheckProviderOnStartup));
+        let reduce_motion = session
+            .as_ref()
+            .is_some_and(|s| s.catalog_flag(CatalogFlag::ReducedMotion));
         let appearance = session
             .as_ref()
             .map(|prefs| {
@@ -199,6 +242,9 @@ impl CatalogView {
             })
             .unwrap_or_default();
         appearance.apply(window, cx);
+        if reduce_motion {
+            cx.set_reduce_motion(true);
+        }
         cx.observe_window_appearance(window, |this, window, cx| {
             if this.appearance.mode == Mode::System {
                 this.appearance.apply(window, cx);
@@ -206,10 +252,40 @@ impl CatalogView {
             }
         })
         .detach();
+        let settings_search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Search settings…")
+                .clean_on_escape()
+        });
+        let settings_search_subscription =
+            cx.subscribe(&settings_search, |this, input, event, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings_query = input.read(cx).value().trim().to_lowercase();
+                    if this.settings.is_some()
+                        && !this.settings_query.is_empty()
+                        && let Some(page) = Page::search(&this.settings_query)
+                        && this.settings != Some(page)
+                    {
+                        this.settings = Some(page);
+                        this.updates.confirm = false;
+                        this.settings_scroll.set_offset(gpui::point(px(0.), px(0.)));
+                        if page == Page::About {
+                            this.refresh_about(cx);
+                        } else if page == Page::Activity {
+                            this.refresh_log_summary(cx);
+                        }
+                    }
+                    cx.notify();
+                }
+            });
         let mut view = Self {
             appearance,
             settings: None,
             settings_scroll: ScrollHandle::new(),
+            settings_search,
+            settings_query: String::new(),
+            _settings_search_subscription: settings_search_subscription,
+            about: Default::default(),
             notices: None,
             updates: self_update::Updates::new(runners.self_update),
             inventory: inventory::Inventory::default(),
@@ -217,16 +293,16 @@ impl CatalogView {
             applications,
             categories: categories.into_iter().collect(),
             filter,
-            visible,
-            selected_key,
+            visible: Vec::new(),
+            selected_key: None,
             search,
             list_focus,
             scroll: UniformListScrollHandle::new(),
             details_scroll: ScrollHandle::new(),
-            show_details: true,
+            show_details: session.as_ref().is_none_or(|s| s.show_details_on_startup()),
             feedback: None,
             _search_subscription: subscription,
-            quick_results,
+            quick_results: Vec::new(),
             quick_input,
             quick_row: 0,
             quick_open: false,
@@ -234,7 +310,7 @@ impl CatalogView {
             _quick_subscription: quick_subscription,
             _shortcut_subscription: shortcut_subscription,
             favorites,
-            favorites_only: false,
+            favorites_only: startup == StartupPage::Favorites,
             favorites_error: preferences_error.clone(),
             preferences: preferences::Persistence {
                 session,
@@ -254,15 +330,35 @@ impl CatalogView {
             log_directory,
             package_runner: runners.packages,
         };
+        view.inventory.view = match startup {
+            StartupPage::All | StartupPage::Favorites => inventory::View::All,
+            StartupPage::Installed => inventory::View::Installed,
+            StartupPage::Updates => inventory::View::Updates,
+        };
+        view.refilter(cx);
         view.activity.wrap = view
             .preferences
             .session
             .as_ref()
             .is_some_and(|s| s.word_wrap());
-        if view.updates.startup_enabled() {
+        view.activity.auto_scroll = view
+            .preferences
+            .session
+            .as_ref()
+            .is_none_or(|s| s.catalog_flag(CatalogFlag::ActivityAutoScroll));
+        view.activity.timestamps = view
+            .preferences
+            .session
+            .as_ref()
+            .is_some_and(|s| s.catalog_flag(CatalogFlag::ActivityTimestamps));
+        let auto_check =
+            view.updates.startup_enabled() && view.updates.frequency_due(self_update::unix_now());
+        if auto_check {
             view.start_app_check(cx);
         }
-        view.refresh_inventory(cx);
+        if check_inventory_on_startup {
+            view.refresh_inventory(cx);
+        }
         view
     }
 
@@ -277,8 +373,49 @@ impl CatalogView {
         self.selected_row().map(|row| self.visible[row])
     }
 
+    fn catalog_flag(&self, flag: CatalogFlag) -> bool {
+        self.preferences
+            .session
+            .as_ref()
+            .map_or(flag.default_enabled(), |s| s.catalog_flag(flag))
+    }
+
+    fn catalog_matches(&self, filter: &CatalogFilter) -> Vec<usize> {
+        let mut matches = self
+            .applications
+            .search(filter, self.catalog_flag(CatalogFlag::SearchDescriptions));
+        if self.catalog_flag(CatalogFlag::HideUnsupported) {
+            matches.retain(|&i| self.provider_id(&self.applications[i]).is_some());
+        }
+        if self.sort_order() == kapsel::preferences::SortOrder::Descending {
+            matches.reverse();
+        }
+        if self.catalog_flag(CatalogFlag::FavoritesFirst) && !self.favorites.is_empty() {
+            matches.sort_by_cached_key(|&i| {
+                !self
+                    .favorites
+                    .contains(&self.applications[i].key.to_lowercase())
+            });
+        }
+        matches
+    }
+
+    fn sort_order(&self) -> kapsel::preferences::SortOrder {
+        self.preferences
+            .session
+            .as_ref()
+            .map_or_default(|s| s.sort_order())
+    }
+
+    fn sidebar_width(&self) -> kapsel::preferences::SidebarWidth {
+        self.preferences
+            .session
+            .as_ref()
+            .map_or_default(|s| s.sidebar_width())
+    }
+
     fn refilter(&mut self, cx: &mut Context<Self>) {
-        let mut visible = self.applications.matching_indices(&self.filter);
+        let mut visible = self.catalog_matches(&self.filter);
         if self.inventory.view != inventory::View::All {
             visible.retain(|&index| self.inventory_matches(&self.applications[index]));
         }
@@ -288,11 +425,8 @@ impl CatalogView {
                     .contains(&self.applications[index].key.to_lowercase())
             });
         }
-        // Catalog indices stay sorted through filtering. A hidden checkbox must never
-        // silently rejoin the selection when a filter is cleared.
-        self.batch
-            .checked
-            .retain(|i| visible.binary_search(i).is_ok());
+        // Favorites can change display order. Keep selection tied to visible catalog IDs.
+        self.batch.checked.retain(|i| visible.contains(i));
         self.visible = visible;
         self.feedback = None;
         let row = self.selected_row();
@@ -375,7 +509,7 @@ impl CatalogView {
     }
 
     fn inspect_application(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.visible.binary_search(&index).is_err() {
+        if !self.visible.contains(&index) {
             return;
         }
         self.selected_key = Some(self.applications[index].key.clone());
@@ -537,18 +671,26 @@ impl CatalogView {
                             .when(category.is_none(), |view| {
                                 view.child(Icon::new(UiIcon::Catalog).size(px(16.)))
                             })
-                            .child(div().truncate().child(label)),
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!("category-label-{label}")))
+                                    .truncate()
+                                    .tooltip(label_tooltip(label.clone()))
+                                    .child(label),
+                            ),
                     )
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_right()
-                            .w(px(22.))
-                            .text_size(px(11.))
-                            .text_color(rgb(MUTED))
-                            .font_family(cx.theme().mono_font_family.clone())
-                            .child(count.to_string()),
-                    ),
+                    .when(self.catalog_flag(CatalogFlag::CategoryCounts), |row| {
+                        row.child(
+                            div()
+                                .flex_shrink_0()
+                                .text_right()
+                                .w(px(22.))
+                                .text_size(px(11.))
+                                .text_color(rgb(MUTED))
+                                .font_family(cx.theme().mono_font_family.clone())
+                                .child(count.to_string()),
+                        )
+                    }),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.filter.category.clone_from(&category);
@@ -566,8 +708,23 @@ impl CatalogView {
         compact: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let column = if self.catalog_flag(CatalogFlag::HideUnsupported) {
+            match self.provider {
+                kapsel::packages::Provider::Winget => 1,
+                kapsel::packages::Provider::Chocolatey => 2,
+            }
+        } else {
+            0
+        };
+        let total = self
+            .categories
+            .iter()
+            .map(|(_, counts)| counts[column])
+            .sum();
+        let (installed_badge, installed_tip, updates_badge, updates_tip) =
+            self.sidebar_inventory_badges();
         div()
-            .w(px(224.))
+            .w(px(self.sidebar_width().pixels()))
             .flex_shrink_0()
             .h_full()
             .flex()
@@ -602,16 +759,17 @@ impl CatalogView {
                     .min_h_0()
                     .px_2()
                     .overflow_y_scroll()
-                    .child(self.navigation_item(0, None, self.applications.len(), cx))
+                    .child(self.navigation_item(0, None, total, cx))
                     .child(
                         navigation_control(
                             "sidebar-installed",
                             "Installed",
                             UiIcon::Installed,
                             self.inventory.view == inventory::View::Installed,
+                            Some(installed_badge),
                         )
                         .mt_1()
-                        .tooltip("Show catalog applications detected by the selected provider")
+                        .tooltip(installed_tip)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.inventory.view = inventory::View::Installed;
                             this.favorites_only = false;
@@ -626,9 +784,10 @@ impl CatalogView {
                             "Updates",
                             UiIcon::Refresh,
                             self.inventory.view == inventory::View::Updates,
+                            Some(updates_badge),
                         )
                         .mt_1()
-                        .tooltip("Show available updates reported by the selected provider")
+                        .tooltip(updates_tip)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.inventory.view = inventory::View::Updates;
                             this.favorites_only = false;
@@ -643,6 +802,7 @@ impl CatalogView {
                             "Favorites",
                             UiIcon::Favorite,
                             self.favorites_only,
+                            None,
                         )
                         .mt_1()
                         .disabled(self.favorites_error.is_some())
@@ -668,7 +828,7 @@ impl CatalogView {
                     .child(section_label("Categories").px_3().mt_5().mb_2())
                     .children(self.categories.iter().enumerate().map(
                         |(index, (category, count))| {
-                            self.navigation_item(index + 1, Some(category), *count, cx)
+                            self.navigation_item(index + 1, Some(category), count[column], cx)
                         },
                     )),
             )
@@ -757,7 +917,7 @@ impl CatalogView {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.search).h(px(36.))),
+                            .child(Input::new(&self.search).cleanable(true).h(px(36.))),
                     )
                     .when(has_filters, |row| {
                         row.child(
@@ -818,13 +978,18 @@ impl CatalogView {
                 && self.filter.query.trim().is_empty()
                 && self.filter.category.is_none()
                 && !self.filter.foss_only
-                && self.favorites_error.is_none() =>
+                && self.favorites_error.is_none()
+                && !self.catalog_flag(CatalogFlag::HideUnsupported) =>
             {
                 (
                     "No favorites yet",
                     "Use the star in Details or right-click an application to add it here.",
                 )
             }
+            _ if self.catalog_flag(CatalogFlag::HideUnsupported) => (
+                "No matching applications",
+                "Try another provider or turn off Hide unsupported applications in Settings → Catalog.",
+            ),
             _ => (
                 "No matching applications",
                 "Try another search or reset the filters.",
@@ -865,7 +1030,9 @@ impl CatalogView {
                             .child(self.batch_checkbox(None, cx))
                             .child(section_label("Application")),
                     )
-                    .child(section_label("License")),
+                    .when(self.catalog_flag(CatalogFlag::FossLabel), |header| {
+                        header.child(section_label("License"))
+                    }),
             )
             .when(self.visible.is_empty(), |view| {
                 view.child(
@@ -930,11 +1097,25 @@ impl CatalogView {
                                 "catalog",
                                 self.visible.len(),
                                 cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
+                                    let icons = this.catalog_flag(CatalogFlag::Icons);
+                                    let height = match this
+                                        .preferences
+                                        .session
+                                        .as_ref()
+                                        .map(|s| s.density())
+                                        .unwrap_or_default()
+                                    {
+                                        Density::Compact => 48.,
+                                        Density::Default => 58.,
+                                        Density::Comfortable => 70.,
+                                    };
                                     range
                                         .map(|row| {
                                             this.application_row(
                                                 this.visible[row],
                                                 window.scale_factor(),
+                                                height,
+                                                icons,
                                                 cx,
                                             )
                                         })
@@ -953,17 +1134,36 @@ impl CatalogView {
         &self,
         index: usize,
         scale: f32,
+        height: f32,
+        icons: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let context_owner = cx.entity().downgrade();
-        let allow_install = self.inventory.view == inventory::View::All;
         let app = &self.applications[index];
         let key = app.key.clone();
         let selected = self.selected_key.as_deref() == Some(&key);
+        let provider_id = self.provider_id(app).map(str::to_owned);
+        let secondary = if self.inventory.view == inventory::View::All {
+            app.description.clone()
+        } else {
+            self.inventory_label(app)
+        };
+        let indicator = self.catalog_flag(CatalogFlag::InstalledIndicator).then(|| {
+            if self.update_candidate(app).is_some() {
+                ("Update", crate::theme::ACCENT)
+            } else if self.installed_package(app).is_some() {
+                ("Installed", SUCCESS)
+            } else {
+                ("", MUTED)
+            }
+        });
+        let indicator = indicator.filter(|(label, _)| !label.is_empty());
+        let show_ids = self.catalog_flag(CatalogFlag::PackageIds);
+        let show_foss = self.catalog_flag(CatalogFlag::FossLabel);
         div()
             .id(SharedString::from(key.clone()))
             .w_full()
-            .h(px(58.))
+            .h(px(height))
             .px_4()
             .flex()
             .items_center()
@@ -974,14 +1174,22 @@ impl CatalogView {
             .bg(rgb(if selected { SELECTION } else { BACKGROUND }))
             .hover(|style| style.bg(rgb(HOVER)))
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.inspect_application(index, cx);
-                window.focus(&this.list_focus, cx);
-            }))
+            .on_click(
+                cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
+                    this.inspect_application(index, cx);
+                    if event.click_count() >= 2 {
+                        this.show_details = true;
+                        cx.notify();
+                    }
+                    window.focus(&this.list_focus, cx);
+                }),
+            )
             .child(self.batch_checkbox(Some(index), cx))
-            .child(crate::brand::application_icon(
-                &app.key, &app.name, 32., scale,
-            ))
+            .when(icons, |row| {
+                row.child(crate::brand::application_icon(
+                    &app.key, &app.name, 32., scale,
+                ))
+            })
             .child(
                 div()
                     .flex()
@@ -991,40 +1199,77 @@ impl CatalogView {
                     .gap_1()
                     .child(
                         div()
-                            .truncate()
-                            .text_size(px(13.))
-                            .font_weight(if selected {
-                                gpui::FontWeight::SEMIBOLD
-                            } else {
-                                gpui::FontWeight::MEDIUM
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!("row-name-{key}")))
+                                    .truncate()
+                                    .text_size(px(13.))
+                                    .font_weight(if selected {
+                                        gpui::FontWeight::SEMIBOLD
+                                    } else {
+                                        gpui::FontWeight::MEDIUM
+                                    })
+                                    .text_color(if selected { rgb(ACCENT) } else { soft_text() })
+                                    .tooltip(label_tooltip(app.name.clone()))
+                                    .child(app.name.clone()),
+                            )
+                            .when_some(indicator, |row, (label, color)| {
+                                row.child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .px_1p5()
+                                        .rounded(px(3.))
+                                        .bg(rgb(SURFACE))
+                                        .text_size(px(10.))
+                                        .text_color(rgb(color))
+                                        .child(label),
+                                )
                             })
-                            .text_color(if selected { rgb(ACCENT) } else { soft_text() })
-                            .child(app.name.clone()),
+                            .when(show_ids, |row| {
+                                if let Some(id) = provider_id.clone() {
+                                    row.child(
+                                        div()
+                                            .id(SharedString::from(format!("row-id-{key}")))
+                                            .truncate()
+                                            .text_size(px(10.))
+                                            .text_color(rgb(MUTED))
+                                            .font_family(cx.theme().mono_font_family.clone())
+                                            .tooltip(label_tooltip(id.clone()))
+                                            .child(id),
+                                    )
+                                } else {
+                                    row
+                                }
+                            }),
                     )
                     .child(
                         div()
+                            .id(SharedString::from(format!("row-secondary-{key}")))
                             .w_full()
                             .line_clamp(1)
                             .text_ellipsis()
                             .text_size(px(12.))
                             .text_color(rgb(MUTED))
-                            .child(if self.inventory.view == inventory::View::All {
-                                app.description.clone()
-                            } else {
-                                self.inventory_label(app)
-                            }),
+                            .tooltip(label_tooltip(secondary.clone()))
+                            .child(secondary),
                     ),
             )
-            .child(
-                div()
-                    .w(px(52.))
-                    .flex_shrink_0()
-                    .text_right()
-                    .text_size(px(12.))
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_color(rgb(if app.foss { SUCCESS } else { MUTED }))
-                    .child(if app.foss { "FOSS" } else { "—" }),
-            )
+            .when(show_foss, |row| {
+                row.child(
+                    div()
+                        .w(px(52.))
+                        .flex_shrink_0()
+                        .text_right()
+                        .text_size(px(12.))
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .text_color(rgb(if app.foss { SUCCESS } else { MUTED }))
+                        .child(if app.foss { "FOSS" } else { "—" }),
+                )
+            })
             .context_menu(move |mut menu, _, cx| {
                 let state = context_owner.update(cx, |this, cx| {
                     this.inspect_application(index, cx);
@@ -1032,7 +1277,10 @@ impl CatalogView {
                     (
                         app.name.clone(),
                         this.provider,
+                        this.provider_id(app).map(str::to_owned),
+                        valid_official_url(&app.link),
                         this.can_review_single(app),
+                        this.can_install(app),
                         this.update_candidate(app).is_some(),
                         this.installed_package(app).is_some(),
                         this.favorites.contains(&app.key.to_lowercase()),
@@ -1042,7 +1290,10 @@ impl CatalogView {
                 let Ok((
                     name,
                     provider,
+                    package_id,
+                    website,
                     enabled,
+                    can_install,
                     can_update,
                     can_uninstall,
                     favorite,
@@ -1053,19 +1304,34 @@ impl CatalogView {
                 };
                 menu = menu.label(format!("{name} · {}", provider.display_name()));
                 let owner = context_owner.clone();
-                menu = menu
-                    .item(
-                        PopupMenuItem::new(if favorite {
-                            "Remove favorite"
-                        } else {
-                            "Add favorite"
-                        })
-                        .disabled(!can_favorite)
-                        .on_click(move |_, _, cx| {
-                            let _ = owner.update(cx, |this, cx| this.toggle_favorite(index, cx));
-                        }),
-                    )
-                    .separator();
+                menu = menu.item(
+                    PopupMenuItem::new(if favorite {
+                        "Remove favorite"
+                    } else {
+                        "Add favorite"
+                    })
+                    .disabled(!can_favorite)
+                    .on_click(move |_, _, cx| {
+                        let _ = owner.update(cx, |this, cx| this.toggle_favorite(index, cx));
+                    }),
+                );
+                if let Some(id) = package_id {
+                    let owner = context_owner.clone();
+                    let label = format!("{} ID", provider.display_name());
+                    menu = menu.item(PopupMenuItem::new(format!("Copy {label}")).on_click(
+                        move |_, _, cx| {
+                            let _ =
+                                owner.update(cx, |this, cx| this.copy_metadata(&label, &id, cx));
+                        },
+                    ));
+                }
+                if let Some(url) = website {
+                    menu = menu.item(
+                        PopupMenuItem::new("Open official website")
+                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                    );
+                }
+                menu = menu.separator();
                 for action in [
                     kapsel::packages::Action::Install,
                     kapsel::packages::Action::Upgrade,
@@ -1077,16 +1343,14 @@ impl CatalogView {
                             .disabled(
                                 !enabled
                                     || (action == kapsel::packages::Action::Install
-                                        && (can_uninstall || !allow_install))
+                                        && !can_install)
                                     || (action == kapsel::packages::Action::Upgrade && !can_update)
                                     || (action == kapsel::packages::Action::Uninstall
                                         && !can_uninstall),
                             )
                             .on_click(move |_, window, cx| {
                                 let _ = owner.update(cx, |this, cx| {
-                                    if this.visible.binary_search(&index).is_ok()
-                                        && this.provider == provider
-                                    {
+                                    if this.visible.contains(&index) && this.provider == provider {
                                         this.inspect_application(index, cx);
                                         this.request_operation(action, window, cx);
                                     }
@@ -1100,11 +1364,18 @@ impl CatalogView {
                         PopupMenuItem::new("Show activity").on_click(move |_, _, cx| {
                             let _ = owner.update(cx, |this, cx| {
                                 this.activity_open = true;
+                                this.refresh_log_summary(cx);
                                 cx.notify();
                             });
                         }),
                     )
             })
+    }
+
+    fn copy_metadata(&mut self, label: &str, value: &str, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(value.to_owned()));
+        self.feedback = Some(format!("Copied {label}"));
+        cx.notify();
     }
 
     fn metadata(
@@ -1130,11 +1401,10 @@ impl CatalogView {
                             control(id, "Copy", false)
                                 .h(px(24.))
                                 .px_2()
-                                .tooltip("Copy to clipboard")
+                                .accessibility_label(format!("Copy {label}"))
+                                .tooltip(format!("Copy {label} to clipboard"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(value.clone()));
-                                    this.feedback = Some(format!("Copied {label}"));
-                                    cx.notify();
+                                    this.copy_metadata(label, &value, cx);
                                 })),
                         )
                     }),
@@ -1198,15 +1468,22 @@ impl CatalogView {
                                 .flex()
                                 .items_center()
                                 .justify_between()
-                                .child(crate::brand::application_icon(
-                                    &app.key, &app.name, 48., scale,
-                                ))
+                                .when(self.catalog_flag(CatalogFlag::Icons), |row| {
+                                    row.child(crate::brand::application_icon(
+                                        &app.key, &app.name, 48., scale,
+                                    ))
+                                })
+                                .when(!self.catalog_flag(CatalogFlag::Icons), |row| {
+                                    row.justify_end()
+                                })
                                 .child(star),
                         )
                         .child(
                             div()
+                                .id(SharedString::from(format!("details-name-{}", app.key)))
                                 .text_size(px(20.))
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .tooltip(label_tooltip(app.name.clone()))
                                 .child(app.name.clone()),
                         )
                         .child(
@@ -1215,16 +1492,18 @@ impl CatalogView {
                                 .text_color(rgb(MUTED))
                                 .child(app.category.clone()),
                         )
-                        .child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(rgb(if app.foss { SUCCESS } else { MUTED }))
-                                .child(if app.foss {
-                                    "Free and open source"
-                                } else {
-                                    "Not marked as FOSS"
-                                }),
-                        ),
+                        .when(self.catalog_flag(CatalogFlag::FossLabel), |view| {
+                            view.child(
+                                div()
+                                    .text_size(px(11.))
+                                    .text_color(rgb(if app.foss { SUCCESS } else { MUTED }))
+                                    .child(if app.foss {
+                                        "Free and open source"
+                                    } else {
+                                        "Not marked as FOSS"
+                                    }),
+                            )
+                        }),
                 )
                 .child(
                     div()
@@ -1247,7 +1526,14 @@ impl CatalogView {
                     "Official website",
                     (!app.link.is_empty()).then_some(app.link.as_str()),
                     cx,
-                ));
+                ))
+                .when_some(valid_official_url(&app.link), |view, url| {
+                    view.child(
+                        control("open-website", "Open official website", false)
+                            .icon(UiIcon::External)
+                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                    )
+                });
         } else {
             content = content.child(
                 div()
@@ -1339,6 +1625,9 @@ impl CatalogView {
                     .tooltip("Show or hide the latest operation and logs")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.activity_open = !this.activity_open;
+                        if this.activity_open {
+                            this.refresh_log_summary(cx);
+                        }
                         cx.notify();
                     })),
             )
@@ -1423,6 +1712,22 @@ impl Render for CatalogView {
     }
 }
 
+fn label_tooltip(text: String) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    move |window, cx| gpui_component::tooltip::Tooltip::new(text.clone()).build(window, cx)
+}
+
+fn valid_official_url(link: &str) -> Option<String> {
+    let link = link.trim();
+    if link.is_empty()
+        || link.len() > 2048
+        || link.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return None;
+    }
+    let url = url::Url::parse(link).ok()?;
+    (matches!(url.scheme(), "http" | "https") && url.host().is_some()).then(|| link.to_owned())
+}
+
 fn icon_control(id: &'static str, icon: UiIcon, tooltip: &'static str) -> Button {
     Button::new(id)
         .accessibility_label(tooltip)
@@ -1438,6 +1743,7 @@ fn navigation_control(
     label: &'static str,
     icon: UiIcon,
     selected: bool,
+    badge: Option<String>,
 ) -> Button {
     Button::new(id)
         .accessibility_label(label)
@@ -1452,13 +1758,26 @@ fn navigation_control(
         .icon(icon)
         .child(
             div()
+                .flex()
                 .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap_2()
                 .text_size(px(12.))
                 .text_left()
                 .when(selected, |label| {
                     label.font_weight(gpui::FontWeight::SEMIBOLD)
                 })
-                .child(label),
+                .child(div().truncate().child(label))
+                .when_some(badge, |row, badge| {
+                    row.child(
+                        div()
+                            .flex_shrink_0()
+                            .text_size(px(10.))
+                            .text_color(rgb(MUTED))
+                            .child(badge),
+                    )
+                }),
         )
 }
 
@@ -1480,8 +1799,11 @@ fn control(id: &'static str, label: &'static str, selected: bool) -> Button {
         )
 }
 
-fn section_label(text: &'static str) -> gpui::Div {
-    div().text_size(px(12.)).text_color(rgb(MUTED)).child(text)
+fn section_label(text: impl Into<SharedString>) -> gpui::Div {
+    div()
+        .text_size(px(12.))
+        .text_color(rgb(MUTED))
+        .child(text.into())
 }
 
 fn caption_control(
