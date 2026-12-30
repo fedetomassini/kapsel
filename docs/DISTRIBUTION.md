@@ -96,13 +96,13 @@ The local packaging command creates no installer, PATH registration, tag or arti
 
 ### Application manifest
 
-Rust and GPUI can contribute duplicate manifest resources when GNU links the raw executable.
+For x64 GNU desktop builds, the build script supplies an empty `default-manifest.o` in a
+private MinGW search directory so the linker keeps only the manifest embedded by GPUI.
+The published portable build uses MSVC and does not use this override.
 The packager rebuilds resources only on a temporary unsigned copy, preserving all icon/version
-bytes and replacing the manifests with one reviewed manifest: `asInvoker`, Common Controls v6,
+bytes and replacing the embedded manifest with one reviewed manifest: `asInvoker`, Common Controls v6,
 PerMonitorV2 DPI and long-path awareness. The result is re-read and verified before archiving.
 Signed executables, duplicate non-manifest resources and unsupported named resources are refused.
-This resolves the distributed artifact's duplicate resources; it does not hide the original GNU
-linker warning or rewrite Cargo's build output.
 
 ### Optional clean-machine test
 
@@ -182,7 +182,8 @@ a point-in-time observation and cannot guarantee safety or predict SmartScreen b
 ### In-app portable updates
 
 The native **Settings → Updates** panel checks the latest published stable GitHub Release.
-Startup checks default on and can be disabled; downloading and saved-close/apply/restart are always explicit.
+Checks run at every launch by default. Daily and weekly schedules are evaluated on launch;
+manual mode disables automatic requests. Downloading and applying an update require confirmation.
 Checking and downloading use public GitHub endpoints without login or tokens. GitHub's anonymous
 rate limits and connectivity errors are reported; neither causes an installation.
 Keep the exact MSVC archive filename produced by the packager. The release asset must have GitHub's

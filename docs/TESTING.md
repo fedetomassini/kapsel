@@ -7,7 +7,9 @@ Use injected providers and isolated preferences for the following manual checks:
 - Focus the list, toggle a row with Space, select all with Ctrl+A and clear with Ctrl+Shift+A.
   Confirm that Ctrl+A still selects text in search. Check accessible names and the partially
   selected header with a screen reader. Filter the catalog and change providers.
-- Review aliases, missing IDs, pinned updates and mixed installed/uninstalled rows. Check
+- Load favorites containing both `matrix` and `element`. Verify one Element row and one
+  queue target. Remove the favorite and reopen to confirm neither key restores it.
+- Review missing IDs, pinned updates and mixed installed/uninstalled rows. Check
   counts, exclusions and exact commands. Esc must leave the provider idle.
 - Confirm once and check that only one package runs. Change a target or hide a row between
   scans. Verify skipped results, elapsed time, Activity and pending cancellation during

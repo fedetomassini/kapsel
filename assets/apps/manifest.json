@@ -237,7 +237,6 @@
       "file": "golang_dark.svg",
       "title": "Go",
       "applications": [
-        "golang",
         "go"
       ],
       "source": "https://raw.githubusercontent.com/pheralb/svgl/d11faf16e695c805b87920c496a1746401e23e4b/static/library/golang_dark.svg",
@@ -809,8 +808,7 @@
       "file": "jetbrains-toolbox.svg",
       "title": "JetBrains Toolbox",
       "applications": [
-        "jetbrainstoolbox",
-        "jetbrains"
+        "jetbrainstoolbox"
       ],
       "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/jetbrains-toolbox.svg",
       "sha256": "6322225e83c089e4efcb121436293c03247d1fc144b5da3430c865f7633e3558",
@@ -980,8 +978,7 @@
       "file": "virtualbox.svg",
       "title": "VirtualBox",
       "applications": [
-        "virtualbox",
-        "OVirtualBox"
+        "virtualbox"
       ],
       "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/virtualbox.svg",
       "sha256": "fd15e1ba8fce943caa7a1c4b9b3b28ac03a9c2e7556c8098d7868d040b5d5f03",
@@ -1011,8 +1008,7 @@
       "file": "element.svg",
       "title": "Element",
       "applications": [
-        "element",
-        "matrix"
+        "element"
       ],
       "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/element.svg",
       "sha256": "dadef7649160a6b19b8e288e31da2b960091ba049f6f140e785b8be8388dc3c6",
@@ -1281,7 +1277,6 @@
       "file": "notepad-plus-plus.svg",
       "title": "Notepad++",
       "applications": [
-        "notepadplus",
         "notepadplusplus"
       ],
       "source": "https://raw.githubusercontent.com/selfhst/icons/4d7b48c00d31214d2860c6fb5cd215a3377a3308/svg/notepad-plus-plus.svg",
@@ -1370,8 +1365,7 @@
       "file": "heroic.svg",
       "title": "Heroic Games Launcher",
       "applications": [
-        "heroic",
-        "heroiclauncher"
+        "heroic"
       ],
       "source": "https://raw.githubusercontent.com/Heroic-Games-Launcher/HeroicGamesLauncher/d26d71887bd3425605fd7ff4b5ea6c315b3c806d/src/frontend/assets/brand/heroic-app-icon.svg",
       "sha256": "6d322005b82849ff6f2222da9a6589e66c1d784f614704ceea6766925da82a7c",

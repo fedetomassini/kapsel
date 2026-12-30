@@ -75,6 +75,168 @@ impl WindowState {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StartupPage {
+    #[default]
+    All,
+    Favorites,
+    Installed,
+    Updates,
+}
+
+impl StartupPage {
+    pub const OPTIONS: [Self; 4] = [Self::All, Self::Favorites, Self::Installed, Self::Updates];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Favorites => "Favorites",
+            Self::Installed => "Installed",
+            Self::Updates => "Updates",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Density {
+    Compact,
+    #[default]
+    Default,
+    Comfortable,
+}
+
+impl Density {
+    pub const OPTIONS: [Self; 3] = [Self::Compact, Self::Default, Self::Comfortable];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Compact => "Compact",
+            Self::Default => "Default",
+            Self::Comfortable => "Comfortable",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CatalogFlag {
+    Icons,
+    FavoritesFirst,
+    HideUnsupported,
+    CategoryCounts,
+    FossLabel,
+    InstalledIndicator,
+    PackageIds,
+    SearchDescriptions,
+    StartupFossOnly,
+    RememberLastCategory,
+    RememberLastSearch,
+    CheckProviderOnStartup,
+    ReducedMotion,
+    ActivityAutoScroll,
+    ActivityTimestamps,
+    ReopenActivityOnFailure,
+}
+
+impl CatalogFlag {
+    pub const ALL: [Self; 16] = [
+        Self::Icons,
+        Self::FavoritesFirst,
+        Self::HideUnsupported,
+        Self::CategoryCounts,
+        Self::FossLabel,
+        Self::InstalledIndicator,
+        Self::PackageIds,
+        Self::SearchDescriptions,
+        Self::StartupFossOnly,
+        Self::RememberLastCategory,
+        Self::RememberLastSearch,
+        Self::CheckProviderOnStartup,
+        Self::ReducedMotion,
+        Self::ActivityAutoScroll,
+        Self::ActivityTimestamps,
+        Self::ReopenActivityOnFailure,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Icons => "ShowApplicationIcons",
+            Self::FavoritesFirst => "FavoritesFirst",
+            Self::HideUnsupported => "HideUnsupported",
+            Self::CategoryCounts => "ShowCategoryCounts",
+            Self::FossLabel => "ShowFossLabel",
+            Self::InstalledIndicator => "ShowInstalledIndicator",
+            Self::PackageIds => "ShowPackageIds",
+            Self::SearchDescriptions => "SearchDescriptions",
+            Self::StartupFossOnly => "StartupFossOnly",
+            Self::RememberLastCategory => "RememberLastCategory",
+            Self::RememberLastSearch => "RememberLastSearch",
+            Self::CheckProviderOnStartup => "CheckProviderOnStartup",
+            Self::ReducedMotion => "ReducedMotion",
+            Self::ActivityAutoScroll => "ActivityAutoScroll",
+            Self::ActivityTimestamps => "ActivityTimestamps",
+            Self::ReopenActivityOnFailure => "ReopenActivityOnFailure",
+        }
+    }
+
+    pub fn default_enabled(self) -> bool {
+        matches!(
+            self,
+            Self::Icons
+                | Self::CategoryCounts
+                | Self::FossLabel
+                | Self::InstalledIndicator
+                | Self::SearchDescriptions
+                | Self::CheckProviderOnStartup
+                | Self::ActivityAutoScroll
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SortOrder {
+    #[default]
+    Ascending,
+    Descending,
+}
+
+impl SortOrder {
+    pub const OPTIONS: [Self; 2] = [Self::Ascending, Self::Descending];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Ascending => "A–Z",
+            Self::Descending => "Z–A",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SidebarWidth {
+    Compact,
+    #[default]
+    Default,
+    Wide,
+}
+
+impl SidebarWidth {
+    pub const OPTIONS: [Self; 3] = [Self::Compact, Self::Default, Self::Wide];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Compact => "Compact",
+            Self::Default => "Default",
+            Self::Wide => "Wide",
+        }
+    }
+    pub fn pixels(self) -> f32 {
+        match self {
+            Self::Compact => 200.,
+            Self::Default => 224.,
+            Self::Wide => 252.,
+        }
+    }
+}
+
+pub const RETENTION_DAY_OPTIONS: [u64; 5] = [7, 14, 30, 60, 90];
+
 #[derive(Clone)]
 pub struct Preferences {
     pub favorites: BTreeSet<String>,
@@ -86,6 +248,121 @@ pub struct Preferences {
 }
 
 impl Preferences {
+    pub fn density(&self) -> Density {
+        let name = field(&self.document, "CatalogDensity")
+            .ok()
+            .flatten()
+            .and_then(Value::as_str);
+        Density::OPTIONS
+            .into_iter()
+            .find(|option| name.is_some_and(|s| s.eq_ignore_ascii_case(option.name())))
+            .unwrap_or_default()
+    }
+
+    pub fn set_density(&mut self, density: Density) {
+        set_field(&mut self.document, "CatalogDensity", density.name().into());
+    }
+
+    pub fn catalog_flag(&self, flag: CatalogFlag) -> bool {
+        self.flag(flag.key(), flag.default_enabled())
+    }
+
+    pub fn set_catalog_flag(&mut self, flag: CatalogFlag, enabled: bool) {
+        set_field(&mut self.document, flag.key(), enabled.into());
+        if !enabled {
+            match flag {
+                CatalogFlag::RememberLastSearch => self.set_last_search(""),
+                CatalogFlag::RememberLastCategory => self.set_last_category(None),
+                _ => {}
+            }
+        }
+    }
+
+    pub fn sort_order(&self) -> SortOrder {
+        let name = field(&self.document, "CatalogSort")
+            .ok()
+            .flatten()
+            .and_then(Value::as_str);
+        SortOrder::OPTIONS
+            .into_iter()
+            .find(|option| name.is_some_and(|s| s.eq_ignore_ascii_case(&format!("{option:?}"))))
+            .unwrap_or_default()
+    }
+
+    pub fn set_sort_order(&mut self, order: SortOrder) {
+        set_field(
+            &mut self.document,
+            "CatalogSort",
+            format!("{order:?}").into(),
+        );
+    }
+
+    pub fn sidebar_width(&self) -> SidebarWidth {
+        let name = field(&self.document, "SidebarWidth")
+            .ok()
+            .flatten()
+            .and_then(Value::as_str);
+        SidebarWidth::OPTIONS
+            .into_iter()
+            .find(|option| name.is_some_and(|s| s.eq_ignore_ascii_case(option.name())))
+            .unwrap_or_default()
+    }
+
+    pub fn set_sidebar_width(&mut self, width: SidebarWidth) {
+        set_field(&mut self.document, "SidebarWidth", width.name().into());
+    }
+
+    pub fn retention_days(&self) -> u64 {
+        let days = field(&self.document, "LogRetentionDays")
+            .ok()
+            .flatten()
+            .and_then(Value::as_u64);
+        days.filter(|days| RETENTION_DAY_OPTIONS.contains(days))
+            .unwrap_or(30)
+    }
+
+    pub fn set_retention_days(&mut self, days: u64) {
+        if RETENTION_DAY_OPTIONS.contains(&days) {
+            set_field(&mut self.document, "LogRetentionDays", days.into());
+        }
+    }
+
+    pub fn last_category(&self) -> Option<String> {
+        field(&self.document, "LastCategory")
+            .ok()
+            .flatten()
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    }
+
+    pub fn set_last_category(&mut self, category: Option<&str>) {
+        let value = category.map(str::trim).filter(|value| !value.is_empty());
+        if let Some(value) = value {
+            set_field(&mut self.document, "LastCategory", value.into());
+        } else {
+            remove_field(&mut self.document, "LastCategory");
+        }
+    }
+
+    pub fn last_search(&self) -> Option<String> {
+        field(&self.document, "LastSearch")
+            .ok()
+            .flatten()
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    }
+
+    pub fn set_last_search(&mut self, query: &str) {
+        if query.is_empty() {
+            remove_field(&mut self.document, "LastSearch");
+        } else {
+            set_field(&mut self.document, "LastSearch", query.into());
+        }
+    }
+
     pub fn appearance(&self) -> (&str, &str) {
         let read = |key| {
             field(&self.document, key)
@@ -102,12 +379,47 @@ impl Preferences {
         set_field(&mut self.document, "ColorMode", mode.into());
     }
 
-    pub fn remember_window(&self) -> bool {
-        field(&self.document, "RememberWindow")
+    pub fn startup_page(&self) -> StartupPage {
+        let name = field(&self.document, "StartupPage")
+            .ok()
+            .flatten()
+            .and_then(Value::as_str);
+        StartupPage::OPTIONS
+            .into_iter()
+            .find(|page| name.is_some_and(|s| s.eq_ignore_ascii_case(page.name())))
+            .unwrap_or_default()
+    }
+
+    pub fn set_startup_page(&mut self, page: StartupPage) {
+        set_field(&mut self.document, "StartupPage", page.name().into());
+    }
+
+    fn flag(&self, key: &str, default: bool) -> bool {
+        field(&self.document, key)
             .ok()
             .flatten()
             .and_then(Value::as_bool)
-            .unwrap_or(true)
+            .unwrap_or(default)
+    }
+
+    pub fn focus_search_on_startup(&self) -> bool {
+        self.flag("FocusSearchOnStartup", true)
+    }
+
+    pub fn set_focus_search_on_startup(&mut self, enabled: bool) {
+        set_field(&mut self.document, "FocusSearchOnStartup", enabled.into());
+    }
+
+    pub fn show_details_on_startup(&self) -> bool {
+        self.flag("ShowDetailsOnStartup", true)
+    }
+
+    pub fn set_show_details_on_startup(&mut self, enabled: bool) {
+        set_field(&mut self.document, "ShowDetailsOnStartup", enabled.into());
+    }
+
+    pub fn remember_window(&self) -> bool {
+        self.flag("RememberWindow", true)
     }
 
     pub fn set_remember_window(&mut self, enabled: bool) {
@@ -115,11 +427,7 @@ impl Preferences {
     }
 
     pub fn word_wrap(&self) -> bool {
-        field(&self.document, "ActivityWordWrap")
-            .ok()
-            .flatten()
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
+        self.flag("ActivityWordWrap", false)
     }
 
     pub fn set_word_wrap(&mut self, enabled: bool) {
@@ -128,7 +436,8 @@ impl Preferences {
 
     /// Change only the requested key; retain spelling, order and duplicates of unrelated entries.
     pub fn set_favorite(&mut self, key: &str, enabled: bool) {
-        let normalized = key.trim().to_lowercase();
+        let key = crate::catalog::canonical_key(key);
+        let normalized = key.to_lowercase();
         if normalized.is_empty() || self.favorites.contains(&normalized) == enabled {
             return;
         }
@@ -138,16 +447,12 @@ impl Preferences {
             .expect("validated favorite array")
             .clone();
         if enabled {
-            keys.push(Value::String(key.trim().to_owned()));
+            keys.push(Value::String(key.to_owned()));
             self.favorites.insert(normalized);
         } else {
             keys.retain(|value| {
-                value
-                    .as_str()
-                    .expect("validated favorite key")
-                    .trim()
-                    .to_lowercase()
-                    != normalized
+                let stored = value.as_str().expect("validated favorite key");
+                crate::catalog::canonical_key(stored).to_lowercase() != normalized
             });
             self.favorites.remove(&normalized);
         }
@@ -190,7 +495,7 @@ fn favorites(object: &Map<String, Value>) -> Result<BTreeSet<String>, String> {
             .ok_or("FavoriteKeys must contain only strings.")?
             .trim();
         if !key.is_empty() {
-            favorites.insert(key.to_lowercase());
+            favorites.insert(crate::catalog::canonical_key(key).to_lowercase());
         }
     }
     Ok(favorites)
@@ -239,6 +544,16 @@ fn set_field(object: &mut Map<String, Value>, name: &str, value: Value) {
         .cloned()
         .unwrap_or_else(|| name.into());
     object.insert(key, value);
+}
+
+fn remove_field(object: &mut Map<String, Value>, name: &str) {
+    if let Some(key) = object
+        .keys()
+        .find(|key| key.eq_ignore_ascii_case(name))
+        .cloned()
+    {
+        object.remove(&key);
+    }
 }
 
 fn field<'a>(object: &'a Map<String, Value>, name: &str) -> Result<Option<&'a Value>, String> {

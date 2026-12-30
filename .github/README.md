@@ -5,6 +5,10 @@
 Kapsel is a native Windows application for browsing a curated software catalog and explicitly
 installing, updating or uninstalling an application through winget or Chocolatey.
 
+[Website](https://fedetomassini.github.io/kapsel/) ·
+[Browse apps](https://fedetomassini.github.io/kapsel/#catalog) ·
+[Release history](https://fedetomassini.github.io/kapsel/#changelog)
+
 ![Kapsel application showing the software catalog and application details](../assets/app.png)
 
 ## Run
@@ -29,16 +33,17 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 - Literal catalog search, category/FOSS filters, and editable favorites.
 - Add/remove favorites from Details or the row action menu; changes are saved on normal close.
 - Floating search with `Ctrl+K`, keyboard navigation, and collapsible application details.
-- Main menu and Settings (`Ctrl+,`) for provider, window, update and Activity preferences.
+- Search Settings (`Ctrl+,`) to customize startup, catalog layout, appearance, updates and Activity.
 - Fifteen color themes with light, dark and Windows system modes in Settings → Appearance.
-- Offline logos for 180 applications, including all 19 browsers.
+- 247 distinct applications across nine categories, with offline logos for 174 applications, including all 19 browsers.
 - Sidebar views for All applications, Installed, Updates and Favorites, with embedded Lucide controls.
 - Install, Update and confirmed Uninstall actions; right-click an application for its action menu.
 - Provider selection, explicit confirmation, background execution, elapsed time and numeric outcomes.
 - Separate provider stdout/stderr logs, including unchanged and restart-required results.
 - Live Activity previews with Pause/Resume, word wrap and expandable technical details.
   Output and Diagnostics show the latest 64 KiB while preserving full local logs.
-- Review all native logs or just those older than 30 days before deletion. Inspect and clear the search cache in Settings.
+- Review all native logs or choose an age threshold (7, 14, 30, 60 or 90 days) before deletion.
+  Inspect and clear the search cache in Settings.
 - Closing and overlapping operations are blocked while a provider is running.
 - Restore the selected provider and safe window position/size; save them on normal close while
   preserving favorites and unknown preference fields.
@@ -46,8 +51,9 @@ See [Development](../docs/DEVELOPMENT.md) for prerequisites. There are no npm de
 The provider manages downloads and installer/elevation prompts. Kapsel does not elevate itself,
 kill installers, retry automatically, or claim that a package is installed without inventory evidence.
 
-Installed/update views use automatic background discovery at startup, fresh per-provider snapshots,
-exact catalog IDs, timestamps and explicit unknown/stale/error states. Check for updates forces a refresh.
+By default, Kapsel checks the selected provider at startup and shows Installed and Update labels
+when results are fresh. You can skip the scan when starting on All or Favorites.
+**Check for updates** forces a provider refresh.
 Confirmed updates target a verified version, not an unreviewed upgrade-all. Uninstall requires fresh,
 exact installed evidence and a destructive confirmation; the uninstaller may remove application data.
 See [query scope and limitations](../docs/USER_GUIDE.md#installed-applications-and-available-updates).
@@ -83,6 +89,6 @@ Maintainers select candidates for metadata checks and PR review under the
 
 Unsigned production executables can be built locally; see [Distribution](../docs/DISTRIBUTION.md).
 Pushing a version tag builds and publishes the portable ZIP, checksum and changelog. **Settings → Updates**
-supports startup checks (on by default, can be disabled), manual checks and confirmed portable
-download/apply/restart; nothing installs silently. No installer is provided.
+lets you check at every launch (default), daily, weekly or manually. Downloading and applying a
+portable update require confirmation. No installer is provided.
 Product metadata does not replace a code signature. Preserve required third-party notices.

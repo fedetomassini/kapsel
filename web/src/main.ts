@@ -245,7 +245,11 @@ function showRelease(version: string) {
         }
     }
 }
-const selectVersion = picker('versions', [...versions.keys()], latest, showRelease)
+// Main can contain a development entry before the portable release is published.
+const orderedVersions = [...versions.keys()]
+const publishedIndex = orderedVersions.indexOf(latest)
+if (publishedIndex < 0) throw new Error(`Missing changelog for ${latest}`)
+const selectVersion = picker('versions', orderedVersions.slice(publishedIndex), latest, showRelease)
 showRelease(latest)
 document.querySelector('.badge')!.addEventListener('click', () => {
     selectVersion(latest)

@@ -70,15 +70,35 @@ pub fn load(path: &Path) -> Result<Preferences, String> {
         .ok_or("Preferences must be an object.")?
         .clone();
     let favorites = favorites(&document)?;
-    for name in ["ColorTheme", "ColorMode"] {
+    for name in [
+        "ColorTheme",
+        "ColorMode",
+        "StartupPage",
+        "CatalogDensity",
+        "CatalogSort",
+        "SidebarWidth",
+        "LastCategory",
+        "LastSearch",
+    ] {
         if field(&document, name)?.is_some_and(|value| !value.is_string()) {
             return Err(format!("Invalid {name} preference. File kept unchanged."));
         }
     }
-    for name in ["RememberWindow", "ActivityWordWrap"] {
+    for name in [
+        "RememberWindow",
+        "ActivityWordWrap",
+        "FocusSearchOnStartup",
+        "ShowDetailsOnStartup",
+    ]
+    .into_iter()
+    .chain(CatalogFlag::ALL.map(CatalogFlag::key))
+    {
         if field(&document, name)?.is_some_and(|value| !value.is_boolean()) {
             return Err(format!("Invalid {name} preference. File kept unchanged."));
         }
+    }
+    if field(&document, "LogRetentionDays")?.is_some_and(|value| !value.is_u64()) {
+        return Err("Invalid LogRetentionDays preference. File kept unchanged.".into());
     }
     let provider = field(&document, "Provider")?
         .and_then(Value::as_str)
@@ -324,6 +344,30 @@ mod tests {
             assert_eq!(restored.window, Some(state()));
             assert_eq!(restored.provider, Some(Provider::Chocolatey));
             let mut edited = restored;
+            assert_eq!(edited.density(), Density::Default);
+            assert!(edited.catalog_flag(CatalogFlag::Icons));
+            assert!(edited.catalog_flag(CatalogFlag::InstalledIndicator));
+            edited.set_catalog_flag(CatalogFlag::InstalledIndicator, false);
+            assert!(!edited.catalog_flag(CatalogFlag::FavoritesFirst));
+            assert!(!edited.catalog_flag(CatalogFlag::HideUnsupported));
+            assert!(edited.catalog_flag(CatalogFlag::ActivityAutoScroll));
+            assert!(!edited.catalog_flag(CatalogFlag::ReopenActivityOnFailure));
+            assert_eq!(edited.retention_days(), 30);
+            edited.set_retention_days(14);
+            edited.set_retention_days(0);
+            edited.set_catalog_flag(CatalogFlag::RememberLastSearch, true);
+            edited.set_last_search("private query");
+            edited.set_catalog_flag(CatalogFlag::RememberLastSearch, false);
+            edited.set_density(Density::Compact);
+            edited.set_catalog_flag(CatalogFlag::Icons, false);
+            edited.set_catalog_flag(CatalogFlag::FavoritesFirst, true);
+            edited.set_catalog_flag(CatalogFlag::HideUnsupported, true);
+            use crate::preferences::StartupPage;
+            assert_eq!(edited.startup_page(), StartupPage::All);
+            assert!(edited.focus_search_on_startup() && edited.show_details_on_startup());
+            edited.set_startup_page(StartupPage::Updates);
+            edited.set_focus_search_on_startup(false);
+            edited.set_show_details_on_startup(false);
             assert!(edited.remember_window() && !edited.word_wrap());
             edited.set_remember_window(false);
             edited.set_word_wrap(true);
@@ -333,11 +377,45 @@ mod tests {
             edited.save(Provider::Winget, Some(moved)).unwrap();
             let saved = load(&fixture.path()).unwrap();
             assert!(!saved.remember_window() && saved.word_wrap());
+            assert_eq!(saved.density(), Density::Compact);
+            assert!(!saved.catalog_flag(CatalogFlag::Icons));
+            assert!(!saved.catalog_flag(CatalogFlag::InstalledIndicator));
+            assert!(saved.catalog_flag(CatalogFlag::FavoritesFirst));
+            assert!(saved.catalog_flag(CatalogFlag::HideUnsupported));
+            assert_eq!(saved.retention_days(), 14);
+            assert!(saved.document.get("LastSearch").is_none());
+            assert_eq!(saved.startup_page(), StartupPage::Updates);
+            assert!(!saved.focus_search_on_startup() && !saved.show_details_on_startup());
             assert_eq!(saved.appearance(), ("Everforest", "System"));
             assert_eq!(saved.window, Some(state()));
             assert_eq!(
                 saved.document["window"]["Future"],
                 document["window"]["Future"]
+            );
+        }
+    }
+
+    #[test]
+    fn legacy_favorites_resolve_once_and_can_be_removed_by_current_key() {
+        let fixture = Fixture::new();
+        for &(old, current) in crate::catalog::LEGACY_KEYS {
+            let source = serde_json::json!({
+                "FavoriteKeys": [format!(" {} ", old.to_uppercase()), "Unknown.Key"]
+            });
+            fs::write(fixture.path(), source.to_string()).unwrap();
+            let mut session = load(&fixture.path()).unwrap();
+            assert!(session.favorites.contains(current));
+            session.set_favorite(current, true);
+            assert_eq!(session.document["FavoriteKeys"], source["FavoriteKeys"]);
+            session.set_favorite(current, false);
+            assert_eq!(
+                session.document["FavoriteKeys"],
+                serde_json::json!(["Unknown.Key"])
+            );
+            session.set_favorite(old, true);
+            assert_eq!(
+                session.document["FavoriteKeys"],
+                serde_json::json!(["Unknown.Key", current])
             );
         }
     }

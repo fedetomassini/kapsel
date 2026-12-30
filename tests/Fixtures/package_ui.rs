@@ -53,6 +53,8 @@ mod ui {
                 view.quick_keys(&gpui::Keystroke::parse("right").unwrap(), window, cx);
                 assert_eq!(view.appearance, Appearance::default());
                 view.quick_keys(&gpui::Keystroke::parse("down").unwrap(), window, cx);
+                assert!(view.settings == Some(Page::Catalog));
+                view.quick_keys(&gpui::Keystroke::parse("down").unwrap(), window, cx);
                 view.quick_keys(&gpui::Keystroke::parse("right").unwrap(), window, cx);
                 assert_eq!(view.appearance, Appearance::default());
                 view.request_operation(kapsel::packages::Action::Install, window, cx);
@@ -121,6 +123,28 @@ mod ui {
             assert!(view.selected_key.is_none());
             view.toggle_favorite(firefox, cx);
             assert_eq!(view.selected_key.as_deref(), Some("firefox"));
+            view.favorites_only = false;
+            view.refilter(cx);
+            let unsupported = view
+                .applications
+                .iter()
+                .position(|app| view.provider_id(app).is_none())
+                .unwrap();
+            view.set_checked(Some(firefox), true, cx);
+            view.set_checked(Some(unsupported), true, cx);
+            assert_eq!(view.batch.checked.len(), 2);
+            let session = view.preferences.session.as_mut().unwrap();
+            session.set_catalog_flag(CatalogFlag::FavoritesFirst, true);
+            session.set_catalog_flag(CatalogFlag::HideUnsupported, true);
+            view.refilter(cx);
+            assert_eq!(view.visible.first(), Some(&firefox));
+            assert_eq!(view.selected_row(), Some(0));
+            assert_eq!(view.batch.checked, BTreeSet::from([firefox]));
+            assert!(!view.visible.contains(&unsupported));
+            assert_eq!(
+                view.catalog_matches(&CatalogFilter::default()),
+                view.visible
+            );
             let session = view.preferences.session.as_ref().unwrap();
             session.save(view.provider, None).unwrap();
             assert!(session.favorites.contains("unknown.key"));
@@ -207,6 +231,11 @@ mod ui {
                         view.pending_operation.is_none(),
                         "Stale Updates rows cannot become Install targets"
                     );
+                    view.inventory.view = inventory::View::All;
+                    view.refilter(cx);
+                    assert!(!view.can_install(&view.applications[firefox]));
+                    view.inventory.view = inventory::View::Updates;
+                    view.refilter(cx);
                     view.request_operation(kapsel::packages::Action::Upgrade, window, cx);
                     assert!(view.pending_operation.is_none());
                     view.request_operation(kapsel::packages::Action::Uninstall, window, cx);

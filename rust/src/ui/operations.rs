@@ -96,11 +96,8 @@ impl CatalogView {
 
     fn package_target(&self, app: &Application, action: Action) -> Result<Target, &'static str> {
         match action {
-            Action::Install if self.inventory.view != inventory::View::All => {
-                Err("Choose the catalog or Favorites to install applications.")
-            }
-            Action::Install if self.installed_package(app).is_some() => {
-                Err("This application is already detected as installed by this provider.")
+            Action::Install if !self.can_install(app) => {
+                Err("Installation unavailable. Refresh and check the provider inventory.")
             }
             Action::Install => Ok(Target::Install),
             Action::Upgrade => {
@@ -161,7 +158,7 @@ impl CatalogView {
     fn target_matches(&self, job: &Job) -> bool {
         let app = &self.applications[job.index];
         job.command.provider == self.provider
-            && self.visible.binary_search(&job.index).is_ok()
+            && self.visible.contains(&job.index)
             && self.provider_id(app) == Some(job.package_id.as_str())
             && self
                 .package_target(app, job.command.action)
@@ -258,6 +255,7 @@ impl CatalogView {
         if let Err(error) = worker {
             self.operation_running = false;
             self.activity.error = Some(format!("Cannot start package worker: {error}"));
+            self.activity_open |= self.catalog_flag(CatalogFlag::ReopenActivityOnFailure);
             self.batch.worker_failed();
             self.refresh_inventory(cx);
             self.activity.elapsed = started.elapsed();
@@ -286,6 +284,9 @@ impl CatalogView {
                         this.activity.elapsed = elapsed;
                         if let Some(PackageEvent::Logs(logs)) = event {
                             this.activity.logs = Some(logs);
+                            if this.activity_open || this.settings == Some(Page::Activity) {
+                                this.refresh_log_summary(cx);
+                            }
                         } else if let Some(PackageEvent::Finished(result)) = event {
                             this.operation_running = false;
                             this.feedback = None;
@@ -298,6 +299,12 @@ impl CatalogView {
                                     this.activity.result = Some(result);
                                 }
                                 Err(error) => this.activity.error = Some(error),
+                            }
+                            // Reopen Activity on failure without moving focus away from the list or modal.
+                            if this.activity.failed()
+                                && this.catalog_flag(CatalogFlag::ReopenActivityOnFailure)
+                            {
+                                this.activity_open = true;
                             }
                             // Invalidate an in-flight snapshot and load the final bytes, even if paused.
                             this.refresh_completed_activity(cx);
@@ -384,7 +391,7 @@ impl CatalogView {
             .when(
                 app.is_some_and(|app| self.provider_id(app).is_some())
                     && !self.operation_running
-                    && (installed || self.inventory.view == inventory::View::All),
+                    && (installed || app.is_some_and(|app| self.can_install(app))),
                 |row| {
                     let selected = selected.clone();
                     row.child(

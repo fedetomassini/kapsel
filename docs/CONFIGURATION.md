@@ -15,6 +15,26 @@ controls `ActivityWordWrap` (default false). Both are optional booleans saved on
 Disabling window restoration skips reading back the position on launch and leaves the last
 saved bounds and any additional window fields intact.
 
+**General** also saves these startup preferences on normal close:
+
+- `StartupPage`: `All` (default), `Favorites`, `Installed` or `Updates`. Unknown names open `All`.
+- `FocusSearchOnStartup`: true by default; false focuses the application list.
+- `ShowDetailsOnStartup`: true by default; false starts with the details panel hidden.
+- `RememberLastCategory` and `RememberLastSearch` default to false. When enabled, the
+  corresponding `LastCategory` and `LastSearch` strings are saved locally in plain text.
+  Only `All` restores them. Turning either switch off removes its value on normal close.
+- `CheckProviderOnStartup` defaults to true. Installed and Updates always request inventory.
+
+**Appearance** accepts `SidebarWidth` (`Compact`, `Default` or `Wide`), `ShowCategoryCounts`
+and `ShowFossLabel` (both true by default), and `ReducedMotion` (false).
+
+**Catalog** saves `CatalogDensity` (`Compact`, `Default` or `Comfortable`, with `Default`
+as the fallback), `ShowApplicationIcons` (true), `FavoritesFirst` (false) and
+`HideUnsupported` (false). `CatalogSort` is `Ascending` by default or `Descending`.
+`ShowInstalledIndicator` and `SearchDescriptions` default to true.
+`ShowPackageIds` and `StartupFossOnly` default to false. These settings apply to both providers and leave
+the bundled catalog and stored favorite keys intact.
+
 An empty, regular `kapsel.portable` file beside the executable selects portable mode at startup.
 Preferences use `Data/preferences.json` and logs use `Data/Logs/` beside that executable, independent
 of the working directory. This mode takes precedence over `KAPSEL_DATA_DIRECTORY`. No existing
@@ -32,6 +52,9 @@ save files inherit the directory's permissions.
 Legacy favorites-only files and schemas 1/2 are accepted. `FavoriteKeys` must be an array of strings.
 Unknown favorite keys are ignored in the current view but preserved on disk. Add/remove favorites
 from Details or the row context menu; filtering changes immediately, with persistence on normal close.
+Retired keys for merged applications resolve to the current entry. For example, `matrix` and
+`element` show one Element favorite. Removing it clears both spellings. Untouched favorites
+keep their original keys on disk.
 
 The selected provider and normal window bounds/maximized state are saved on **normal close** and
 restored at startup. Invalid or disconnected/off-screen bounds fall back to a visible placement;
@@ -65,14 +88,18 @@ Example:
 
 ## Kapsel Update Checks
 
-**Settings → Updates** stores the startup-check setting in `update-settings.json` beside
+**Settings → Updates** stores the release check schedule in `update-settings.json` beside
 `preferences.json` (portable: `Data/update-settings.json`; otherwise the normal/overridden
 preferences directory). Legacy preference documents and their schema/unknown fields are untouched.
-The small sidecar uses `{"schema":1,"check_on_startup":true}`. A missing file enables startup
-checking by default; an explicit `false` disables it. Damaged, ambiguous,
+Example: `{"schema":2,"check_on_startup":true,"check_frequency":"daily","last_check":1780000000}`.
+`check_frequency` accepts `launch` (default), `daily`, `weekly` or `manual`. The optional
+`last_check` is Unix time in seconds. Completed checks, including manual checks and failed
+attempts, update it. Daily and weekly checks run at launch after 24 or 168 hours respectively.
+Schema 1 remains readable with launch frequency and migrates on the next successful write.
+A missing file enables checks at launch; `false` or `manual` disables them. Damaged, ambiguous,
 linked, oversized, unknown-field or unsupported settings cause no startup network request;
-unsupported/damaged existing documents are not rewritten by the toggle.
-An explicit toggle writes a synced same-directory temporary file and replaces only this sidecar,
+unsupported/damaged existing documents are preserved.
+Each save writes a synced same-directory temporary file and replaces only this sidecar,
 after rechecking for external changes. Help/version do not read or write update settings.
 
 There is no mirror URL, token or “skip TLS/checksum” setting. Only stable releases from
@@ -88,7 +115,9 @@ Activity displays the paths. Starting with 1.6.7, its visible output tab refresh
 runs; Pause/Resume and scroll position are session-only, not persisted preferences.
 Previews retain the latest 64 KiB of source bytes, not an unbounded transcript.
 Logs are not uploaded or automatically pruned; review them for personal information before sharing.
-Activity offers explicit review/confirmation for native logs older than 30 days. Both filename
+`ActivityAutoScroll` defaults to true. `ActivityTimestamps` and `ReopenActivityOnFailure`
+default to false. UTC observation times appear only in the preview.
+`LogRetentionDays` sets the threshold for manual review to 7, 14, 30 (default), 60 or 90 days. Both filename
 timestamp and last-modified time must be older than the cutoff. Changed/recent/linked/unrelated files
 are preserved; cleanup does not recurse or remove legacy logs with other naming formats.
 No setting enables automatic deletion.

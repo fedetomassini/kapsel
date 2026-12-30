@@ -6,6 +6,26 @@ use url::Url;
 /// One canonical catalog, preserving existing application keys and provider identifiers.
 pub const BUNDLED_CATALOG: &str = include_str!("../../src/applications.json");
 
+// Retired keys remain reserved so an old favorite can never select a different product.
+pub const LEGACY_KEYS: &[(&str, &str)] = &[
+    ("gog", "goggalaxy"),
+    ("golang", "go"),
+    ("heroiclauncher", "heroic"),
+    ("jetbrains", "jetbrainstoolbox"),
+    ("matrix", "element"),
+    ("notepadplus", "notepadplusplus"),
+    ("OVirtualBox", "virtualbox"),
+    ("processexplorer", "processxp"),
+];
+
+pub(crate) fn canonical_key(key: &str) -> &str {
+    let key = key.trim();
+    LEGACY_KEYS
+        .iter()
+        .find_map(|&(old, current)| old.eq_ignore_ascii_case(key).then_some(current))
+        .unwrap_or(key)
+}
+
 #[derive(Debug)]
 pub struct Application {
     pub key: String,
@@ -148,6 +168,10 @@ impl SearchCatalog {
     }
 
     pub fn matching_indices(&self, filter: &CatalogFilter) -> Vec<usize> {
+        self.search(filter, true)
+    }
+
+    pub fn search(&self, filter: &CatalogFilter, include_descriptions: bool) -> Vec<usize> {
         filter.select(&self.apps, |i, query| {
             let fields = self.fields.get_or_init(|| {
                 self.apps
@@ -155,7 +179,11 @@ impl SearchCatalog {
                     .map(|app| app.search_fields().map(str::to_lowercase))
                     .collect()
             });
-            fields[i].iter().any(|s| s.contains(query))
+            // The description is the fourth field; both provider IDs remain searchable.
+            fields[i]
+                .iter()
+                .enumerate()
+                .any(|(index, s)| (include_descriptions || index != 3) && s.contains(query))
         })
     }
 }

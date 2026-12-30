@@ -117,7 +117,7 @@ impl CatalogView {
             return;
         }
         match index {
-            Some(i) if checked && self.visible.binary_search(&i).is_ok() => {
+            Some(i) if checked && self.visible.contains(&i) => {
                 self.batch.checked.insert(i);
             }
             Some(i) => {
@@ -159,7 +159,7 @@ impl CatalogView {
             (matches!(state, State::Failed(_))
                 && job.command.provider == self.provider
                 && job.command.action == action
-                && self.visible.binary_search(&job.index).is_ok())
+                && self.visible.contains(&job.index))
             .then_some(job.index)
         });
         let indices: Box<dyn Iterator<Item = usize> + '_> = if retry {

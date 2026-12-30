@@ -27,6 +27,95 @@ pub struct LogPreview {
     pub truncated: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LogSummary {
+    pub files: usize,
+    pub bytes: u64,
+    pub inaccessible: usize,
+    pub missing: bool,
+}
+
+const MAX_SUMMARY_ENTRIES: usize = 10_000;
+
+/// Count regular native log files without creating, opening for write or deleting anything.
+pub fn summarize(directory: &Path) -> Result<LogSummary, String> {
+    if !directory.is_absolute() {
+        return Err("Log directory must be an absolute path.".into());
+    }
+    let metadata = match std::fs::symlink_metadata(directory) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(LogSummary {
+                missing: true,
+                ..Default::default()
+            });
+        }
+        Err(_) => return Err("Cannot inspect the logs directory.".into()),
+    };
+    if !metadata.is_dir() || is_linked(&metadata) {
+        return Err("The logs location is not a regular directory.".into());
+    }
+    let entries =
+        std::fs::read_dir(directory).map_err(|_| "Cannot list the logs directory.".to_string())?;
+    let mut summary = LogSummary::default();
+    for (index, entry) in entries.enumerate() {
+        if index >= MAX_SUMMARY_ENTRIES {
+            return Err("Too many log directory entries to summarize.".into());
+        }
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(_) => {
+                summary.inaccessible += 1;
+                continue;
+            }
+        };
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            summary.inaccessible += 1;
+            continue;
+        };
+        if !name.ends_with(".stdout.log")
+            && !name.ends_with(".stderr.log")
+            && name != "stdout.log"
+            && name != "stderr.log"
+        {
+            continue;
+        }
+        match entry.metadata() {
+            Ok(metadata) if metadata.is_file() && !is_linked(&metadata) => {
+                summary.files += 1;
+                summary.bytes = summary.bytes.saturating_add(metadata.len());
+            }
+            _ => summary.inaccessible += 1,
+        }
+    }
+    Ok(summary)
+}
+
+fn is_linked(metadata: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}
+
+pub fn format_bytes(bytes: u64) -> String {
+    if bytes < 1024 {
+        format!("{bytes} B")
+    } else if bytes < 1024 * 1024 {
+        format!("{:.1} KiB", bytes as f64 / 1024.)
+    } else if bytes < 1024 * 1024 * 1024 {
+        format!("{:.1} MiB", bytes as f64 / (1024. * 1024.))
+    } else {
+        format!("{:.2} GiB", bytes as f64 / (1024. * 1024. * 1024.))
+    }
+}
+
 /// Read the latest bounded snapshot of a regular log. Never modifies it or runs a provider.
 pub fn read_preview(path: &Path) -> Result<LogPreview, String> {
     let mut file = File::open(path).map_err(|error| format!("Cannot open log: {error}"))?;

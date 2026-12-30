@@ -20,6 +20,8 @@ pub(super) enum View {
 #[derive(Default)]
 pub(super) struct ProviderState {
     snapshot: Option<Snapshot>,
+    catalog_installed: usize,
+    catalog_updates: usize,
     error: Option<String>,
 }
 
@@ -93,7 +95,64 @@ impl Inventory {
     }
 }
 
+pub(super) fn relative_age(elapsed: Duration) -> String {
+    let seconds = elapsed.as_secs();
+    if seconds < 5 {
+        "just now".into()
+    } else if seconds < 60 {
+        format!("{seconds}s ago")
+    } else if seconds < 3600 {
+        format!("{}m ago", seconds / 60)
+    } else if seconds < 86400 {
+        format!("{}h ago", seconds / 3600)
+    } else {
+        format!("{}d ago", seconds / 86400)
+    }
+}
+
 impl CatalogView {
+    /// Compact sidebar badges: `*` marks a stale/refreshing snapshot, `!` a failed
+    /// check with no snapshot, `–` not checked, `n/a` unavailable updates, and numbers
+    /// include zero to distinguish an empty provider result.
+    pub(super) fn sidebar_inventory_badges(&self) -> (String, String, String, String) {
+        let state = self.inventory.state(self.provider);
+        let busy = self.inventory.busy;
+        let stale =
+            busy || state.error.is_some() || state.snapshot.as_ref().is_some_and(|s| !s.fresh());
+        let mark = |value: String| if stale { format!("{value}*") } else { value };
+        let installed = match (&state.snapshot, &state.error) {
+            (Some(_), _) => mark(state.catalog_installed.to_string()),
+            (None, Some(_)) => "!".into(),
+            (None, None) if busy => "…".into(),
+            (None, None) => "–".into(),
+        };
+        let updates = match (&state.snapshot, &state.error) {
+            (Some(snapshot), _) => match &snapshot.updates {
+                Ok(_) => mark(state.catalog_updates.to_string()),
+                Err(_) => "n/a".into(),
+            },
+            (None, Some(_)) => "!".into(),
+            (None, None) if busy => "…".into(),
+            (None, None) => "–".into(),
+        };
+        let detail = if let Some(error) = &state.error {
+            format!("Check failed: {error}")
+        } else if let Some(snapshot) = &state.snapshot {
+            format!(
+                "Checked {} · {}",
+                relative_age(snapshot.started.elapsed()),
+                if stale { "stale" } else { "fresh" }
+            )
+        } else if busy {
+            "Checking…".into()
+        } else {
+            "Not checked".into()
+        };
+        let installed_tip = format!("Installed · {installed} · {detail}");
+        let updates_tip = format!("Updates · {updates} · {detail}");
+        (installed, installed_tip, updates, updates_tip)
+    }
+
     pub(super) fn choose_provider(&mut self, provider: Provider, cx: &mut Context<Self>) {
         if self.operation_running
             || self.inventory.busy
@@ -143,6 +202,18 @@ impl CatalogView {
         }
     }
 
+    pub(super) fn can_install(&self, app: &Application) -> bool {
+        // Expiration can revoke an action, but must never turn Update into Install.
+        self.inventory.view == View::All
+            && self.provider_id(app).is_some_and(|id| {
+                self.inventory
+                    .state(self.provider)
+                    .snapshot
+                    .as_ref()
+                    .is_none_or(|snapshot| !snapshot.conflicts_with_install(id))
+            })
+    }
+
     pub(super) fn inventory_matches(&self, app: &Application) -> bool {
         let state = self.inventory.state(self.provider);
         let id = self
@@ -180,6 +251,9 @@ impl CatalogView {
             ""
         };
         let Some(installed) = snapshot.installed.packages.get(&key) else {
+            if snapshot.conflicts_with_install(id) {
+                return format!("Installation unclear · check provider records{suffix}");
+            }
             return format!("Not detected{suffix} · may still be installed");
         };
         let update = snapshot
@@ -234,13 +308,35 @@ impl CatalogView {
             let _ = this.update(cx, |this, cx| {
                 this.inventory.busy = false;
                 this.inventory.cancel = None;
-                let state = &mut this.inventory.providers[Inventory::index(provider)];
+                let index = Inventory::index(provider);
                 match result {
                     Ok(snapshot) => {
-                        state.snapshot = Some(snapshot);
-                        state.error = None;
+                        // Count matching catalog rows once per scan, before display filters.
+                        let mut catalog_installed = 0;
+                        let mut catalog_updates = 0;
+                        for id in this
+                            .applications
+                            .iter()
+                            .filter_map(|app| this.provider_id(app))
+                        {
+                            let key = id.to_ascii_lowercase();
+                            catalog_installed +=
+                                usize::from(snapshot.installed.packages.contains_key(&key));
+                            catalog_updates += usize::from(
+                                snapshot
+                                    .updates
+                                    .as_ref()
+                                    .is_ok_and(|list| list.packages.contains_key(&key)),
+                            );
+                        }
+                        this.inventory.providers[index] = ProviderState {
+                            snapshot: Some(snapshot),
+                            catalog_installed,
+                            catalog_updates,
+                            error: None,
+                        };
                     }
-                    Err(error) => state.error = Some(error),
+                    Err(error) => this.inventory.providers[index].error = Some(error),
                 }
                 this.refilter(cx);
                 if this.batch.active() {
@@ -283,13 +379,13 @@ impl CatalogView {
                 .unwrap_or_default()
                 .as_secs()
                 % 86400;
-            let age = snapshot.started.elapsed().as_secs();
+            let age = relative_age(snapshot.started.elapsed());
             let updates = match &snapshot.updates {
                 Ok(list) => format!("Updates: {}", list.packages.len()),
                 Err(error) => format!("Updates unavailable: {error}"),
             };
             format!(
-                "{} · Installed: {} · {updates} · checked {:02}:{:02} UTC ({age}s ago){}",
+                "{} totals · Installed: {} · {updates} · checked {:02}:{:02} UTC ({age}){}",
                 self.provider.display_name(),
                 snapshot.installed.packages.len(),
                 seconds / 3600,

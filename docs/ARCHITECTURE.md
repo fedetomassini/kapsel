@@ -71,7 +71,8 @@ inspect plans but cannot execute cleanup. Fixtures inject an isolated log direct
 ## Preferences
 
 Existing favorites-only, schema 1 and schema 2 documents are accepted. Favorite keys match
-case-insensitively. Missing files yield an empty view; malformed or future files show an error.
+case-insensitively after resolving retired catalog keys. Missing files yield an empty favorites
+view; malformed or future files show an error.
 Reads never repair, upgrade or rewrite files. Provider/window state and favorite edits are saved on
 normal close. Favorite edits change only matching entries; unrelated entries and unknown JSON fields
 remain intact. Window-bound observation keeps an in-memory snapshot; no filesystem writes run on

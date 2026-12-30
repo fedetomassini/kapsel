@@ -25,6 +25,8 @@ pub struct Package {
 pub struct Listing {
     pub packages: BTreeMap<String, Package>,
     pub omitted: usize,
+    // A duplicate cannot identify a version, but still indicates package presence.
+    duplicates: BTreeSet<String>,
 }
 
 pub struct Snapshot {
@@ -35,6 +37,15 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn conflicts_with_install(&self, id: &str) -> bool {
+        let key = id.to_ascii_lowercase();
+        self.installed.packages.contains_key(&key)
+            || self.installed.duplicates.contains(&key)
+            || self.updates.as_ref().is_ok_and(|updates| {
+                updates.packages.contains_key(&key) || updates.duplicates.contains(&key)
+            })
+    }
+
     pub fn fresh(&self) -> bool {
         self.started.elapsed() < FRESH_FOR
     }
@@ -53,6 +64,25 @@ impl Snapshot {
             && update.available.as_deref().is_some_and(version_argument))
         .then_some(update)
     }
+}
+
+/// Best-effort provider CLI version for local, copyable system information.
+/// Only a short version line is accepted; provider output is never uploaded or logged.
+pub fn provider_version(provider: Provider) -> Option<String> {
+    let executable = provider.resolve()?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    let output = query::run(&executable, &["--version"], &cancel).ok()?;
+    if output.code != 0 {
+        return None;
+    }
+    let line = output
+        .text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())?;
+    let version = line.strip_prefix('v').unwrap_or(line);
+    (line.len() <= 64 && version_argument(version) && version.contains('.'))
+        .then(|| line.to_owned())
 }
 
 pub fn version_argument(version: &str) -> bool {
@@ -79,16 +109,15 @@ fn version_text(version: &str) -> bool {
     !version.is_empty() && version.len() <= 128 && !version.chars().any(char::is_control)
 }
 
-fn insert(list: &mut Listing, duplicates: &mut BTreeSet<String>, id: &str, package: Package) {
+fn insert(list: &mut Listing, id: &str, package: Package) {
     let key = id.to_ascii_lowercase();
-    if duplicates.contains(&key) {
+    if list.duplicates.contains(&key) {
         list.omitted += 1;
     } else {
-        match list.packages.entry(key.clone()) {
+        match list.packages.entry(key) {
             std::collections::btree_map::Entry::Occupied(entry) => {
                 // Multiple installed versions must not resolve to whichever line happened to be last.
-                entry.remove();
-                duplicates.insert(key);
+                list.duplicates.insert(entry.remove_entry().0);
                 list.omitted += 2;
             }
             std::collections::btree_map::Entry::Vacant(entry) => {
@@ -100,7 +129,6 @@ fn insert(list: &mut Listing, duplicates: &mut BTreeSet<String>, id: &str, packa
 
 pub fn parse_chocolatey(text: &str, updates: bool) -> Result<Listing, String> {
     let mut listing = Listing::default();
-    let mut duplicates = BTreeSet::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         let fields: Vec<_> = line.split('|').collect();
         let expected = if updates { 4 } else { 2 };
@@ -115,7 +143,6 @@ pub fn parse_chocolatey(text: &str, updates: bool) -> Result<Listing, String> {
         }
         insert(
             &mut listing,
-            &mut duplicates,
             fields[0],
             Package {
                 installed: fields[1].into(),
@@ -132,7 +159,6 @@ pub fn parse_chocolatey(text: &str, updates: bool) -> Result<Listing, String> {
 pub fn parse_winget(text: &str, updates: bool) -> Result<Listing, String> {
     let lines: Vec<_> = text.lines().collect();
     let mut listing = Listing::default();
-    let mut duplicates = BTreeSet::new();
     let mut tables = 0;
     for (separator, line) in lines.iter().enumerate() {
         if line.trim().len() < 10 || !line.trim().bytes().all(|c| c == b'-') || separator == 0 {
@@ -232,7 +258,6 @@ pub fn parse_winget(text: &str, updates: bool) -> Result<Listing, String> {
             }
             insert(
                 &mut listing,
-                &mut duplicates,
                 &id,
                 Package {
                     installed,
@@ -362,6 +387,24 @@ fn parse_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ambiguous_or_update_only_ids_block_install_without_authorizing_an_upgrade() {
+        let snapshot = Snapshot {
+            installed: parse_chocolatey("foo|1\nFOO|2\nfoo|3\n", false).unwrap(),
+            updates: Ok(
+                parse_chocolatey("bar|1|2|false\nbaz|1|2|false\nBAZ|1|3|false\n", true).unwrap(),
+            ),
+            started: Instant::now(),
+            checked_at: SystemTime::now(),
+        };
+        assert_eq!(snapshot.installed.omitted, 3);
+        for id in ["Foo", "BAR", "baz"] {
+            assert!(snapshot.conflicts_with_install(id));
+            assert!(snapshot.candidate(id).is_none());
+        }
+        assert!(!snapshot.conflicts_with_install("foo-extra"));
+    }
 
     #[test]
     fn choco_preserves_pins_and_rejects_duplicates_or_diagnostics_as_evidence() {
