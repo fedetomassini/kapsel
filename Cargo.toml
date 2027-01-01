@@ -39,7 +39,7 @@ serde_json = "1.0.157"
 url = "2.5"
 unicode-width = "=0.2.3"
 sha2 = "=0.10.9"
-zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 gpui = { version = "=0.3.0", optional = true }
 gpui_platform = { version = "=0.3.0", optional = true }
 gpui-component = { version = "=1.1.0", optional = true }
