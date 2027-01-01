@@ -48,7 +48,7 @@ jobs:
         run: python scripts/Review-CatalogCandidate.py
       - name: Retain evidence, including failed checks
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: catalog-review-${{ github.run_id }}
           path: ${{ runner.temp }}/catalog-review.json
